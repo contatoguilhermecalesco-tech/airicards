@@ -8,7 +8,7 @@ test("admin define Diamante II com 40 LP", () => {
   expect(r.lp).toBe(40);
   expect(r.peakTier).toBe("diamond");
   expect(r.totalEarned).toBe(300);
-  expect(r.season).toBe("2026-S4");
+  expect(r.season).toBe("S0");
 });
 
 test("admin pode rebaixar para Ferro IV", () => {

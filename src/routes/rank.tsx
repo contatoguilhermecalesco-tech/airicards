@@ -233,7 +233,7 @@ function SeasonPeakBar({ tier, division, history }: { tier: Tier; division: numb
   const emblemDiv = (t: Tier, d: number | null) => (isElite(t) ? null : ((d ?? 4) as 1 | 2 | 3 | 4));
   const seasons = [
     { key: "current", label: `${seasonLabel(season.id)} (${season.year})`, tier, division, current: true },
-    ...history.map((h, i) => ({ key: `${h.season}-${i}`, label: `${seasonLabel(h.season)} (${seasonYear(h.season)})`, tier: h.tier, division: h.division, current: false })),
+    ...history.filter((h, i, all) => h.season !== season.id && all.findIndex((x) => x.season === h.season) === i).map((h, i) => ({ key: `${h.season}-${i}`, label: `${seasonLabel(h.season)} (${seasonYear(h.season)})`, tier: h.tier, division: h.division, current: false })),
   ];
   return (
     <section className="border-b border-white/[0.08] bg-[#151517]">

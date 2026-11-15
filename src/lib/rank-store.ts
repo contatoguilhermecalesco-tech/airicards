@@ -84,7 +84,15 @@ export type RankState = {
 /** Recompensa pendente = splits encerrados ainda não resgatados. Une resgates de dois aparelhos. */
 export function normalizeRewards(s: RankState, other?: RankState): RankState {
   // Registros de teste anteriores à Temporada 0 são descartados em todos os aparelhos.
-  const history = (s.seasonHistory ?? []).filter((h) => !(isPreSeasonId(h.season) && h.season !== "S0"));
+  // Também descarta registros da temporada em andamento (ex.: virada simulada na Temporada 0) e duplicados.
+  const currentId = seasonFor(new Date()).id;
+  const seen = new Set<string>();
+  const history = (s.seasonHistory ?? []).filter((h) => {
+    if (isPreSeasonId(h.season) && h.season !== "S0") return false;
+    if (h.season === currentId || seen.has(h.season)) return false;
+    seen.add(h.season);
+    return true;
+  });
   s = { ...s, seasonHistory: history };
   let claimed = new Set([...(s.rewardClaimedFor ?? []), ...(other?.rewardClaimedFor ?? [])]);
   if (!s.rewardsV2 && !(other?.rewardsV2)) claimed = new Set([...claimed, ...history.map((h) => h.season)]);
