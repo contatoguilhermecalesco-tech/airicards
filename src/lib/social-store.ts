@@ -2,7 +2,7 @@
 // App familiar de 2 perfis ('guilherme' | 'arlayne'), sem auth.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { PROFILES } from "@/lib/profile";
+import { PROFILES, getCurrentProfile, subscribeProfile } from "@/lib/profile";
 import { trackDuelWin } from "@/lib/daily-challenges";
 
 export type ProfileId = "guilherme" | "arlayne";
@@ -269,6 +269,15 @@ export function startSocialSync() {
     .on("postgres_changes", { event: "*", schema: "public", table: "activity_reactions" }, () => fetchAll())
     .on("postgres_changes", { event: "*", schema: "public", table: "activity_comments" }, () => fetchAll())
     .subscribe();
+
+  // O fetch inicial roda antes do login (RLS devolve vazio). Quando o perfil
+  // é vinculado ou trocado, busca de novo para o feed não ficar vazio.
+  let lastProfileId = getCurrentProfile()?.id ?? null;
+  subscribeProfile(() => {
+    const id = getCurrentProfile()?.id ?? null;
+    if (id && id !== lastProfileId) fetchAll().catch(() => {});
+    lastProfileId = id;
+  });
 
   // Verifica prazos a cada 5 minutos.
   if (typeof window !== "undefined") {
