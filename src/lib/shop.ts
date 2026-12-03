@@ -204,9 +204,12 @@ export async function createShopBundle(input: {
   sort_order?: number;
   rarity?: string | null;
   active?: boolean;
+  /** Capa panorâmica 16:9 (Splash Art) enviada pelo Admin. */
+  splash_url?: string | null;
 }): Promise<ShopItem> {
   const payload: Record<string, unknown> = { items: input.items };
   if (input.rarity) payload.rarity = input.rarity;
+  if (input.splash_url) payload.splash_url = input.splash_url;
   const row = {
     id: input.id,
     kind: "bundle",
@@ -240,6 +243,8 @@ export async function updateShopBundle(
     active?: boolean;
     sort_order?: number;
     rarity?: string | null;
+    /** Capa 16:9 do bundle; null remove a capa personalizada. */
+    splash_url?: string | null;
     /** payload atual, para preservar chaves extras ao regravar */
     basePayload?: Record<string, unknown>;
     /** payload completo (ex.: promoções) */
@@ -254,12 +259,17 @@ export async function updateShopBundle(
   if (patch.accent !== undefined) row.accent = patch.accent;
   if (patch.active !== undefined) row.active = patch.active;
   if (patch.sort_order !== undefined) row.sort_order = patch.sort_order;
-  if (patch.items !== undefined || patch.rarity !== undefined) {
-    const payload: Record<string, unknown> = { ...(patch.basePayload ?? {}) };
+  if (patch.items !== undefined || patch.rarity !== undefined || patch.splash_url !== undefined) {
+    const { promoResolved: _r, ...base } = (patch.basePayload ?? {}) as Record<string, unknown>;
+    const payload: Record<string, unknown> = { ...base };
     if (patch.items !== undefined) payload.items = patch.items;
     if (patch.rarity !== undefined) {
       if (patch.rarity) payload.rarity = patch.rarity;
       else delete payload.rarity;
+    }
+    if (patch.splash_url !== undefined) {
+      if (patch.splash_url) payload.splash_url = patch.splash_url;
+      else delete payload.splash_url;
     }
     row.payload = payload;
   }

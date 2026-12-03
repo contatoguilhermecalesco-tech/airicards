@@ -18,6 +18,7 @@ import {
   Sparkles,
   Star,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import {
@@ -38,6 +39,12 @@ import {
   type Rarity,
 } from "@/components/shop/shop-visuals";
 import { getShopAssetOverride } from "@/lib/shop-asset-overrides";
+import {
+  isAcceptedImage,
+  payloadSplash,
+  removeBundleSplashFile,
+  uploadBundleSplash,
+} from "@/lib/shop-upload";
 import { ArlysIcon } from "@/components/StatChip";
 import {
   createFeaturedSlot,
@@ -220,7 +227,11 @@ export function BundleBuilderSection() {
             const featuredSlot = slotForBundle.get(b.id);
             const isFeatured = Boolean(featuredSlot);
             const rarity = RARITY_META[(featuredSlot?.rarity_override as Rarity | undefined) ?? rarityOfItem(b)];
-            const splashUrl = featuredSlot?.splash_url ?? getShopAssetOverride(b.id)?.splash ?? getShopAssetOverride(b.id)?.art;
+            const splashUrl =
+              payloadSplash(b.payload) ??
+              featuredSlot?.splash_url ??
+              getShopAssetOverride(b.id)?.splash ??
+              getShopAssetOverride(b.id)?.art;
             return (
               <li
                 key={b.id}
@@ -365,7 +376,7 @@ type ChildPatch = { name?: string; price?: number; rarity?: string | null; uses?
 function BundleEditor({
   candidates,
   initial,
-  onClose,
+  onClose: closeEditor,
   onSaved,
 }: {
   candidates: ShopItem[];
@@ -374,7 +385,16 @@ function BundleEditor({
   onSaved: () => void;
 }) {
   const isEdit = Boolean(initial);
-  const [tab, setTab] = useState<"info" | "items" | "price">("info");
+  // Fechar sem salvar descarta as capas enviadas nesta edição.
+  function onClose() {
+    void Promise.all(uploadedNow.map((url) => removeBundleSplashFile(url)));
+    closeEditor();
+  }
+  const [tab, setTab] = useState<"info" | "visual" | "items" | "price">("info");
+  const initialSplash = payloadSplash(initial?.payload);
+  const [splash, setSplash] = useState<string | null>(initialSplash);
+  // Capas enviadas nesta edição — apagadas se não forem usadas no fim.
+  const [uploadedNow, setUploadedNow] = useState<string[]>([]);
   const [name, setName] = useState(initial?.name ?? "");
   const [desc, setDesc] = useState(initial?.description ?? "");
   const [price, setPrice] = useState<string>(String(initial?.price ?? 0));
@@ -500,6 +520,7 @@ function BundleEditor({
         rarity: rarity || null,
         sort_order: Number(sortOrder) || 0,
         active,
+        splash_url: splash,
       };
       if (isEdit && initial) {
         await updateShopBundle(initial.id, { ...common, basePayload: initial.payload ?? {} });
@@ -509,6 +530,11 @@ function BundleEditor({
           ...common,
         });
       }
+      // Limpa do storage as capas que deixaram de ser usadas.
+      const unused = [...uploadedNow, initialSplash].filter(
+        (url): url is string => Boolean(url) && url !== splash,
+      );
+      void Promise.all(unused.map((url) => removeBundleSplashFile(url)));
       onSaved();
     } catch (e) {
       setErr((e as Error).message);
@@ -519,6 +545,7 @@ function BundleEditor({
 
   const tabs: { id: typeof tab; label: string; hint?: string }[] = [
     { id: "info", label: "Detalhes" },
+    { id: "visual", label: "Capa & Visual" },
     { id: "items", label: `Itens · ${picked.length}` },
     { id: "price", label: "Preço" },
   ];
@@ -679,6 +706,25 @@ function BundleEditor({
                   </span>
                 </button>
               </div>
+            )}
+
+            {tab === "visual" && (
+              <SplashUploader
+                bundleKey={initial?.id ?? (slug(name) || "novo")}
+                value={splash}
+                fallback={
+                  initial
+                    ? (getShopAssetOverride(initial.id)?.splash ??
+                      getShopAssetOverride(initial.id)?.art ??
+                      null)
+                    : null
+                }
+                fallbackGradient={RARITY_META[effRarity].gradient}
+                onChange={(url, uploaded) => {
+                  setSplash(url);
+                  if (uploaded) setUploadedNow((prev) => [...prev, uploaded]);
+                }}
+              />
             )}
 
             {tab === "items" && (
@@ -1036,4 +1082,151 @@ function slug(s: string): string {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/(^-|-$)+/g, "")
     .slice(0, 32) || "bundle";
+}
+
+/* -------------------- Splash Art (capa 16:9) -------------------- */
+
+function SplashUploader({
+  bundleKey,
+  value,
+  fallback,
+  fallbackGradient,
+  onChange,
+}: {
+  bundleKey: string;
+  value: string | null;
+  fallback: string | null;
+  fallbackGradient: string;
+  /** url = capa atual (null remove); uploaded = arquivo recém-enviado */
+  onChange: (url: string | null, uploaded?: string) => void;
+}) {
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [dragOver, setDragOver] = useState(false);
+  const inputId = "bundle-splash-input";
+  const shown = value ?? fallback;
+
+  async function handleFile(file: File | undefined) {
+    if (!file || uploading) return;
+    setError(null);
+    if (!isAcceptedImage(file)) {
+      setError("Use uma imagem JPG, PNG ou WebP.");
+      return;
+    }
+    setUploading(true);
+    try {
+      const url = await uploadBundleSplash(bundleKey, file);
+      onChange(url, url);
+    } catch (e) {
+      setError((e as Error).message || "Não foi possível enviar a imagem.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <div>
+        <p className={LBL}>Splash Art (capa 16:9)</p>
+        <p className="mt-1 text-[11.5px] text-foreground/50">
+          Aparece no topo do bundle na Loja e nos destaques. Ideal: 2400×1200. Imagens acima de 1 MB
+          são reduzidas antes do envio.
+        </p>
+      </div>
+
+      <label
+        htmlFor={inputId}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragOver(true);
+        }}
+        onDragLeave={() => setDragOver(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragOver(false);
+          void handleFile(e.dataTransfer.files?.[0]);
+        }}
+        className={`relative block aspect-video w-full cursor-pointer overflow-hidden rounded-2xl border-2 border-dashed transition ${
+          dragOver ? "border-primary bg-primary/10" : "border-white/15 hover:border-white/30"
+        }`}
+        style={shown ? undefined : { background: fallbackGradient }}
+      >
+        {shown ? (
+          <img src={shown} alt="Prévia da capa" className="absolute inset-0 h-full w-full object-cover" />
+        ) : null}
+        <div
+          className={`absolute inset-0 flex flex-col items-center justify-center gap-2 text-center ${
+            shown ? "bg-black/0 opacity-0 transition hover:bg-black/50 hover:opacity-100" : "bg-black/35"
+          } ${uploading ? "!bg-black/60 !opacity-100" : ""}`}
+        >
+          {uploading ? (
+            <>
+              <Loader2 className="h-7 w-7 animate-spin text-white" />
+              <span className="text-[12px] font-semibold text-white">Enviando…</span>
+            </>
+          ) : (
+            <>
+              <Upload className="h-7 w-7 text-white" />
+              <span className="px-4 text-[12px] font-semibold text-white">
+                {shown ? "Trocar imagem" : "Arraste uma imagem ou toque para escolher"}
+              </span>
+            </>
+          )}
+        </div>
+        {!value && shown ? (
+          <span className="absolute left-2 top-2 rounded-full bg-black/60 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white/80">
+            Arte padrão
+          </span>
+        ) : null}
+        {value ? (
+          <span className="absolute left-2 top-2 rounded-full bg-emerald-500/90 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-white">
+            Personalizada
+          </span>
+        ) : null}
+      </label>
+      <input
+        id={inputId}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="sr-only"
+        disabled={uploading}
+        onChange={(e) => {
+          void handleFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+
+      <div className="flex gap-2">
+        <label
+          htmlFor={inputId}
+          className={`flex min-h-11 flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-[13px] font-semibold text-primary-foreground transition active:scale-[0.98] ${
+            uploading ? "pointer-events-none opacity-60" : ""
+          }`}
+        >
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
+          {value ? "Trocar capa" : "Escolher imagem"}
+        </label>
+        {value ? (
+          <button
+            type="button"
+            onClick={() => onChange(null)}
+            disabled={uploading}
+            aria-label="Remover capa personalizada"
+            className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/[0.04] text-foreground/70 transition hover:border-red-400/40 hover:text-red-300 disabled:opacity-50"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        ) : null}
+      </div>
+
+      {error ? <p className="text-[12px] text-red-300">{error}</p> : null}
+      <p className="text-[11px] text-foreground/45">
+        {value
+          ? "A capa é aplicada quando você salvar o bundle."
+          : fallback
+            ? "Sem capa personalizada: a Loja usa a arte padrão deste bundle."
+            : "Sem capa: a Loja usa o gradiente da raridade."}
+      </p>
+    </div>
+  );
 }

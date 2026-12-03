@@ -60,6 +60,7 @@ import {
   type FeaturedSlotRow,
 } from "@/lib/featured-slots";
 import { SHOP_ASSET_OVERRIDES } from "@/lib/shop-asset-overrides";
+import { payloadArt, payloadSplash } from "@/lib/shop-upload";
 import { ItemPreviewModal } from "@/components/shop/ItemPreviewModal";
 import { AiriShopMascot, AIRI_SHOP_EMOTES } from "@/components/shop/AiriShopMascot";
 import { resolveShopMascotVariant } from "@/lib/airi-shop-mood";
@@ -70,6 +71,29 @@ import { cosmeticArtFor } from "@/lib/cosmetic-art";
 // Curated visual overrides — keyed by shop item id. Falls back to
 // featured_slots assets when admin uploads custom art.
 const BUNDLE_ASSET_OVERRIDES = SHOP_ASSET_OVERRIDES;
+
+/**
+ * Capa (Splash Art) de um item, em ordem de prioridade:
+ * 1) capa enviada no Admin (payload.splash_url), 2) override da vitrine,
+ * 3) arte estática do código. null → o modal usa o gradiente da raridade.
+ */
+function resolveSplash(id: string, raw: unknown, slot?: FeaturedSlotRow | null): string | null {
+  return (
+    payloadSplash((raw as { payload?: unknown } | undefined)?.payload) ??
+    slot?.splash_url ??
+    BUNDLE_ASSET_OVERRIDES[id]?.splash ??
+    null
+  );
+}
+
+function resolveArt(id: string, raw: unknown, slot?: FeaturedSlotRow | null): string | null {
+  return (
+    payloadArt((raw as { payload?: unknown } | undefined)?.payload) ??
+    slot?.art_url ??
+    BUNDLE_ASSET_OVERRIDES[id]?.art ??
+    null
+  );
+}
 
 export const Route = createFileRoute("/shop")({
   validateSearch: (search: Record<string, unknown>) => ({
@@ -324,8 +348,8 @@ function ShopPage() {
                 ? `Contém ${u.bundleItems?.length ?? "vários"} itens`
                 : undefined),
           raw: u.raw,
-          splashUrl: slot.splash_url ?? BUNDLE_ASSET_OVERRIDES[u.id]?.splash,
-          artUrl: slot.art_url ?? BUNDLE_ASSET_OVERRIDES[u.id]?.art,
+          splashUrl: resolveSplash(u.id, u.raw, slot) ?? undefined,
+          artUrl: resolveArt(u.id, u.raw, slot) ?? undefined,
         });
       }
       // Auto-append any bundles not already curated so all bundles are always in the vitrine
@@ -342,8 +366,8 @@ function ShopPage() {
           icon: u.icon,
           tagline: `Contém ${u.bundleItems?.length ?? "vários"} itens`,
           raw: u.raw,
-          splashUrl: BUNDLE_ASSET_OVERRIDES[u.id]?.splash,
-          artUrl: BUNDLE_ASSET_OVERRIDES[u.id]?.art,
+          splashUrl: resolveSplash(u.id, u.raw) ?? undefined,
+          artUrl: resolveArt(u.id, u.raw) ?? undefined,
         });
       }
       if (curated.length > 0) return curated.slice(0, 6);
@@ -373,8 +397,8 @@ function ShopPage() {
             ? `Contém ${u.bundleItems?.length ?? "vários"} itens`
             : undefined,
       raw: u.raw,
-      splashUrl: BUNDLE_ASSET_OVERRIDES[u.id]?.splash,
-      artUrl: BUNDLE_ASSET_OVERRIDES[u.id]?.art,
+      splashUrl: resolveSplash(u.id, u.raw) ?? undefined,
+      artUrl: resolveArt(u.id, u.raw) ?? undefined,
     }));
   }, [unified, featuredSlots]);
 
@@ -733,11 +757,11 @@ function ShopPage() {
               const slot = featuredSlots.find((s) => s.item_id === u.id);
               const splashUrl =
                 u.kind === "bundle"
-                  ? (slot?.splash_url ?? BUNDLE_ASSET_OVERRIDES[u.id]?.splash ?? null)
+                  ? resolveSplash(u.id, u.raw, slot)
                   : null;
               const artUrl =
                 u.kind === "bundle"
-                  ? (slot?.art_url ?? BUNDLE_ASSET_OVERRIDES[u.id]?.art ?? null)
+                  ? resolveArt(u.id, u.raw, slot)
                   : null;
               return (
                 <UnifiedCard
@@ -797,8 +821,8 @@ function ShopPage() {
           onClose={() => setBundleOpen(null)}
           onBuy={() => void confirmBuyBundle(bundleOpen)}
           onPreview={(it) => setTryOn({ root: bundleOpen, focusId: it?.id ?? null })}
-          splashUrl={featuredSlots.find((s) => s.item_id === bundleOpen.id)?.splash_url ?? BUNDLE_ASSET_OVERRIDES[bundleOpen.id]?.splash}
-          artUrl={featuredSlots.find((s) => s.item_id === bundleOpen.id)?.art_url ?? BUNDLE_ASSET_OVERRIDES[bundleOpen.id]?.art}
+          splashUrl={resolveSplash(bundleOpen.id, bundleOpen, featuredSlots.find((s) => s.item_id === bundleOpen.id))}
+          artUrl={resolveArt(bundleOpen.id, bundleOpen, featuredSlots.find((s) => s.item_id === bundleOpen.id))}
           onBuyItem={async (it) => {
             const u = unified.find((x) => x.id === it.id);
             if (u) await handleBuyUnified(u);
