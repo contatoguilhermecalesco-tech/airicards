@@ -52,6 +52,8 @@ import { companionFromEquipped } from "@/lib/companion-assets";
 import { CompanionRender } from "@/components/CompanionRender";
 
 import { SakuraPetals } from "@/components/SakuraPetals";
+import { ChristmasSnow } from "@/components/ChristmasSnow";
+import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { getEquippedArt } from "@/lib/shop-asset-overrides";
 import { AvatarCrown, NameplateTopCrown, getCrownArt, getCrownAccent } from "@/components/profile/AvatarCrown";
 import { tableSkinByKey } from "@/lib/table-skins";
@@ -581,6 +583,7 @@ function PerfilPage() {
             </>
           )}
           {showSakura && <SakuraPetals density="normal" seed={19} withHalo />}
+          {isChristmasSnow(wallet.equipped.overlay) && <ChristmasSnow />}
           {showCrimsonPetals && (
             <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />
           )}

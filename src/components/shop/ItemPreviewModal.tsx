@@ -26,6 +26,8 @@ import { getShopAssetOverride, getEquippedArt } from "@/lib/shop-asset-overrides
 import { cosmeticArtFor } from "@/lib/cosmetic-art";
 import { RarityChip, rarityOfItem, RARITY_META, visualFor, DiscordAvatar } from "@/components/shop/shop-visuals";
 import { getCrownArt, AvatarCrown } from "@/components/profile/AvatarCrown";
+import { ChristmasSnow } from "@/components/ChristmasSnow";
+import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { getCompanion } from "@/lib/companion-assets";
 import { CompanionRender } from "@/components/CompanionRender";
 import { tableSkinByKey } from "@/lib/table-skins";
@@ -595,6 +597,7 @@ function ProfileStage({
             className="cosmetic-veil-float pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
           />
         )}
+        {isChristmasSnow(`${slot}:${itemKey}`) && <ChristmasSnow />}
         <span
           aria-hidden
           className="cosmetic-shimmer pointer-events-none absolute inset-y-0 -left-1/3 w-1/3"

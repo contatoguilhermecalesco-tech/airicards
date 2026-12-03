@@ -10,6 +10,7 @@ import princesaCrown from "@/assets/shop/princesa/crown.png";
 import princesaFrame from "@/assets/shop/princesa/frame.png";
 import piscinaCrown from "@/assets/shop/piscina/crown.png";
 import piscinaRing from "@/assets/shop/piscina/ring.png";
+import natalHat from "@/assets/shop/natal/hat.png";
 
 
 
@@ -28,6 +29,11 @@ export type CrownArt = {
 };
 
 export const CROWN_ART_BY_KEY: Record<string, CrownArt> = {
+  "nameplate:toquinha_natal": {
+    art: natalHat,
+    accent: "var(--christmas-red)",
+    glow: "var(--christmas-hat-glow)",
+  },
   "nameplate:coroa_guardia": {
     accent: "#c4a0ff",
     art: florescerCrown,

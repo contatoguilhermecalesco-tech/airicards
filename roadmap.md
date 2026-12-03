@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Criar mini-bundle natalino com toquinha, aura e neve animada
+- [x] Cadastrar os três itens na loja e validar prévias no celular e computador, sem gastar Arlys do usuário
+
 - [x] Reorganizar a Home preservando Hora de aprender e Airi diz separados
 - [x] Conferir a nova Home com perfil ativo no desktop e iPhone 11
 

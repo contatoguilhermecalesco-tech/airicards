@@ -74,6 +74,9 @@ import piscinaTableAmbient from "@/assets/shop/piscina/table-ambient.jpg";
 import piscinaTableFrame from "@/assets/shop/piscina/table-frame.png";
 import piscinaTableBack from "@/assets/shop/piscina/table-cardback.png";
 import piscinaChama from "@/assets/shop/piscina/chama.png";
+import natalHat from "@/assets/shop/natal/hat.png";
+import natalAura from "@/assets/shop/natal/aura.png";
+import natalSplash from "@/assets/shop/natal/splash.jpg";
 
 
 
@@ -90,6 +93,9 @@ export type ShopAssetOverride = {
 };
 
 export const SHOP_ASSET_OVERRIDES: Record<string, ShopAssetOverride> = {
+  "bundle.espirito_inverno": { splash: natalSplash, art: natalHat },
+  "cosmetic.frame.toquinha_natal": { art: natalHat },
+  "cosmetic.aura.natal": { art: natalAura },
   // Master bundle — Florescer Celestial
   "bundle.florescer_celestial": { splash: florescerSplash, art: florescerAura },
   "cosmetic.aura.florescer_celestial": { art: florescerAura },
@@ -185,6 +191,8 @@ export function getShopAssetOverride(itemId: string): ShopAssetOverride | undefi
  * instead of a generic Lucide icon when an item is equipped.
  */
 export const EQUIPPED_ART_BY_KEY: Record<string, string> = {
+  "nameplate:toquinha_natal": natalHat,
+  "decoration:natal": natalAura,
   "decoration:florescer_celestial": florescerAura,
   "nameplate:coroa_guardia": florescerFrame,
   "effect:bosque_celestial": florescerBackground,

@@ -42,7 +42,7 @@ export function AuraRing({ size, profile, children }: Props) {
       <span
         className="cosmetic-glow-pulse pointer-events-none absolute -inset-1 rounded-full"
         style={{
-          background: `radial-gradient(circle, ${ring}55, transparent 65%)`,
+          background: `radial-gradient(circle, color-mix(in srgb, ${ring} 33%, transparent), transparent 65%)`,
           filter: "blur(6px)",
         }}
       />

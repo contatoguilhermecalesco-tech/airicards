@@ -19,3 +19,4 @@
 - Desafio Relâmpago: regras puras em src/lib/lightning-challenge.ts; jogado 1x/dia por perfil via localStorage, prêmio só ao vencer.
 - Admin rank overrides are built by pure rules in src/lib/rank-override.ts and stamp adminOverrideAt, which beats the higher-totalEarned merge so stale devices cannot undo them.
 - Scope Home presentation styles under .home-page so shared mascot and challenge screens retain their own layouts.
+- Seasonal falling snow uses one shared ChristmasSnow renderer in shop previews and both profile views so equipped effects match the store.

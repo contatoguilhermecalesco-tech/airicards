@@ -32,6 +32,7 @@ export type AuraProfile = {
 };
 
 export const AURA_PROFILES: Record<string, AuraProfile> = {
+  natal: { ring: "var(--christmas-pine)", secondary: "var(--christmas-star)", kind: "sparkle", speed: "slow" },
   // classic set (kept for compatibility)
   violet:  { ring: "#a78bfa", kind: "spin" },
   ember:   { ring: "#fb923c", kind: "spin" },

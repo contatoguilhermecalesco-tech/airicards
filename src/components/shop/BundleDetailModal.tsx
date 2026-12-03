@@ -16,7 +16,9 @@ import {
 } from "@/components/shop/shop-visuals";
 import { getBundleContents, type ShopItem } from "@/lib/shop";
 import { getShopAssetOverride } from "@/lib/shop-asset-overrides";
-import { getRingScaleForArt, DEFAULT_RING_SCALE } from "@/components/profile/AvatarCrown";
+import { getRingScaleForArt, DEFAULT_RING_SCALE, getCrownArt, AvatarCrown } from "@/components/profile/AvatarCrown";
+import { ChristmasSnow } from "@/components/ChristmasSnow";
+import { isChristmasSnow } from "@/lib/christmas-bundle";
 
 export function BundleDetailModal({
   bundle,
@@ -520,6 +522,8 @@ function BundlePreview({
   const overlayArt = artOf("overlay");
   const auraArt = artOf("decoration");
   const frameArt = artOf("nameplate");
+  const crown = getCrownArt(`nameplate:${String(bySlot.get("nameplate")?.payload.key ?? "")}`);
+  const snow = isChristmasSnow(`overlay:${String(bySlot.get("overlay")?.payload.key ?? "")}`);
   const veilArt = artOf("veil");
   const companionArt = artOf("companion");
   const hasSakuraKeyword =
@@ -552,6 +556,7 @@ function BundlePreview({
           {!overlayArt && hasSakuraKeyword && (
             <SakuraPetals density="light" seed={5} />
           )}
+          {snow && <ChristmasSnow />}
           {veilArt && (
             <img src={veilArt} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-60 mix-blend-screen" />
           )}
@@ -583,7 +588,8 @@ function BundlePreview({
               G
             </div>
             {/* Frame overlay */}
-            {frameArt && (
+            {crown && !crown.ring && <AvatarCrown crown={crown} size={80} />}
+            {frameArt && (!crown || crown.ring) && (
               <img
                 src={frameArt}
                 alt=""
