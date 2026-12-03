@@ -1,5 +1,8 @@
 # Roadmap
 
+- [x] Reorganizar a Home preservando Hora de aprender e Airi diz separados
+- [x] Conferir a nova Home com perfil ativo no desktop e iPhone 11
+
 - [x] Recortar o emote de cerimônia da Airi
 - [x] Criar animação de reset de elo com recompensa e nova temporada
 - [x] Validar fluxo automático e simulação pelo Admin

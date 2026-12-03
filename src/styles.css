@@ -155,6 +155,70 @@
   --study-writing: oklch(0.72 0.12 295);
 }
 
+.home-page {
+  --home-review-top: oklch(0.285 0.035 300);
+  --home-review-bottom: oklch(0.225 0.012 295);
+  font-family: "Manrope", var(--font-sans);
+  letter-spacing: 0;
+}
+
+.home-page h1,
+.home-page h2 {
+  font-family: "Sora", var(--font-display);
+}
+
+.home-page * { letter-spacing: 0; }
+
+.home-review {
+  background: linear-gradient(145deg, var(--home-review-top), var(--home-review-bottom));
+  box-shadow: var(--shadow-card);
+}
+
+.home-airi > a > div {
+  align-items: center;
+}
+
+.home-airi > a > div > div {
+  margin-bottom: 0;
+  background: var(--surface-elevated);
+  border-color: var(--border);
+  box-shadow: none;
+}
+
+.home-airi > a > div > div > span:first-child {
+  background: var(--surface-elevated);
+  border-color: var(--border);
+}
+
+.home-airi img {
+  filter: drop-shadow(0 10px 16px var(--profile-shadow));
+}
+
+.home-activities > button,
+.home-activities > div {
+  margin-top: 0;
+  border-radius: 1rem;
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.home-activities > button img { width: 4rem; height: 4rem; }
+.home-activities > button > div { flex: 1; }
+.home-activities > button > div > div { font-size: 0.7rem; }
+.home-activities > button > div > p:last-child { font-size: 0.75rem; }
+
+@media (max-width: 420px) {
+  .home-airi img { width: 6rem; height: 6rem; }
+  .home-airi > a > div { gap: 0.65rem; }
+  .home-airi > a > div > div { padding: 0.8rem; }
+  .home-airi > a > div > div p:nth-of-type(2) { font-size: 0.9rem; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-review { animation: study-rise 400ms ease-out both; }
+  .home-airi { animation: study-rise 400ms 80ms ease-out both; }
+}
+
 .profile-page {
   font-family: "Manrope", var(--font-sans);
 }

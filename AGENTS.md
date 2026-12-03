@@ -18,3 +18,4 @@
 - Shop mascot balance states use a shared pure resolver; purchase celebrations appear only after confirmed success and never grant currency or items.
 - Desafio Relâmpago: regras puras em src/lib/lightning-challenge.ts; jogado 1x/dia por perfil via localStorage, prêmio só ao vencer.
 - Admin rank overrides are built by pure rules in src/lib/rank-override.ts and stamp adminOverrideAt, which beats the higher-totalEarned merge so stale devices cannot undo them.
+- Scope Home presentation styles under .home-page so shared mascot and challenge screens retain their own layouts.
