@@ -19,6 +19,7 @@ import { getShopAssetOverride } from "@/lib/shop-asset-overrides";
 import { getRingScaleForArt, DEFAULT_RING_SCALE, getCrownArt, AvatarCrown } from "@/components/profile/AvatarCrown";
 import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
+import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 
 export function BundleDetailModal({
   bundle,
@@ -564,6 +565,9 @@ function BundlePreview({
             <SakuraPetals density="light" seed={5} />
           )}
           {snow && <ChristmasSnow />}
+          <EquippedDynamicOverlay
+            walletKey={`overlay:${String(bySlot.get("overlay")?.payload.key ?? "")}`}
+          />
           {veilArt && (
             <img src={veilArt} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-60 mix-blend-screen" />
           )}

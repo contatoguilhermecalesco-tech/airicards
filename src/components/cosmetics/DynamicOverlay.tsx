@@ -1,6 +1,6 @@
 // Partículas da capa do perfil para overlays criados no Admin (slot `overlay`).
 // Um único componente leve, só com CSS: neve, pétalas, brasas subindo e névoa.
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import type { OverlayKind } from "@/lib/cosmetic-registry";
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 
@@ -18,7 +18,23 @@ const CSS = `
 @keyframes dynFog { 0%,100% { transform: translate3d(-8%,0,0) scale(1); opacity: .35 } 50% { transform: translate3d(8%,-4%,0) scale(1.12); opacity: .6 } }
 `;
 
+const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
+function subscribeReduce(cb: () => void) {
+  const mq = window.matchMedia(REDUCE_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+/** Com "reduzir movimento" ligado, as partículas aparecem paradas (não somem). */
+function usePrefersReducedMotion() {
+  return useSyncExternalStore(
+    subscribeReduce,
+    () => window.matchMedia(REDUCE_QUERY).matches,
+    () => false,
+  );
+}
+
 export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: string }) {
+  const still = usePrefersReducedMotion();
   const parts = useMemo(
     () =>
       Array.from({ length: COUNT[kind] }, (_, i) => ({
@@ -29,6 +45,7 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
         dx: (rand(i + 23) - 0.5) * 60,
         rot: (rand(i + 29) - 0.5) * 720,
         o: 0.55 + rand(i + 31) * 0.4,
+        y: 4 + rand(i + 37) * 88,
       })),
     [kind],
   );
@@ -36,7 +53,7 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
   return (
     <div
       aria-hidden
-      className="pointer-events-none absolute inset-0 overflow-hidden motion-reduce:hidden"
+      className="pointer-events-none absolute inset-0 overflow-hidden"
     >
       <style>{CSS}</style>
       {parts.map((p, i) => {
@@ -57,7 +74,8 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
                 width: "70%",
                 height: "55%",
                 background: `radial-gradient(closest-side, ${color}, transparent)`,
-                animation: `dynFog ${16 + p.dur}s ease-in-out ${p.delay}s infinite`,
+                opacity: still ? 0.45 : undefined,
+                animation: still ? undefined : `dynFog ${16 + p.dur}s ease-in-out ${p.delay}s infinite`,
               }}
             />
           );
@@ -75,7 +93,8 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
                 height: s,
                 background: color,
                 boxShadow: `0 0 ${s * 3}px ${color}`,
-                animation: `dynRise ${p.dur * 0.7}s ease-out ${p.delay}s infinite`,
+                ...(still ? { bottom: `${p.y}%`, opacity: p.o } : {}),
+                animation: still ? undefined : `dynRise ${p.dur * 0.7}s ease-out ${p.delay}s infinite`,
               }}
             />
           );
@@ -94,7 +113,8 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
                 background: color,
                 borderRadius: "80% 0 80% 0",
                 filter: `drop-shadow(0 0 4px ${color})`,
-                animation: `dynFall ${p.dur}s linear ${p.delay}s infinite`,
+                ...(still ? { top: `${p.y}%`, opacity: p.o, transform: `rotate(${p.rot}deg)` } : {}),
+                animation: still ? undefined : `dynFall ${p.dur}s linear ${p.delay}s infinite`,
               }}
             />
           );
@@ -111,7 +131,8 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
               height: s,
               background: color,
               boxShadow: `0 0 ${s * 2}px ${color}`,
-              animation: `dynFall ${p.dur * 1.3}s linear ${p.delay}s infinite`,
+              ...(still ? { top: `${p.y}%`, opacity: p.o } : {}),
+              animation: still ? undefined : `dynFall ${p.dur * 1.3}s linear ${p.delay}s infinite`,
             }}
           />
         );
