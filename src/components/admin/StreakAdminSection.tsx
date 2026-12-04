@@ -1,17 +1,35 @@
 import { useEffect, useState } from "react";
 import { Flame } from "lucide-react";
-import { PROFILES, getCurrentProfile } from "@/lib/profile";
+import { PROFILES } from "@/lib/profile";
 import {
   adminFetchStreaksFn,
   adminSetStreakFn,
   type StreakRow,
 } from "@/lib/admin.functions";
+import { adminApplyStreakLocal, localDayKeys } from "@/lib/flashcards-store";
+
+type StreakMode = "continue" | "done";
+
+const MODE_OPTIONS: { value: StreakMode; label: string; hint: string }[] = [
+  {
+    value: "continue",
+    label: "Continua hoje",
+    hint: "Último estudo = ontem. A chama fica acesa esperando a sessão de hoje, que sobe a sequência.",
+  },
+  {
+    value: "done",
+    label: "Já estudou hoje",
+    hint: "Último estudo = hoje. O dia de hoje entra no histórico como concluído.",
+  },
+];
 
 export function StreakAdminSection() {
   const [rows, setRows] = useState<StreakRow[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [flash, setFlash] = useState<{ id: string; value: number } | null>(null);
+  const [mode, setMode] = useState<StreakMode>("continue");
+  const [error, setError] = useState<string | null>(null);
 
   async function load() {
     const data = await adminFetchStreaksFn();
@@ -38,10 +56,16 @@ export function StreakAdminSection() {
     if (!Number.isFinite(current) || current < 0) return;
     const cur = Math.max(0, Math.floor(current));
     setBusy(profileId);
+    setError(null);
     try {
-      const row = await adminSetStreakFn({
-        data: { profileId, current: cur },
+      // Datas do fuso deste aparelho — o servidor roda em UTC.
+      const { today, yesterday } = localDayKeys();
+      const { streak, ...row } = await adminSetStreakFn({
+        data: { profileId, current: cur, today, yesterday, mode },
       });
+      // Atualiza memória + cache local antes de qualquer save do app, para o
+      // cache antigo não devolver o streak velho ao banco.
+      adminApplyStreakLocal(profileId, streak);
       setRows((prev) => {
         const next = prev.filter((r) => r.profile_id !== profileId);
         next.push(row);
@@ -50,10 +74,8 @@ export function StreakAdminSection() {
       setDraft((m) => ({ ...m, [profileId]: "" }));
       setFlash({ id: profileId, value: cur });
       setTimeout(() => setFlash(null), 1600);
-      const me = getCurrentProfile();
-      if (me?.id === profileId) {
-        setTimeout(() => window.location.reload(), 900);
-      }
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível salvar o streak.");
     } finally {
       setBusy(null);
     }
@@ -73,6 +95,39 @@ export function StreakAdminSection() {
             Ajuste a sequência de dias de cada perfil. O maior valor (longest) sobe se o novo current for maior.
           </p>
         </div>
+      </div>
+
+      <div className="mb-3">
+        <div
+          role="radiogroup"
+          aria-label="Situação do dia ao definir o streak"
+          className="grid grid-cols-2 gap-1 rounded-full border border-white/[0.08] bg-black/20 p-1"
+        >
+          {MODE_OPTIONS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              role="radio"
+              aria-checked={mode === o.value}
+              onClick={() => setMode(o.value)}
+              className={`min-h-9 rounded-full px-3 text-xs font-medium transition ${
+                mode === o.value
+                  ? "bg-orange-500/20 text-orange-200"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 px-1 text-[11px] leading-snug text-muted-foreground">
+          {MODE_OPTIONS.find((o) => o.value === mode)?.hint}
+        </p>
+        {error && (
+          <p role="alert" className="mt-1.5 px-1 text-[11px] text-red-300">
+            {error}
+          </p>
+        )}
       </div>
 
       <ul className="space-y-3">

@@ -872,6 +872,9 @@ function bumpStreak(prev: Streak | undefined, today: string): Streak {
     };
   }
   if (prev.lastDay === today) return prev; // already counted today
+  // lastDay "no futuro" = data gravada em UTC (servidor) à frente do fuso
+  // local. Conta como hoje, sem zerar a sequência.
+  if (daysBetween(prev.lastDay, today) < 0) return { ...prev, lastDay: today, history };
 
   const continued = prev.lastDay === yday;
   const nextCurrent = continued ? prev.current + 1 : 1;
@@ -911,6 +914,41 @@ function maybeRewardMilestone(prevCurrent: number, nextCurrent: number) {
   emitStreakMilestone({ days: top, lpGained: bonus, at: Date.now() });
 }
 
+/** Hoje e ontem no fuso deste aparelho (mesmo formato do lastDay). */
+export function localDayKeys(): { today: string; yesterday: string } {
+  const today = todayKey();
+  return { today, yesterday: yesterdayKey(today) };
+}
+
+/**
+ * Aplica no app (memória + cache local) um streak que o Admin acabou de
+ * gravar no banco. Sem isso, o cache antigo continuava em memória/no
+ * localStorage e o próximo save do app devolvia o streak velho ao banco.
+ * Não salva no cloud: o servidor já gravou.
+ */
+export function adminApplyStreakLocal(profileId: string, streak: Streak) {
+  if (!isBrowser()) return;
+  const apply = (h: HomeSessions): HomeSessions => ({
+    ...h,
+    streak,
+    punishments: {
+      ...(h.punishments ?? {}),
+      streakBrokenAppliedFor: h.streak?.lastDay || h.punishments?.streakBrokenAppliedFor,
+    },
+  });
+  if (activeProfile === profileId) {
+    home = apply(home);
+    saveCache(profileId, state, home);
+    emitHome();
+    return;
+  }
+  // Outro perfil neste aparelho: só corrige o cache dele.
+  const raw = localStorage.getItem(cacheKey(profileId));
+  if (!raw) return;
+  const cached = loadCache(profileId);
+  saveCache(profileId, cached.state, apply(cached.home));
+}
+
 /** Returns the effective streak, resetting to 0 if user missed ≥2 days. */
 let streakSnapshot: Streak = { current: 0, longest: 0, lastDay: "" };
 let streakSnapshotKey = "";
@@ -922,6 +960,8 @@ function computeStreak(): Streak {
     return { current: 0, longest: s?.longest ?? 0, lastDay: "" };
   }
   if (s.lastDay === today || s.lastDay === yesterdayKey(today)) return s;
+  // lastDay à frente de hoje (gravado em UTC por outro fuso): ainda ativo.
+  if (daysBetween(s.lastDay, today) < 0) return s;
   // Streak quebrado.
   return {
     current: 0,
@@ -944,6 +984,10 @@ export function getStreak(): Streak {
 }
 
 function maybePenalizeBrokenStreak(effective: Streak) {
+  // Antes do primeiro pull, `home` vem do cache local, que pode estar
+  // defasado (ex.: streak recém-ajustado no Admin ou em outro aparelho).
+  // Punir/salvar com ele zeraria a sequência verdadeira no banco.
+  if (!hydrated) return;
   const stored = home.streak;
   if (!stored || !stored.lastDay) return;
   // Só penalizamos quando o streak efetivo caiu a 0 e o storage guarda um streak anterior > 0.
@@ -968,6 +1012,8 @@ function maybePenalizeBrokenStreak(effective: Streak) {
 /** Executa checagens diárias de punição (inimigos ignorados, decaimento por inatividade). */
 function runDailyPunishments() {
   if (!isBrowser() || !activeProfile) return;
+  // Só depois do primeiro pull do servidor (ver maybePenalizeBrokenStreak).
+  if (!hydrated) return;
   const today = todayKey();
   const punishments: PunishmentsState = { ...(home.punishments ?? {}) };
   let changed = false;

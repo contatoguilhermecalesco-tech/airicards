@@ -421,22 +421,45 @@ export const adminFetchStreaksFn = createServerFn({ method: "GET" })
     });
   });
 
+const dayKeySchema = z.string().regex(/^\d{4}-\d{1,2}-\d{1,2}$/);
+
 const setStreakSchema = z.object({
   profileId: z.string().min(1).max(64),
   current: z.number().int().gte(0).lte(100_000),
   longest: z.number().int().gte(0).lte(100_000).optional(),
-  lastDay: z.string().min(4).max(16).optional(),
+  /**
+   * Datas locais do aparelho do admin (fuso do usuário, não o UTC do
+   * servidor — depois das 21h no Brasil o servidor já está no dia seguinte).
+   */
+  today: dayKeySchema,
+  yesterday: dayKeySchema,
+  /**
+   * - "continue": último estudo = ontem → chama ativa esperando o estudo de
+   *   hoje, que sobe a sequência normalmente (7 → 8).
+   * - "done": último estudo = hoje, com o dia marcado no histórico.
+   */
+  mode: z.enum(["continue", "done"]).default("continue"),
 });
 
-function todayDateKey(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+export type AdminStreakValue = {
+  current: number;
+  longest: number;
+  lastDay: string;
+  startedOn?: string;
+  history: Record<string, "done">;
+  milestonesReached: number[];
+};
+
+function shiftDayKey(key: string, deltaDays: number): string {
+  const [y, m, d] = key.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return `${dt.getUTCFullYear()}-${dt.getUTCMonth() + 1}-${dt.getUTCDate()}`;
 }
 
 export const adminSetStreakFn = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => setStreakSchema.parse(input))
-  .handler(async ({ data, context }): Promise<StreakRow> => {
+  .handler(async ({ data, context }): Promise<StreakRow & { streak: AdminStreakValue }> => {
     await assertAdmin(context.supabase);
     const { supabaseAdmin } = await import(
       "@/integrations/supabase/client.server"
@@ -453,35 +476,35 @@ export const adminSetStreakFn = createServerFn({ method: "POST" })
       current,
       Math.floor(data.longest ?? (prevStreak.longest as number) ?? 0),
     );
-    const lastDay =
-      data.lastDay && data.lastDay.length > 0
-        ? data.lastDay
-        : current > 0
-          ? todayDateKey()
-          : "";
-    const startedOn =
-      current > 0
-        ? ((prevStreak.startedOn as string) ?? todayDateKey())
-        : null;
-    const nextStreak = {
+    const lastDay = current > 0 ? (data.mode === "done" ? data.today : data.yesterday) : "";
+    // Início coerente com o tamanho da sequência, contado a partir do último dia.
+    const startedOn = current > 0 ? shiftDayKey(lastDay, -(current - 1)) : null;
+    const history = { ...((prevStreak.history as Record<string, "done">) ?? {}) };
+    if (current > 0 && data.mode === "done") history[data.today] = "done";
+    const nextStreak: AdminStreakValue = {
       current,
       longest,
       lastDay,
       startedOn: startedOn ?? undefined,
-      history: (prevStreak.history as Record<string, string>) ?? {},
-      milestonesReached:
-        (prevStreak.milestonesReached as number[]) ?? [],
+      history,
+      milestonesReached: (prevStreak.milestonesReached as number[]) ?? [],
     };
+    const prevPunish = (home.punishments as Record<string, unknown>) ?? {};
     const nextHome = {
       ...home,
-      day: (home.day as string) ?? todayDateKey(),
+      day: (home.day as string) ?? data.today,
       count: (home.count as number) ?? 0,
       reviewed: (home.reviewed as number) ?? 0,
       streak: nextStreak,
-      // Limpa marcador de punição para o streak não ser rebaixado logo em seguida.
+      // A quebra antiga (lastDay anterior) foi resolvida pelo admin: marca como
+      // já tratada para não cobrar LP por ela. Se o novo lastDay quebrar no
+      // futuro, a punição volta a valer normalmente.
       punishments: {
-        ...((home.punishments as Record<string, unknown>) ?? {}),
-        streakBrokenAppliedFor: lastDay || undefined,
+        ...prevPunish,
+        streakBrokenAppliedFor:
+          (prevStreak.lastDay as string) ||
+          (prevPunish.streakBrokenAppliedFor as string) ||
+          undefined,
       },
     };
     const { error } = await supabaseAdmin
@@ -500,7 +523,8 @@ export const adminSetStreakFn = createServerFn({ method: "POST" })
       current,
       longest,
       lastDay,
-      startedOn: startedOn,
+      startedOn,
+      streak: nextStreak,
     };
   });
 
