@@ -151,7 +151,11 @@ export function BundleDetailModal({
               <X className="h-4 w-4" strokeWidth={2.5} />
             </button>
 
-            <div className="flex flex-col gap-4 p-5 pr-14 sm:flex-row sm:items-center sm:gap-6 sm:p-8 sm:pr-8">
+            <div
+              className={`flex flex-col gap-4 p-5 pr-14 sm:flex-row sm:items-center sm:gap-6 sm:p-8 sm:pr-8 ${
+                splashUrl ? "min-h-[200px] justify-end sm:min-h-[240px] sm:items-end" : ""
+              }`}
+            >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <RarityChip rarity={rarityOfItem(bundle)} size="md" />
@@ -167,24 +171,27 @@ export function BundleDetailModal({
                 </p>
               </div>
 
-              {/* Bundle art / icon */}
-              <div className="relative shrink-0">
-                {artUrl ? (
-                  <div
-                    className="grid h-24 w-24 place-items-center overflow-hidden rounded-2xl border border-white/25 bg-black/40 backdrop-blur sm:h-28 sm:w-28"
-                    style={{ boxShadow: `0 20px 50px -20px ${rarity.glow}` }}
-                  >
-                    <img src={artUrl} alt="" className="h-full w-full object-contain" />
-                  </div>
-                ) : (
-                  <span
-                    className="grid h-24 w-24 place-items-center rounded-2xl border border-white/25 bg-black/30 text-white shadow-xl backdrop-blur sm:h-28 sm:w-28"
-                    style={{ background: rarity.gradient }}
-                  >
-                    <Icon className="h-10 w-10" strokeWidth={2.25} />
-                  </span>
-                )}
-              </div>
+              {/* Ícone lateral só sem Splash Art — com capa, ele cobriria a
+                  ilustração (a personagem costuma ficar à direita). */}
+              {!splashUrl && (
+                <div className="relative shrink-0">
+                  {artUrl ? (
+                    <div
+                      className="grid h-24 w-24 place-items-center overflow-hidden rounded-2xl border border-white/25 bg-black/40 backdrop-blur sm:h-28 sm:w-28"
+                      style={{ boxShadow: `0 20px 50px -20px ${rarity.glow}` }}
+                    >
+                      <img src={artUrl} alt="" className="h-full w-full object-contain" />
+                    </div>
+                  ) : (
+                    <span
+                      className="grid h-24 w-24 place-items-center rounded-2xl border border-white/25 bg-black/30 text-white shadow-xl backdrop-blur sm:h-28 sm:w-28"
+                      style={{ background: rarity.gradient }}
+                    >
+                      <Icon className="h-10 w-10" strokeWidth={2.25} />
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
