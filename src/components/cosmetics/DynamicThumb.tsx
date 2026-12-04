@@ -1,0 +1,67 @@
+// Miniatura de cosméticos criados no Admin que não têm imagem própria
+// (partículas, aura, moldura sem arte, título). Fica atrás do ícone, dentro
+// do quadrado da miniatura (pai relativo com overflow-hidden).
+import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
+import { DynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
+import { DeckFrameOverlay, deckFrameByKey, scaleDeckFrame } from "@/components/cosmetics/DeckFrame";
+
+/** true quando há miniatura própria (e o ícone genérico deve sumir). */
+export function hasDynamicThumb(walletKey: string | null | undefined): boolean {
+  const dyn = getDynamicCosmetic(walletKey);
+  if (!dyn || dyn.artUrl) return false;
+  return Boolean(
+    dyn.config.overlay || dyn.config.aura || dyn.config.title || dyn.slot === "deck_frame",
+  );
+}
+
+export function DynamicThumb({ walletKey }: { walletKey: string | null | undefined }) {
+  const dyn = getDynamicCosmetic(walletKey);
+  if (!dyn || dyn.artUrl) return null;
+  const { overlay, aura, title } = dyn.config;
+
+  if (overlay) {
+    return (
+      <span aria-hidden className="absolute inset-0 bg-[linear-gradient(160deg,#2a1f4a,#0d0b14)]">
+        <DynamicOverlay kind={overlay.kind} color={overlay.color} />
+      </span>
+    );
+  }
+  if (aura) {
+    return (
+      <span aria-hidden className="absolute inset-0 grid place-items-center">
+        <span
+          className="h-[62%] w-[62%] rounded-full"
+          style={{
+            background: `conic-gradient(${aura.ring}, ${aura.secondary ?? aura.ring}, ${aura.ring})`,
+            boxShadow: `0 0 14px ${aura.ring}`,
+            WebkitMask: "radial-gradient(closest-side, transparent 72%, #000 74%)",
+            mask: "radial-gradient(closest-side, transparent 72%, #000 74%)",
+          }}
+        />
+      </span>
+    );
+  }
+  if (title) {
+    return (
+      <span aria-hidden className="absolute inset-0 grid place-items-center px-1.5">
+        <span
+          className="line-clamp-2 bg-clip-text text-center text-[9px] font-black uppercase leading-tight tracking-wider text-transparent"
+          style={{ backgroundImage: `linear-gradient(90deg, ${title.from}, ${title.to})` }}
+        >
+          {title.text}
+        </span>
+      </span>
+    );
+  }
+  const frame = deckFrameByKey(walletKey);
+  if (frame) {
+    return (
+      <span aria-hidden className="absolute inset-0 grid place-items-center">
+        <span className="relative h-[58%] w-[58%] rounded-[10px] bg-gradient-to-br from-violet-500 to-fuchsia-600">
+          <DeckFrameOverlay frame={scaleDeckFrame(frame, 0.4)} radius={10} />
+        </span>
+      </span>
+    );
+  }
+  return null;
+}

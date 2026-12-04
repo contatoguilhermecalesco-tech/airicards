@@ -10,6 +10,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import type { ShopItem } from "@/lib/shop";
 import type { CosmeticSlot } from "@/lib/wallet-store";
 import { getEquippedArt } from "@/lib/shop-asset-overrides";
+import { DynamicThumb, hasDynamicThumb } from "@/components/cosmetics/DynamicThumb";
 import { tableSkinByKey } from "@/lib/table-skins";
 import { TableSkinPreviewButton } from "@/components/review/TableSkinPreviewModal";
 
@@ -40,11 +41,15 @@ function ItemArt({
   art,
   Icon,
   size = 40,
+  walletKey,
 }: {
   art?: string;
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   size?: number;
+  /** Para cosméticos do Admin sem imagem: mostra a miniatura do efeito. */
+  walletKey?: string;
 }) {
+  if (!art && hasDynamicThumb(walletKey)) return <DynamicThumb walletKey={walletKey} />;
   return art ? (
     <img
       src={art}
@@ -119,9 +124,9 @@ export function CosmeticInventory({
             return (
               <span
                 key={slot}
-                className={`grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-profile-panel bg-profile-base ${index > 0 ? "-ml-2" : ""}`}
+                className={`relative grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-full border-2 border-profile-panel bg-profile-base ${index > 0 ? "-ml-2" : ""}`}
               >
-                <ItemArt art={art} Icon={Icon} size={28} />
+                <ItemArt art={art} Icon={Icon} size={28} walletKey={equippedKeys[slot]} />
               </span>
             );
           })}
@@ -249,7 +254,7 @@ export function CosmeticInventory({
                     />
                   )}
                   <span className="relative grid h-[58px] w-[58px] shrink-0 place-items-center overflow-hidden rounded-xl border border-white/12 bg-black/45">
-                    <ItemArt art={art} Icon={Icon} size={46} />
+                    <ItemArt art={art} Icon={Icon} size={46} walletKey={activeEquippedKey} />
                   </span>
                   <div className="relative min-w-0 flex-1">
                     <p className="text-[9.5px] font-bold uppercase tracking-[0.16em] text-white/45">
@@ -348,7 +353,7 @@ export function CosmeticInventory({
                           </span>
                         )}
                         <span className="relative grid h-[74px] w-[74px] place-items-center overflow-hidden rounded-2xl border border-white/12 bg-black/45">
-                          <ItemArt art={art} Icon={Icon} size={58} />
+                          <ItemArt art={art} Icon={Icon} size={58} walletKey={k} />
                         </span>
                         <span className="relative line-clamp-2 text-[12.5px] font-semibold leading-tight text-white">
                           {it.name}
