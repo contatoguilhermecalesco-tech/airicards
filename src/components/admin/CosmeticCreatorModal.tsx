@@ -17,7 +17,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import { createDynamicCosmetic, type ShopItem } from "@/lib/shop";
+import { createDynamicCosmetic, updateDynamicCosmetic, type ShopItem } from "@/lib/shop";
 import {
   isAcceptedImage,
   measureHatFit,
@@ -105,49 +105,66 @@ function withAlpha(hex: string, alpha: number) {
 }
 
 export function CosmeticCreatorModal({
+  initial,
   onClose,
   onCreated,
 }: {
+  /** Cosmético já criado: abre em modo edição (slot e chave travados). */
+  initial?: ShopItem | null;
   onClose: () => void;
   onCreated: (item: ShopItem) => void;
 }) {
-  const [slot, setSlot] = useState<DynamicSlot>("nameplate");
-  const [name, setName] = useState("");
-  const [key, setKey] = useState("");
-  const [keyTouched, setKeyTouched] = useState(false);
-  const [desc, setDesc] = useState("");
-  const [rarity, setRarity] = useState<Rarity>("epic");
-  const [price, setPrice] = useState("400");
+  // Valores salvos do item em edição (ou vazios, para um item novo).
+  const [init] = useState(() => {
+    const dyn = initial ? toDynamicCosmetic(initial) : null;
+    const p = (initial?.payload ?? {}) as Record<string, unknown>;
+    return { dyn, c: dyn?.config ?? ({} as DynamicCosmeticConfig), rarity: p.rarity };
+  });
+  const editing = Boolean(init.dyn);
+  const c0 = init.c;
+  const hatFit0 = c0.hatFit ?? null;
 
-  const [art, setArt] = useState<string | null>(null);
+  const [slot, setSlot] = useState<DynamicSlot>(init.dyn?.slot ?? "nameplate");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [key, setKey] = useState(init.dyn?.key ?? "");
+  const [keyTouched, setKeyTouched] = useState(editing);
+  const [desc, setDesc] = useState(initial?.description ?? "");
+  const [rarity, setRarity] = useState<Rarity>(
+    RARITY_ORDER.includes(init.rarity as Rarity) ? (init.rarity as Rarity) : "epic",
+  );
+  const [price, setPrice] = useState(initial ? String(initial.price ?? 0) : "400");
+
+  const [art, setArt] = useState<string | null>(init.dyn?.artUrl ?? null);
   const [uploads, setUploads] = useState<string[]>([]);
   const [uploading, setUploading] = useState(false);
 
-  const [accent, setAccent] = useState("#a78bfa");
-  const [mode, setMode] = useState<"hat" | "ring">("hat");
-  const [baseFit, setBaseFit] = useState<HatFit | null>(null);
-  const [fit, setFit] = useState(1);
-  const [seat, setSeat] = useState(0.16);
-  const [ringScale, setRingScale] = useState(1.78);
+  const [accent, setAccent] = useState(c0.accent ?? "#a78bfa");
+  const [mode, setMode] = useState<"hat" | "ring">(c0.mode ?? "hat");
+  const [baseFit, setBaseFit] = useState<HatFit | null>(hatFit0);
+  const [fit, setFit] = useState(hatFit0?.fit ?? 1);
+  const [seat, setSeat] = useState(hatFit0?.seat ?? 0.16);
+  const [ringScale, setRingScale] = useState(c0.ringScale ?? 1.78);
 
-  const [auraSecondary, setAuraSecondary] = useState("#f0abfc");
-  const [auraKind, setAuraKind] = useState<AuraKind>("crystal");
-  const [auraSpeed, setAuraSpeed] = useState<AuraSpeed>("normal");
+  const [auraSecondary, setAuraSecondary] = useState(c0.aura?.secondary ?? "#f0abfc");
+  const [auraKind, setAuraKind] = useState<AuraKind>(c0.aura?.kind ?? "crystal");
+  const [auraSpeed, setAuraSpeed] = useState<AuraSpeed>(c0.aura?.speed ?? "normal");
 
-  const [hit, setHit] = useState("#34d399");
-  const [miss, setMiss] = useState("#f43f5e");
+  const [hit, setHit] = useState(c0.table?.hitAccent ?? "#34d399");
+  const [miss, setMiss] = useState(c0.table?.missAccent ?? "#f43f5e");
 
-  const [overlayKind, setOverlayKind] = useState<OverlayKind>("snow");
+  const [overlayKind, setOverlayKind] = useState<OverlayKind>(c0.overlay?.kind ?? "snow");
 
-  const [hitLabel, setHitLabel] = useState("DERROTADO");
-  const [missLabel, setMissLabel] = useState("MARCADO");
+  const [hitLabel, setHitLabel] = useState(c0.seal?.hitLabel ?? "DERROTADO");
+  const [missLabel, setMissLabel] = useState(c0.seal?.missLabel ?? "MARCADO");
 
-  const [titleText, setTitleText] = useState("");
-  const [titleTo, setTitleTo] = useState("#fde68a");
+  const [titleText, setTitleText] = useState(c0.title?.text ?? "");
+  const [titleTo, setTitleTo] = useState(c0.title?.to ?? "#fde68a");
 
-  const [frameSlice, setFrameSlice] = useState(DEFAULT_DECK_FRAME_FIT.slice);
-  const [frameWidth, setFrameWidth] = useState(DEFAULT_DECK_FRAME_FIT.width);
-  const [frameOutset, setFrameOutset] = useState(DEFAULT_DECK_FRAME_FIT.outset);
+  const [frameSlice, setFrameSlice] = useState(c0.deckFrame?.slice ?? DEFAULT_DECK_FRAME_FIT.slice);
+  const [frameWidth, setFrameWidth] = useState(c0.deckFrame?.width ?? DEFAULT_DECK_FRAME_FIT.width);
+  const [frameOutset, setFrameOutset] = useState(
+    c0.deckFrame?.outset ?? DEFAULT_DECK_FRAME_FIT.outset,
+  );
 
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -158,7 +175,7 @@ export function CosmeticCreatorModal({
 
   // Trocar de slot descarta a arte (cada slot pede um tipo de imagem).
   function pickSlot(next: DynamicSlot) {
-    if (next === slot) return;
+    if (next === slot || editing) return;
     setSlot(next);
     setArt(null);
     setBaseFit(null);
@@ -248,6 +265,26 @@ export function CosmeticCreatorModal({
     if (slot === "title" && !titleText.trim()) return setErr("Escreva o texto do título.");
     setSaving(true);
     try {
+      if (editing && initial) {
+        const before = init.dyn?.artUrl ?? null;
+        const finalArt = takesArt ? art : null;
+        const item = await updateDynamicCosmetic(initial, {
+          name: name.trim(),
+          description: desc.trim(),
+          price: Number(price) || 0,
+          rarity,
+          artUrl: finalArt,
+          config: config as Record<string, unknown>,
+        });
+        const dyn = toDynamicCosmetic(item);
+        if (dyn) upsertDynamicCosmetic(dyn);
+        // Descarta envios não usados e a arte antiga, se foi trocada.
+        const stale = uploads.filter((u) => u !== finalArt);
+        if (before && before !== finalArt) stale.push(before);
+        void Promise.all(stale.map((u) => removeBundleSplashFile(u)));
+        onCreated(item);
+        return;
+      }
       const item = await createDynamicCosmetic({
         slot,
         key,
@@ -287,7 +324,9 @@ export function CosmeticCreatorModal({
         >
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:pt-4">
             <div className="min-w-0">
-              <h3 className="truncate text-base font-semibold">Novo cosmético</h3>
+              <h3 className="truncate text-base font-semibold">
+                {editing ? "Editar cosmético" : "Novo cosmético"}
+              </h3>
               <p className="text-[11px] text-foreground/50">
                 Arte + ajustes → aparece no app sem código
               </p>
@@ -312,11 +351,12 @@ export function CosmeticCreatorModal({
                     type="button"
                     onClick={() => pickSlot(s.id)}
                     aria-pressed={slot === s.id}
+                    disabled={editing && slot !== s.id}
                     className={`flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-center transition ${
                       slot === s.id
                         ? "border-primary/60 bg-primary/15 text-foreground"
                         : "border-white/10 bg-white/[0.03] text-foreground/70 hover:bg-white/[0.06]"
-                    }`}
+                    } disabled:cursor-not-allowed disabled:opacity-35`}
                   >
                     <s.Icon className="h-5 w-5" />
                     <span className="text-[12px] font-semibold">{s.label}</span>
@@ -342,7 +382,10 @@ export function CosmeticCreatorModal({
                 <span className={LBL}>Chave</span>
                 <input
                   value={key}
+                  readOnly={editing}
+                  title={editing ? "A chave não muda depois de criado (as carteiras usam ela)." : undefined}
                   onChange={(e) => {
+                    if (editing) return;
                     setKeyTouched(true);
                     setKey(slugKey(e.target.value));
                   }}
@@ -607,7 +650,7 @@ export function CosmeticCreatorModal({
               className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-glow transition active:scale-[0.98] disabled:opacity-50"
             >
               {saving && <Loader2 className="h-4 w-4 animate-spin" />}
-              Criar e adicionar ao bundle
+              {editing ? "Salvar alterações" : "Criar e adicionar ao bundle"}
             </button>
           </div>
         </div>

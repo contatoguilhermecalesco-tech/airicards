@@ -12,6 +12,7 @@ import {
   Loader2,
   Minus,
   Package,
+  Palette,
   Pencil,
   Plus,
   Search,
@@ -402,7 +403,13 @@ function BundleEditor({
 
   const [created, setCreated] = useState<ShopItem[]>([]);
   const [creatorOpen, setCreatorOpen] = useState(false);
-  const allCandidates = useMemo(() => [...created, ...candidates], [created, candidates]);
+  // Cosmético do Admin aberto no criador para edição (já salvo no banco).
+  const [editingCosmetic, setEditingCosmetic] = useState<ShopItem | null>(null);
+  const [editedItems, setEditedItems] = useState<Record<string, ShopItem>>({});
+  const allCandidates = useMemo(
+    () => [...created, ...candidates].map((c) => editedItems[c.id] ?? c),
+    [created, candidates, editedItems],
+  );
   const [tab, setTab] = useState<"info" | "visual" | "items" | "price">("info");
   const initialSplash = payloadSplash(initial?.payload);
   const [splash, setSplash] = useState<string | null>(initialSplash);
@@ -870,6 +877,16 @@ function BundleEditor({
                               </p>
                             </button>
 
+                            {it.payload?.dynamic === true && (
+                              <button
+                                onClick={() => setEditingCosmetic(candidateMap.get(it.id) ?? it)}
+                                title="Editar arte, cores e efeito"
+                                aria-label={`Editar cosmético ${it.name}`}
+                                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-primary/30 bg-primary/15 text-primary"
+                              >
+                                <Palette className="h-3.5 w-3.5" strokeWidth={2.5} />
+                              </button>
+                            )}
                             <button
                               onClick={() => setExpanded(open ? null : it.id)}
                               className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-foreground/70"
@@ -1065,6 +1082,24 @@ function BundleEditor({
             setCreated((prev) => [item, ...prev]);
             setPicked((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
             setCreatorOpen(false);
+          }}
+        />
+      )}
+      {editingCosmetic && (
+        <CosmeticCreatorModal
+          initial={editingCosmetic}
+          onClose={() => setEditingCosmetic(null)}
+          onCreated={(item) => {
+            // Já salvo no banco: atualiza a lista e descarta o patch antigo do item.
+            setEditedItems((prev) => ({ ...prev, [item.id]: item }));
+            setCreated((prev) => prev.map((x) => (x.id === item.id ? item : x)));
+            setPatches((prev) => {
+              if (!prev[item.id]) return prev;
+              const next = { ...prev };
+              delete next[item.id];
+              return next;
+            });
+            setEditingCosmetic(null);
           }}
         />
       )}

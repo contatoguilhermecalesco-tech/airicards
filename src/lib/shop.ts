@@ -231,6 +231,43 @@ export async function createShopBundle(input: {
   return data as unknown as ShopItem;
 }
 
+/**
+ * Admin — altera um cosmético dinâmico já criado. Slot e chave não mudam
+ * (as carteiras guardam `slot:key`); o resto do payload é preservado.
+ */
+export async function updateDynamicCosmetic(
+  item: ShopItem,
+  input: {
+    name: string;
+    description: string;
+    price: number;
+    rarity?: string | null;
+    artUrl: string | null;
+    config: Record<string, unknown>;
+  },
+): Promise<ShopItem> {
+  const payload: Record<string, unknown> = {
+    ...((item.payload ?? {}) as Record<string, unknown>),
+    art_url: input.artUrl,
+    config: input.config,
+  };
+  if (input.rarity) payload.rarity = input.rarity;
+  else delete payload.rarity;
+  const { data, error } = await supabase
+    .from("shop_items")
+    .update({
+      name: input.name,
+      description: input.description,
+      price: Math.max(0, Math.round(input.price)),
+      payload,
+    } as never)
+    .eq("id", item.id)
+    .select("*")
+    .single();
+  if (error) throw error;
+  return data as unknown as ShopItem;
+}
+
 export async function updateShopBundle(
   id: string,
   patch: {
