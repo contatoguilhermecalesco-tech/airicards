@@ -12,12 +12,30 @@ import piscinaCrown from "@/assets/shop/piscina/crown.png";
 import piscinaRing from "@/assets/shop/piscina/ring.png";
 import natalHat from "@/assets/shop/natal/hat.png";
 
-
-
 /**
  * Coroas: arte apoiada no topo do avatar + círculo ornamentado em volta do
  * perfil (a moldura completa do bundle).
  */
+/**
+ * Encaixe de um adereço de topo (chapéu/gorro, sem aro circular).
+ * As medidas são frações da própria imagem, para o mesmo encaixe valer em
+ * qualquer tamanho de avatar (28px no topo, 40px no menu, 96/112px no perfil).
+ */
+export type HatFit = {
+  /** altura ÷ largura da imagem */
+  aspect: number;
+  /** centro horizontal da aba (0–1 da largura da imagem) */
+  anchorX: number;
+  /** ponto mais baixo da aba no centro (0–1 da altura da imagem) */
+  anchorY: number;
+  /** largura da aba (0–1 da largura da imagem) */
+  brimWidth: number;
+  /** largura da aba em relação ao diâmetro do avatar (padrão 1) */
+  fit?: number;
+  /** quanto a aba desce sobre o avatar, em fração do diâmetro (padrão 0.16) */
+  seat?: number;
+};
+
 export type CrownArt = {
   art: string;
   /** halo suave (rgba) usado atrás da coroa/anel */
@@ -26,13 +44,35 @@ export type CrownArt = {
   accent: string;
   ring?: string;
   ringScale?: number;
+  /** adereço de topo (sem aro): onde a aba encosta na cabeça */
+  hat?: HatFit;
 };
+
+/**
+ * Posição absoluta de um adereço de topo, medida a partir do CENTRO do
+ * contêiner (o avatar fica centralizado nele, com ou sem margem/moldura):
+ * a aba fica centralizada e apoiada no arco superior, sem cobrir o rosto.
+ */
+export function hatStyle(hat: HatFit, size: number): { width: number; left: string; top: string } {
+  const width = (size * (hat.fit ?? 1)) / hat.brimWidth;
+  const height = width * hat.aspect;
+  const dx = -hat.anchorX * width;
+  const dy = ((hat.seat ?? 0.16) - 0.5) * size - hat.anchorY * height;
+  return {
+    width,
+    left: `calc(50% + ${dx.toFixed(2)}px)`,
+    top: `calc(50% + ${dy.toFixed(2)}px)`,
+  };
+}
 
 export const CROWN_ART_BY_KEY: Record<string, CrownArt> = {
   "nameplate:toquinha_natal": {
     art: natalHat,
     accent: "var(--christmas-red)",
     glow: "var(--christmas-hat-glow)",
+    // hat.png é 838×585; a aba felpuda vai de x=72 a 586 (centro em 329),
+    // com o arco interno a y=390 no centro. O pompom fica à direita.
+    hat: { aspect: 585 / 838, anchorX: 329 / 838, anchorY: 390 / 585, brimWidth: 514 / 838 },
   },
   "nameplate:coroa_guardia": {
     accent: "#c4a0ff",
@@ -75,7 +115,6 @@ export const CROWN_ART_BY_KEY: Record<string, CrownArt> = {
   },
 };
 
-
 export function getCrownArt(walletKey: string | undefined | null) {
   if (!walletKey) return undefined;
   return CROWN_ART_BY_KEY[walletKey];
@@ -111,10 +150,7 @@ export function AvatarRing({
       className="pointer-events-none absolute left-1/2 top-1/2 z-10 -translate-x-1/2 -translate-y-1/2"
       style={{ width, height: width }}
     >
-      <div
-        className="absolute inset-[14%] rounded-full blur-lg"
-        style={{ background: glow }}
-      />
+      <div className="absolute inset-[14%] rounded-full blur-lg" style={{ background: glow }} />
       <img
         src={art}
         alt=""
@@ -130,23 +166,25 @@ export function AvatarRing({
  * Coroa apoiada no topo do avatar + círculo em volta. Deve ser renderizada
  * dentro do wrapper relativo do avatar (posicionamento absoluto).
  */
-export function AvatarCrown({
-  crown,
-  size = 112,
-}: {
-  crown: CrownArt;
-  size?: number;
-}) {
+export function AvatarCrown({ crown, size = 112 }: { crown: CrownArt; size?: number }) {
   const width = size * 0.98;
   // Molduras circulares já trazem o brasão no topo — nesse caso o círculo
   // sozinho é o visual correto (estilo League of Legends).
   if (crown.ring) {
     return (
-      <AvatarRing
-        art={crown.ring}
-        glow={crown.glow}
-        size={size}
-        scale={crown.ringScale ?? 1.78}
+      <AvatarRing art={crown.ring} glow={crown.glow} size={size} scale={crown.ringScale ?? 1.78} />
+    );
+  }
+  if (crown.hat) {
+    const pos = hatStyle(crown.hat, size);
+    return (
+      <img
+        src={crown.art}
+        alt=""
+        aria-hidden
+        loading="lazy"
+        className="pointer-events-none absolute z-20 block max-w-none object-contain"
+        style={{ ...pos, filter: `drop-shadow(0 4px 10px ${crown.glow})` }}
       />
     );
   }
@@ -174,16 +212,8 @@ export function AvatarCrown({
 /**
  * Moldura circular completa em volta do avatar (estilo League of Legends).
  */
-export function NameplateTopCrown({
-  art,
-  size = 112,
-}: {
-  art: string;
-  size?: number;
-}) {
-  return (
-    <AvatarRing art={art} glow="rgba(192,132,252,0.18)" size={size} />
-  );
+export function NameplateTopCrown({ art, size = 112 }: { art: string; size?: number }) {
+  return <AvatarRing art={art} glow="rgba(192,132,252,0.18)" size={size} />;
 }
 
 /**

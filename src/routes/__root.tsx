@@ -28,6 +28,7 @@ import { useCurrentProfile, signOutProfile } from "../lib/profile";
 import { auraRingFromEquipped, auraProfileFromEquipped } from "../lib/aura";
 import { AuraRing } from "../components/AuraRing";
 import { getEquippedArt } from "../lib/shop-asset-overrides";
+import { getCrownArt, hatStyle } from "@/components/profile/AvatarCrown";
 import { SyncIndicator } from "../components/SyncIndicator";
 import { Toaster } from "@/components/ui/sonner";
 import "@/lib/presence";
@@ -765,6 +766,9 @@ function AuraAvatar({
   const nameplateArt = getEquippedArt(wallet.equipped.nameplate);
   const decorationArt = getEquippedArt(wallet.equipped.decoration);
   const badgeArt = getEquippedArt(wallet.equipped.badge);
+  // Adereço de topo (ex.: toquinha de Natal) apoia no arco do avatar; só as
+  // molduras circulares ficam centralizadas em volta dele.
+  const hat = getCrownArt(wallet.equipped.nameplate)?.hat;
   return (
     <AuraRing size={size} profile={showAura ? profile : null}>
       <span
@@ -797,14 +801,22 @@ function AuraAvatar({
           )}
         </span>
 
-        {nameplateArt && (
+        {nameplateArt && hat ? (
+          <img
+            src={nameplateArt}
+            alt=""
+            aria-hidden
+            className="pointer-events-none absolute z-10 block max-w-none object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+            style={hatStyle(hat, inner)}
+          />
+        ) : nameplateArt ? (
           <img
             src={nameplateArt}
             alt=""
             aria-hidden
             className="pointer-events-none absolute left-1/2 top-[45%] z-10 h-[168%] w-[168%] max-w-none -translate-x-1/2 -translate-y-1/2 object-contain drop-shadow-[0_2px_6px_rgba(192,132,252,0.55)]"
           />
-        )}
+        ) : null}
         {badgeArt && (
           <img
             src={badgeArt}
