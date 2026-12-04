@@ -22,7 +22,7 @@ export function DynamicThumb({ walletKey }: { walletKey: string | null | undefin
   if (overlay) {
     return (
       <span aria-hidden className="absolute inset-0 bg-[linear-gradient(160deg,#2a1f4a,#0d0b14)]">
-        <DynamicOverlay kind={overlay.kind} color={overlay.color} />
+        <DynamicOverlay {...overlay} />
       </span>
     );
   }

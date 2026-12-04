@@ -1,6 +1,9 @@
 // Partículas da capa do perfil para overlays criados no Admin (slot `overlay`).
 // Um único componente leve, só com CSS: neve, pétalas, brasas subindo e névoa.
-import { useMemo, useSyncExternalStore } from "react";
+import { lazy, Suspense, useMemo, useSyncExternalStore } from "react";
+import { ClientOnly } from "@tanstack/react-router";
+import { motionSettings, type OverlayMotion } from "@/lib/overlay-motion";
+const ParticleOverlay3D = lazy(() => import("./ParticleOverlay3D"));
 import type { OverlayKind } from "@/lib/cosmetic-registry";
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 
@@ -33,21 +36,22 @@ function usePrefersReducedMotion() {
   );
 }
 
-export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: string }) {
+function CssOverlay({ kind, color, artUrl, speed, density, size }: OverlayMotion & { kind: OverlayKind; color: string; artUrl?: string | null }) {
   const still = usePrefersReducedMotion();
+  const settings = motionSettings({ speed, density, size });
   const parts = useMemo(
     () =>
-      Array.from({ length: COUNT[kind] }, (_, i) => ({
+      Array.from({ length: density === undefined ? COUNT[kind] : settings.density }, (_, i) => ({
         left: rand(i + 1) * 100,
         delay: -rand(i + 7) * 12,
-        dur: 7 + rand(i + 13) * 7,
+        dur: (7 + rand(i + 13) * 7) / settings.speed,
         size: rand(i + 19),
         dx: (rand(i + 23) - 0.5) * 60,
         rot: (rand(i + 29) - 0.5) * 720,
         o: 0.55 + rand(i + 31) * 0.4,
         y: 4 + rand(i + 37) * 88,
       })),
-    [kind],
+    [kind, density, settings.density, settings.speed],
   );
 
   return (
@@ -62,6 +66,9 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
           "--rot": `${p.rot}deg`,
           "--o": p.o,
         } as React.CSSProperties;
+        if (artUrl) {
+          return <img key={i} src={artUrl} alt="" className="absolute object-contain" style={{ ...vars, left: `${p.left}%`, width: (14 + p.size * 12) * settings.size, height: (14 + p.size * 12) * settings.size, ...(still ? { top: `${p.y}%`, opacity: p.o } : {}), animation: still ? undefined : `${kind === "embers" ? "dynRise" : "dynFall"} ${p.dur}s linear ${p.delay}s infinite` }} />;
+        }
         if (kind === "fog") {
           return (
             <span
@@ -81,7 +88,7 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
           );
         }
         if (kind === "embers") {
-          const s = 2 + p.size * 3;
+          const s = (2 + p.size * 3) * settings.size;
           return (
             <span
               key={i}
@@ -100,7 +107,7 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
           );
         }
         if (kind === "petals") {
-          const s = 7 + p.size * 7;
+          const s = (7 + p.size * 7) * settings.size;
           return (
             <span
               key={i}
@@ -119,7 +126,7 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
             />
           );
         }
-        const s = 2 + p.size * 4;
+        const s = (2 + p.size * 4) * settings.size;
         return (
           <span
             key={i}
@@ -141,9 +148,17 @@ export function DynamicOverlay({ kind, color }: { kind: OverlayKind; color: stri
   );
 }
 
+export function DynamicOverlay(props: OverlayMotion & { kind: OverlayKind; color: string; artUrl?: string | null }) {
+  const still = usePrefersReducedMotion();
+  const fallback = <CssOverlay {...props} />;
+  if (props.renderer !== "3d") return fallback;
+  return <ClientOnly fallback={fallback}><Suspense fallback={fallback}><ParticleOverlay3D {...props} still={still} fallback={fallback} /></Suspense></ClientOnly>;
+}
+
 /** Desenha o overlay dinâmico equipado (ou nada, para itens antigos). */
 export function EquippedDynamicOverlay({ walletKey }: { walletKey: string | undefined | null }) {
-  const overlay = getDynamicCosmetic(walletKey)?.config.overlay;
+  const cosmetic = getDynamicCosmetic(walletKey);
+  const overlay = cosmetic?.config.overlay;
   if (!overlay) return null;
-  return <DynamicOverlay kind={overlay.kind} color={overlay.color} />;
+  return <DynamicOverlay {...overlay} artUrl={cosmetic?.artUrl} />;
 }

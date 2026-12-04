@@ -47,7 +47,7 @@ export type DynamicCosmeticConfig = {
   ringScale?: number;
   aura?: { ring: string; secondary?: string; kind: AuraKind; speed?: AuraSpeed };
   table?: { hitAccent: string; missAccent: string };
-  overlay?: { kind: OverlayKind; color: string };
+  overlay?: { kind: OverlayKind; color: string; renderer?: "css" | "3d"; speed?: number; density?: number; size?: number };
   seal?: { color: string; hitLabel: string; missLabel: string };
   title?: { text: string; from: string; to: string };
   /**

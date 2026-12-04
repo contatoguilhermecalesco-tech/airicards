@@ -1,3 +1,4 @@
+import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -204,7 +205,7 @@ function PerfilViewer() {
           {showCrimsonPetals && (
             <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />
           )}
-          {overlayArt && !showSakura && !showCrimsonPetals && (
+          {overlayArt && !getDynamicCosmetic(equipped.overlay)?.config.overlay && !showSakura && !showCrimsonPetals && (
             <img
               src={overlayArt}
               alt=""

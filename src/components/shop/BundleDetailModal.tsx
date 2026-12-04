@@ -527,7 +527,7 @@ function BundlePreview({
   };
 
   const effectArt = artOf("effect");
-  const overlayArt = artOf("overlay");
+  const overlayArt = bySlot.get("overlay")?.payload.dynamic === true ? null : artOf("overlay");
   const auraArt = artOf("decoration");
   const frameArt = artOf("nameplate");
   const crown = getCrownArt(`nameplate:${String(bySlot.get("nameplate")?.payload.key ?? "")}`);

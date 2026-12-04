@@ -27,3 +27,6 @@
 - [x] Recortar e integrar os cinco emotes de foco
 - [x] Criar lembrete diário da Airi com opção de pular
 - [ ] Validar emotes e lembrete com perfil ativo em desktop/mobile — sessão disponível não está vinculada a um perfil; requer entrar na prévia
+
+- [ ] Adicionar partículas animadas configuráveis e arte própria na criação de cosméticos
+- [ ] Validar movimento, persistência e compatibilidade das prévias

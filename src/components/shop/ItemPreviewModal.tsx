@@ -1,3 +1,4 @@
+import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 // Prévia unificada da loja — mostra o cosmético no contexto real onde ele
 // aparece (perfil, mesa de revisão, home, arena, duelo) + a arte em alta,
 // com compra direta a partir da prévia.
@@ -579,7 +580,7 @@ function ProfileStage({
 
   const bannerArt = slot === "effect" ? art : null;
   const veilArt = slot === "veil" ? art : null;
-  const overlayArt = slot === "overlay" ? art : null;
+  const overlayArt = slot === "overlay" && !getDynamicCosmetic(`overlay:${itemKey}`)?.config.overlay ? art : null;
   const auraArt = slot === "decoration" ? art : null;
 
   return (

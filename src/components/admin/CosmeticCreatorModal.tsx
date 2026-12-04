@@ -152,6 +152,10 @@ export function CosmeticCreatorModal({
   const [hit, setHit] = useState(c0.table?.hitAccent ?? "#34d399");
   const [miss, setMiss] = useState(c0.table?.missAccent ?? "#f43f5e");
 
+  const [overlayRenderer, setOverlayRenderer] = useState<"css" | "3d">(c0.overlay?.renderer ?? "3d");
+  const [overlaySpeed, setOverlaySpeed] = useState(c0.overlay?.speed ?? 1);
+  const [overlayDensity, setOverlayDensity] = useState(c0.overlay?.density ?? 26);
+  const [overlaySize, setOverlaySize] = useState(c0.overlay?.size ?? 1);
   const [overlayKind, setOverlayKind] = useState<OverlayKind>(c0.overlay?.kind ?? "snow");
 
   const [hitLabel, setHitLabel] = useState(c0.seal?.hitLabel ?? "DERROTADO");
@@ -188,7 +192,7 @@ export function CosmeticCreatorModal({
   }
 
   const needsArt = slot === "nameplate" || slot === "table";
-  const takesArt = needsArt || slot === "enemy_seal" || slot === "deck_frame";
+  const takesArt = needsArt || slot === "overlay" || slot === "enemy_seal" || slot === "deck_frame";
   const artKind = slot === "table" ? "wallpaper" : "transparent";
 
   async function handleFile(file: File | undefined) {
@@ -242,7 +246,7 @@ export function CosmeticCreatorModal({
       case "table":
         return { ...base, table: { hitAccent: hit, missAccent: miss } };
       case "overlay":
-        return { ...base, overlay: { kind: overlayKind, color: accent } };
+        return { ...base, overlay: { kind: overlayKind, color: accent, renderer: overlayRenderer, speed: overlaySpeed, density: overlayDensity, size: overlaySize } };
       case "enemy_seal":
         return { ...base, seal: { color: accent, hitLabel, missLabel } };
       case "title":
@@ -447,6 +451,8 @@ export function CosmeticCreatorModal({
                       hint={
                         slot === "table"
                           ? "Wallpaper 16:9 (ex.: 2400×1200), JPG ou PNG"
+                          : slot === "overlay"
+                            ? "Opcional: uma partícula em PNG transparente"
                           : slot === "enemy_seal"
                             ? "Opcional: brasão em PNG transparente"
                             : slot === "deck_frame"
@@ -551,12 +557,18 @@ export function CosmeticCreatorModal({
                   )}
 
                   {slot === "overlay" && (
+                    <>
+                    <Segmented label="Animação" value={overlayRenderer} options={[{ id: "3d", label: "Profundidade 3D" }, { id: "css", label: "Clássica" }]} onChange={(v) => setOverlayRenderer(v as "css" | "3d")} />
                     <Segmented
                       label="Partículas"
                       value={overlayKind}
                       options={OVERLAY_KINDS}
                       onChange={(v) => setOverlayKind(v as OverlayKind)}
                     />
+                    <Slider label="Velocidade" value={overlaySpeed} min={0.25} max={3} step={0.05} onChange={setOverlaySpeed} format={(v) => `${v.toFixed(2)}×`} />
+                    <Slider label="Quantidade" value={overlayDensity} min={6} max={60} step={1} onChange={setOverlayDensity} format={(v) => String(v)} />
+                    <Slider label="Tamanho das partículas" value={overlaySize} min={0.4} max={3} step={0.1} onChange={setOverlaySize} format={(v) => `${v.toFixed(1)}×`} />
+                    </>
                   )}
 
                   {slot === "enemy_seal" && (
@@ -804,7 +816,7 @@ function Preview({
     return (
       <div className={`${wide} bg-[linear-gradient(160deg,#2a1f4a,#0d0b14)]`}>
         {config.overlay && (
-          <DynamicOverlay kind={config.overlay.kind} color={config.overlay.color} />
+          <DynamicOverlay {...config.overlay} artUrl={art} />
         )}
         <p className="relative text-[11px] font-semibold uppercase tracking-widest text-white/40">
           Capa do perfil
