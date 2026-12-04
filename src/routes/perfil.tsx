@@ -58,6 +58,7 @@ import { getEquippedArt } from "@/lib/shop-asset-overrides";
 import { AvatarCrown, NameplateTopCrown, getCrownArt, getCrownAccent } from "@/components/profile/AvatarCrown";
 import { tableSkinByKey } from "@/lib/table-skins";
 import { titleFromEquipped } from "@/lib/eclipse-cosmetics";
+import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
 import { TableSkinPreviewButton } from "@/components/review/TableSkinPreviewModal";
 import { CosmeticInventory } from "@/components/profile/CosmeticInventory";
@@ -584,6 +585,7 @@ function PerfilPage() {
           )}
           {showSakura && <SakuraPetals density="normal" seed={19} withHalo />}
           {isChristmasSnow(wallet.equipped.overlay) && <ChristmasSnow />}
+          <EquippedDynamicOverlay walletKey={wallet.equipped.overlay} />
           {showCrimsonPetals && (
             <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />
           )}

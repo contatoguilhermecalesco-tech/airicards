@@ -40,6 +40,8 @@ import { SakuraPetals } from "@/components/SakuraPetals";
 import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { PokeButton } from "@/components/PokeButton";
+import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
+import { useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
 
 export const Route = createFileRoute("/perfil_/$id")({
   head: () => ({
@@ -84,6 +86,8 @@ function PerfilViewer() {
   const profile = useMemo(() => PROFILES.find((p) => p.id === id) ?? null, [id]);
   const { snapshot, loading } = useProfileSnapshot(profile?.id);
   const [items, setItems] = useState<ShopItem[] | null>(null);
+  // Redesenha quando chegam os cosméticos criados no Admin.
+  useCosmeticRegistryVersion();
 
   useEffect(() => {
     listShopItems().then(setItems);
@@ -196,6 +200,7 @@ function PerfilViewer() {
           )}
           {showSakura && <SakuraPetals density="normal" seed={19} withHalo />}
           {isChristmasSnow(equipped.overlay) && <ChristmasSnow />}
+          <EquippedDynamicOverlay walletKey={equipped.overlay} />
           {showCrimsonPetals && (
             <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />
           )}

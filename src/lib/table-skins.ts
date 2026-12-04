@@ -1,6 +1,7 @@
 // Mesas de Revisão — "skins" que tematizam a tela de revisão inteira.
 // Slot de cosmético: `table`. A mesa padrão (Vidro Airi) é gratuita e usada
 // sempre que nada estiver equipado, então todo mundo vê o sistema funcionando.
+import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 import eclipseAmbient from "@/assets/shop/eclipse/table-ambient.jpg";
 import eclipseFrame from "@/assets/shop/eclipse/table-frame.png";
 import eclipseCrest from "@/assets/shop/eclipse/table-cardback.png";
@@ -145,12 +146,30 @@ export function tableSkinFromEquipped(
 ): TableSkin {
   const key = equipped?.table;
   if (!key) return DEFAULT_TABLE_SKIN;
-  return TABLE_SKINS[key] ?? DEFAULT_TABLE_SKIN;
+  return tableSkinByKey(key) ?? DEFAULT_TABLE_SKIN;
 }
 
 export function tableSkinByKey(key?: string | null): TableSkin | undefined {
   if (!key) return undefined;
-  return TABLE_SKINS[key];
+  return TABLE_SKINS[key] ?? dynamicTableSkin(key);
+}
+
+/** Mesa criada pelo Admin: wallpaper 16:9 + cores de acerto/erro. */
+function dynamicTableSkin(walletKey: string): TableSkin | undefined {
+  const dyn = getDynamicCosmetic(walletKey);
+  if (!dyn || dyn.slot !== "table") return undefined;
+  const accent = dyn.config.accent ?? dyn.config.table?.hitAccent ?? "#a78bfa";
+  return {
+    id: dyn.key,
+    key: dyn.walletKey,
+    name: dyn.name,
+    tagline: dyn.description,
+    ambient: dyn.artUrl ?? undefined,
+    accent,
+    glow: dyn.config.glow ?? `${accent}59`,
+    hit: dyn.config.table?.hitAccent ?? "hsl(var(--success))",
+    miss: dyn.config.table?.missAccent ?? "hsl(var(--destructive))",
+  };
 }
 
 export function isDefaultTableSkin(skin: TableSkin) {

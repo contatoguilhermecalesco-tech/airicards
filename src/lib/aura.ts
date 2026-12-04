@@ -1,3 +1,4 @@
+import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 // Aura profiles equipped in the "decoration" slot. Each aura has a ring color,
 // optional secondary color for dual-tone rings, and a "kind" that AuraAvatar
 // uses to dispatch to a distinct animated look.
@@ -86,7 +87,16 @@ export function auraProfileFromEquipped(
 ): AuraProfile | null {
   const id = auraKeyFromEquipped(equipped);
   if (!id) return null;
-  return AURA_PROFILES[id] ?? { ring: "#a78bfa", kind: "spin" };
+  return auraProfileByKey(id) ?? { ring: "#a78bfa", kind: "spin" };
+}
+
+/** Perfil da aura pela chave curta (ex.: "natal"), incluindo as criadas no Admin. */
+export function auraProfileByKey(key: string | null | undefined): AuraProfile | null {
+  if (!key) return null;
+  const curated = AURA_PROFILES[key];
+  if (curated) return curated;
+  const aura = getDynamicCosmetic(`decoration:${key}`)?.config.aura;
+  return aura ? { ring: aura.ring, secondary: aura.secondary, kind: aura.kind, speed: aura.speed } : null;
 }
 
 export function auraRingFromEquipped(

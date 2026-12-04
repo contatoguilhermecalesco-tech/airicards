@@ -1,5 +1,6 @@
 // Cosméticos temáticos além dos slots de perfil clássicos.
 import { COSMETIC_ART } from "@/lib/cosmetic-art";
+import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 // Cada slot aqui é lido direto do `equipped` da wallet (formato `slot:key`).
 import type { EquippedMap } from "@/lib/wallet-store";
 
@@ -148,8 +149,25 @@ export const ENEMY_SEAL_THEMES: Record<string, EnemySealTheme> = {
 
 
 export function enemySealFromEquipped(equipped: EquippedMap): EnemySealTheme | null {
-  const k = keyFrom(equipped.enemy_seal);
-  return (k && ENEMY_SEAL_THEMES[k]) || null;
+  return enemySealByKey(keyFrom(equipped.enemy_seal));
+}
+
+/** Selo pela chave curta, incluindo os criados no Admin. */
+export function enemySealByKey(k: string | null | undefined): EnemySealTheme | null {
+  if (!k) return null;
+  if (ENEMY_SEAL_THEMES[k]) return ENEMY_SEAL_THEMES[k];
+  const dyn = getDynamicCosmetic(`enemy_seal:${k}`);
+  if (!dyn) return null;
+  const seal = dyn.config.seal;
+  return {
+    key: dyn.key,
+    name: dyn.name,
+    color: seal?.color ?? dyn.config.accent ?? "#c4b5fd",
+    accent: "#0b0614",
+    hitLabel: seal?.hitLabel || "DERROTADO",
+    missLabel: seal?.missLabel || "MARCADO",
+    art: dyn.artUrl ?? undefined,
+  };
 }
 
 /* ---------------- Título animado ---------------- */
@@ -178,8 +196,22 @@ export const TITLE_THEMES: Record<string, TitleTheme> = {
 };
 
 export function titleFromEquipped(equipped: EquippedMap): TitleTheme | null {
-  const k = keyFrom(equipped.title);
-  return (k && TITLE_THEMES[k]) || null;
+  return titleThemeByKey(keyFrom(equipped.title));
+}
+
+/** Título pela chave curta, incluindo os criados no Admin. */
+export function titleThemeByKey(k: string | null | undefined): TitleTheme | null {
+  if (!k) return null;
+  if (TITLE_THEMES[k]) return TITLE_THEMES[k];
+  const dyn = getDynamicCosmetic(`title:${k}`);
+  const title = dyn?.config.title;
+  if (!dyn || !title?.text) return null;
+  return {
+    key: dyn.key,
+    name: dyn.name,
+    text: title.text,
+    gradient: `linear-gradient(90deg,${title.from},${title.to},#ffffff,${title.to},${title.from})`,
+  };
 }
 
 /* ---------------- Splash de vitória em duelo ---------------- */

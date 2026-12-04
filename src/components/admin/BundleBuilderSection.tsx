@@ -53,6 +53,7 @@ import {
   type FeaturedSlotRow,
 } from "@/lib/featured-slots";
 import { BundleVitrineEditor } from "./BundleVitrineEditor";
+import { CosmeticCreatorModal } from "./CosmeticCreatorModal";
 
 const ICON_CHOICES = [
   "crown",
@@ -388,8 +389,20 @@ function BundleEditor({
   // Fechar sem salvar descarta as capas enviadas nesta edição.
   function onClose() {
     void Promise.all(uploadedNow.map((url) => removeBundleSplashFile(url)));
+    // Cosméticos criados nesta edição só existem para este bundle: sem salvar,
+    // saem do banco (senão apareceriam à venda soltos na loja).
+    void Promise.all(
+      created.map(async (it) => {
+        await deleteShopItem(it.id).catch(() => undefined);
+        await removeBundleSplashFile(String(it.payload?.art_url ?? ""));
+      }),
+    );
     closeEditor();
   }
+
+  const [created, setCreated] = useState<ShopItem[]>([]);
+  const [creatorOpen, setCreatorOpen] = useState(false);
+  const allCandidates = useMemo(() => [...created, ...candidates], [created, candidates]);
   const [tab, setTab] = useState<"info" | "visual" | "items" | "price">("info");
   const initialSplash = payloadSplash(initial?.payload);
   const [splash, setSplash] = useState<string | null>(initialSplash);
@@ -414,8 +427,8 @@ function BundleEditor({
   const [err, setErr] = useState<string | null>(null);
 
   const candidateMap = useMemo(
-    () => new Map(candidates.map((c) => [c.id, c])),
-    [candidates],
+    () => new Map(allCandidates.map((c) => [c.id, c])),
+    [allCandidates],
   );
 
   // Item já com o patch local aplicado (para o resumo de preços refletir edições).
@@ -446,7 +459,7 @@ function BundleEditor({
 
   const filtered = useMemo(() => {
     const needle = q.trim().toLowerCase();
-    return candidates.filter((c) => {
+    return allCandidates.filter((c) => {
       if (picked.includes(c.id)) return false;
       if (!needle) return true;
       return (
@@ -455,7 +468,7 @@ function BundleEditor({
         c.kind.toLowerCase().includes(needle)
       );
     });
-  }, [candidates, q, picked]);
+  }, [allCandidates, q, picked]);
 
   const totalValue = pickedItems.reduce((s, x) => s + (x.price ?? 0), 0);
   const priceN = Number(price) || 0;
@@ -535,6 +548,15 @@ function BundleEditor({
         (url): url is string => Boolean(url) && url !== splash,
       );
       void Promise.all(unused.map((url) => removeBundleSplashFile(url)));
+      // Cosméticos criados agora mas tirados do bundle antes de salvar.
+      void Promise.all(
+        created
+          .filter((it) => !picked.includes(it.id))
+          .map(async (it) => {
+            await deleteShopItem(it.id).catch(() => undefined);
+            await removeBundleSplashFile(String(it.payload?.art_url ?? ""));
+          }),
+      );
       onSaved();
     } catch (e) {
       setErr((e as Error).message);
@@ -731,6 +753,14 @@ function BundleEditor({
               <div className="space-y-2">
                 <div className="flex items-center justify-between gap-2">
                   <p className={LBL}>No bundle ({picked.length})</p>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                  <button
+                    onClick={() => setCreatorOpen(true)}
+                    className="inline-flex min-h-8 items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/30"
+                  >
+                    <Sparkles className="h-3 w-3" strokeWidth={2.5} />
+                    Novo cosmético
+                  </button>
                   <button
                     onClick={() => setAdding((v) => !v)}
                     className="inline-flex items-center gap-1 rounded-full bg-primary/20 px-3 py-1.5 text-[11px] font-semibold text-primary transition hover:bg-primary/30"
@@ -738,6 +768,7 @@ function BundleEditor({
                     <Plus className="h-3 w-3" strokeWidth={3} />
                     Adicionar item
                   </button>
+                  </div>
                 </div>
 
                 {adding && (
@@ -1027,6 +1058,16 @@ function BundleEditor({
           </div>
         </div>
       </div>
+      {creatorOpen && (
+        <CosmeticCreatorModal
+          onClose={() => setCreatorOpen(false)}
+          onCreated={(item) => {
+            setCreated((prev) => [item, ...prev]);
+            setPicked((prev) => (prev.includes(item.id) ? prev : [...prev, item.id]));
+            setCreatorOpen(false);
+          }}
+        />
+      )}
     </div>
   );
 }

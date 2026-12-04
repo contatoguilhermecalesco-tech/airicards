@@ -42,8 +42,8 @@ import {
 } from "@/components/shop/CosmeticSlotPreview";
 import {
   STREAK_FLAME_THEMES,
-  ENEMY_SEAL_THEMES,
-  TITLE_THEMES,
+  enemySealByKey,
+  titleThemeByKey,
   VICTORY_SPLASH_THEMES,
 } from "@/lib/eclipse-cosmetics";
 
@@ -224,7 +224,7 @@ export function ItemPreviewModal({
         node: <StreakFlameDemo itemKey={key} />,
       });
     }
-    if (slot === "enemy_seal" && ENEMY_SEAL_THEMES[key]) {
+    if (slot === "enemy_seal" && enemySealByKey(key)) {
       list.push({
         id: "arena",
         label: "Arena",
@@ -562,7 +562,7 @@ function ProfileStage({
   const v = visualFor(item);
   const crown = slot === "nameplate" ? getCrownArt(`nameplate:${itemKey}`) : undefined;
   const companion = slot === "companion" ? getCompanion(itemKey) : null;
-  const title = slot === "title" ? (TITLE_THEMES[itemKey] ?? null) : null;
+  const title = slot === "title" ? titleThemeByKey(itemKey) : null;
 
   const bannerArt = slot === "effect" ? art : null;
   const veilArt = slot === "veil" ? art : null;

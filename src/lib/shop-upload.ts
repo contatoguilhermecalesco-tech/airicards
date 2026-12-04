@@ -90,7 +90,7 @@ export async function uploadBundleSplash(bundleKey: string, file: File): Promise
 /** Apaga do storage uma capa enviada por aqui (ignora URLs de outra origem). */
 export async function removeBundleSplashFile(url: string | null | undefined): Promise<void> {
   if (!url) return;
-  const m = url.match(/\/shop-featured\/(bundles\/[^?]+)/);
+  const m = url.match(/\/shop-featured\/((?:bundles|cosmetics)\/[^?]+)/);
   if (!m) return;
   await supabase.storage
     .from(BUCKET)
@@ -108,4 +108,124 @@ export function payloadSplash(payload: unknown): string | null {
 export function payloadArt(payload: unknown): string | null {
   const v = (payload as { art_url?: unknown } | null)?.art_url;
   return typeof v === "string" && v ? v : null;
+}
+
+/* ---------------------- Cosméticos criados no Admin ---------------------- */
+
+const ART_MAX_SIDE = 1200;
+const COSMETIC_PREFIX = "cosmetics";
+
+/**
+ * Arte transparente (PNG/WebP): reduz para no máximo 1200px no lado maior e
+ * regrava em PNG, preservando a transparência. Pequenas seguem intactas.
+ */
+async function prepareTransparentArt(file: File): Promise<File> {
+  const img = await loadImage(file);
+  const scale = Math.min(1, ART_MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+  if (scale === 1 && file.size <= COMPRESS_ABOVE_BYTES) return file;
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.naturalWidth * scale);
+  canvas.height = Math.round(img.naturalHeight * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return file;
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+  if (!blob) return file;
+  const base = file.name.replace(/\.[^.]+$/, "") || "arte";
+  return new File([blob], `${base}.png`, { type: "image/png" });
+}
+
+/**
+ * Envia a arte de um cosmético para `shop-featured/cosmetics/<key>/`.
+ * - "transparent": adereços e selos (PNG/WebP com fundo transparente).
+ * - "wallpaper": fundo 16:9 da mesa de estudo (recomprimido como a capa).
+ */
+export async function uploadCosmeticArt(
+  itemKey: string,
+  file: File,
+  kind: "transparent" | "wallpaper",
+): Promise<string> {
+  if (!isAcceptedImage(file)) throw new Error("Use uma imagem JPG, PNG ou WebP.");
+  if (kind === "transparent" && file.type === "image/jpeg") {
+    throw new Error("Use PNG ou WebP com fundo transparente.");
+  }
+  const ready = kind === "wallpaper" ? await compressSplash(file) : await prepareTransparentArt(file);
+  const ext = ready.type === "image/png" ? "png" : ready.type === "image/webp" ? "webp" : "jpg";
+  const safeKey = itemKey.replace(/[^a-zA-Z0-9._-]/g, "_") || "novo";
+  const key = `${COSMETIC_PREFIX}/${safeKey}/${kind}-${Date.now()}.${ext}`;
+  const { error: upErr } = await supabase.storage
+    .from(BUCKET)
+    .upload(key, ready, { upsert: false, contentType: ready.type });
+  if (upErr) throw upErr;
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(key, SIGN_EXPIRY_SECONDS);
+  if (error || !data?.signedUrl) throw error ?? new Error("Falha ao gerar a URL da imagem.");
+  return data.signedUrl;
+}
+
+/**
+ * Mede a área visível (não transparente) de uma arte de chapéu/coroa para
+ * sugerir o encaixe no avatar: a aba fica na base da área visível.
+ * Valores em frações da imagem, no formato de HatFit.
+ */
+export async function measureHatFit(
+  src: string,
+): Promise<{ aspect: number; anchorX: number; anchorY: number; brimWidth: number }> {
+  const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+    const el = new Image();
+    el.crossOrigin = "anonymous";
+    el.onload = () => resolve(el);
+    el.onerror = () => reject(new Error("Não foi possível ler a imagem."));
+    el.src = src;
+  });
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  const fallback = { aspect: h / w, anchorX: 0.5, anchorY: 0.9, brimWidth: 0.9 };
+  const scale = Math.min(1, 400 / Math.max(w, h));
+  const cw = Math.max(1, Math.round(w * scale));
+  const ch = Math.max(1, Math.round(h * scale));
+  const canvas = document.createElement("canvas");
+  canvas.width = cw;
+  canvas.height = ch;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return fallback;
+  ctx.drawImage(img, 0, 0, cw, ch);
+  let px: Uint8ClampedArray;
+  try {
+    px = ctx.getImageData(0, 0, cw, ch).data;
+  } catch {
+    return fallback;
+  }
+  const opaque = (x: number, y: number) => px[(y * cw + x) * 4 + 3] > 40;
+  // A aba é a faixa horizontal mais larga e contínua da arte (o pompom ou
+  // enfeites pendurados ficam de fora por não serem contínuos com ela).
+  let bestY = -1;
+  let bestX0 = 0;
+  let bestX1 = -1;
+  for (let y = 0; y < ch; y += 1) {
+    let runStart = -1;
+    for (let x = 0; x <= cw; x += 1) {
+      const on = x < cw && opaque(x, y);
+      if (on && runStart < 0) runStart = x;
+      if (!on && runStart >= 0) {
+        // >= prefere a linha mais baixa entre larguras iguais (base da aba).
+        if (x - 1 - runStart >= bestX1 - bestX0) {
+          bestY = y;
+          bestX0 = runStart;
+          bestX1 = x - 1;
+        }
+        runStart = -1;
+      }
+    }
+  }
+  if (bestY < 0) return fallback;
+  const cx = Math.round((bestX0 + bestX1) / 2);
+  // Desce pela coluna central até o fim da aba: é onde ela encosta na cabeça.
+  let bottom = bestY;
+  while (bottom + 1 < ch && opaque(cx, bottom + 1)) bottom += 1;
+  return {
+    aspect: h / w,
+    anchorX: cx / cw,
+    anchorY: (bottom + 1) / ch,
+    brimWidth: (bestX1 - bestX0 + 1) / cw,
+  };
 }

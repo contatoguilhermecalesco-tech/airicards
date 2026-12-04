@@ -1,6 +1,7 @@
 // Curated visual assets for signature shop items and bundles.
 // Keyed by shop item id. Used by the shop grid, hero and bundle detail modal
 // so cosmetics show their true art instead of generic previews.
+import { getDynamicCosmetic, getDynamicCosmeticById } from "@/lib/cosmetic-registry";
 import florescerSplash from "@/assets/shop/florescer/splash-hero.jpg";
 import florescerAura from "@/assets/shop/florescer/aura.png";
 import florescerFrame from "@/assets/shop/florescer/frame.png";
@@ -182,7 +183,11 @@ export const SHOP_ASSET_OVERRIDES: Record<string, ShopAssetOverride> = {
 
 
 export function getShopAssetOverride(itemId: string): ShopAssetOverride | undefined {
-  return SHOP_ASSET_OVERRIDES[itemId];
+  const curated = SHOP_ASSET_OVERRIDES[itemId];
+  if (curated) return curated;
+  // Cosmético criado pelo Admin: a arte enviada vira a miniatura.
+  const dyn = getDynamicCosmeticById(itemId);
+  return dyn?.artUrl ? { art: dyn.artUrl } : undefined;
 }
 
 /**
@@ -266,5 +271,5 @@ export const EQUIPPED_ART_BY_KEY: Record<string, string> = {
 
 export function getEquippedArt(walletKey: string | undefined | null): string | undefined {
   if (!walletKey) return undefined;
-  return EQUIPPED_ART_BY_KEY[walletKey];
+  return EQUIPPED_ART_BY_KEY[walletKey] ?? getDynamicCosmetic(walletKey)?.artUrl ?? undefined;
 }

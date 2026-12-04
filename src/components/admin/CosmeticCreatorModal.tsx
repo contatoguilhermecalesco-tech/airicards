@@ -1,0 +1,929 @@
+// Admin — Criador de Cosmético (sem código).
+// Cria um item da loja com arte enviada e parâmetros visuais salvos no banco.
+// O app desenha o item pelo slot (ver lib/cosmetic-registry.ts).
+import { useEffect, useRef, useState } from "react";
+import {
+  Crown,
+  Flame,
+  Layers,
+  Loader2,
+  Sparkles,
+  Stamp,
+  Trash2,
+  Type,
+  Upload,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { createDynamicCosmetic, type ShopItem } from "@/lib/shop";
+import {
+  isAcceptedImage,
+  measureHatFit,
+  removeBundleSplashFile,
+  uploadCosmeticArt,
+} from "@/lib/shop-upload";
+import {
+  toDynamicCosmetic,
+  upsertDynamicCosmetic,
+  type DynamicCosmeticConfig,
+  type DynamicSlot,
+  type OverlayKind,
+  type AuraSpeed,
+} from "@/lib/cosmetic-registry";
+import { AvatarCrown, type CrownArt, type HatFit } from "@/components/profile/AvatarCrown";
+import { AuraRing } from "@/components/AuraRing";
+import type { AuraKind } from "@/lib/aura";
+import { DynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
+import { EnemySealSigil } from "@/components/review/EnemySeal";
+import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
+import { RARITY_META, RARITY_ORDER, type Rarity } from "@/components/shop/shop-visuals";
+
+const LBL = "text-[11px] font-semibold uppercase tracking-wider text-foreground/60";
+const INPUT =
+  "mt-1 w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2 text-sm outline-none placeholder:text-foreground/40 focus:border-primary";
+
+const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[] = [
+  { id: "nameplate", label: "Avatar", hint: "Chapéu, coroa ou moldura", Icon: Crown },
+  { id: "decoration", label: "Aura", hint: "Anel animado no avatar", Icon: Sparkles },
+  { id: "table", label: "Mesa", hint: "Fundo da tela de estudo", Icon: Layers },
+  { id: "overlay", label: "Efeito", hint: "Partículas na capa", Icon: Flame },
+  { id: "enemy_seal", label: "Selo", hint: "Marca nas cartas inimigas", Icon: Stamp },
+  { id: "title", label: "Título", hint: "Abaixo do nome no perfil", Icon: Type },
+];
+
+const AURA_KINDS: { id: AuraKind; label: string }[] = [
+  { id: "spin", label: "Giratório" },
+  { id: "dual", label: "Duplo" },
+  { id: "crystal", label: "Cristal" },
+  { id: "flicker", label: "Chamas" },
+  { id: "sparkle", label: "Faíscas" },
+  { id: "glitch", label: "Glitch" },
+  { id: "hueshift", label: "Holograma" },
+  { id: "pulseRay", label: "Raios" },
+  { id: "cosmic", label: "Cósmico" },
+];
+
+const OVERLAY_KINDS: { id: OverlayKind; label: string }[] = [
+  { id: "snow", label: "Neve" },
+  { id: "petals", label: "Pétalas" },
+  { id: "embers", label: "Brasas" },
+  { id: "fog", label: "Névoa" },
+];
+
+const SPEEDS: { id: AuraSpeed; label: string }[] = [
+  { id: "slow", label: "Lenta" },
+  { id: "normal", label: "Normal" },
+  { id: "fast", label: "Rápida" },
+];
+
+function slugKey(s: string): string {
+  return s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 40);
+}
+
+/** #rrggbb + alfa (0–1) → #rrggbbaa */
+function withAlpha(hex: string, alpha: number) {
+  const a = Math.round(Math.max(0, Math.min(1, alpha)) * 255)
+    .toString(16)
+    .padStart(2, "0");
+  return /^#[0-9a-f]{6}$/i.test(hex) ? `${hex}${a}` : hex;
+}
+
+export function CosmeticCreatorModal({
+  onClose,
+  onCreated,
+}: {
+  onClose: () => void;
+  onCreated: (item: ShopItem) => void;
+}) {
+  const [slot, setSlot] = useState<DynamicSlot>("nameplate");
+  const [name, setName] = useState("");
+  const [key, setKey] = useState("");
+  const [keyTouched, setKeyTouched] = useState(false);
+  const [desc, setDesc] = useState("");
+  const [rarity, setRarity] = useState<Rarity>("epic");
+  const [price, setPrice] = useState("400");
+
+  const [art, setArt] = useState<string | null>(null);
+  const [uploads, setUploads] = useState<string[]>([]);
+  const [uploading, setUploading] = useState(false);
+
+  const [accent, setAccent] = useState("#a78bfa");
+  const [mode, setMode] = useState<"hat" | "ring">("hat");
+  const [baseFit, setBaseFit] = useState<HatFit | null>(null);
+  const [fit, setFit] = useState(1);
+  const [seat, setSeat] = useState(0.16);
+  const [ringScale, setRingScale] = useState(1.78);
+
+  const [auraSecondary, setAuraSecondary] = useState("#f0abfc");
+  const [auraKind, setAuraKind] = useState<AuraKind>("crystal");
+  const [auraSpeed, setAuraSpeed] = useState<AuraSpeed>("normal");
+
+  const [hit, setHit] = useState("#34d399");
+  const [miss, setMiss] = useState("#f43f5e");
+
+  const [overlayKind, setOverlayKind] = useState<OverlayKind>("snow");
+
+  const [hitLabel, setHitLabel] = useState("DERROTADO");
+  const [missLabel, setMissLabel] = useState("MARCADO");
+
+  const [titleText, setTitleText] = useState("");
+  const [titleTo, setTitleTo] = useState("#fde68a");
+
+  const [saving, setSaving] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!keyTouched) setKey(slugKey(name));
+  }, [name, keyTouched]);
+
+  // Trocar de slot descarta a arte (cada slot pede um tipo de imagem).
+  function pickSlot(next: DynamicSlot) {
+    if (next === slot) return;
+    setSlot(next);
+    setArt(null);
+    setBaseFit(null);
+    setErr(null);
+  }
+
+  function close() {
+    void Promise.all(uploads.map((u) => removeBundleSplashFile(u)));
+    onClose();
+  }
+
+  const needsArt = slot === "nameplate" || slot === "table";
+  const takesArt = needsArt || slot === "enemy_seal";
+  const artKind = slot === "table" ? "wallpaper" : "transparent";
+
+  async function handleFile(file: File | undefined) {
+    if (!file) return;
+    setErr(null);
+    if (!isAcceptedImage(file)) {
+      setErr("Use uma imagem JPG, PNG ou WebP.");
+      return;
+    }
+    if (artKind === "transparent" && file.type === "image/jpeg") {
+      setErr("Para este slot use PNG ou WebP com fundo transparente.");
+      return;
+    }
+    setUploading(true);
+    try {
+      if (slot === "nameplate") {
+        // Mede o encaixe a partir do arquivo local (sem depender do storage).
+        const local = URL.createObjectURL(file);
+        try {
+          setBaseFit(await measureHatFit(local));
+        } finally {
+          URL.revokeObjectURL(local);
+        }
+        setFit(1);
+        setSeat(0.16);
+      }
+      const url = await uploadCosmeticArt(key || "rascunho", file, artKind);
+      setUploads((u) => [...u, url]);
+      setArt(url);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Falha no envio da imagem.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  const hatFit: HatFit | null = baseFit ? { ...baseFit, fit, seat } : null;
+
+  const config: DynamicCosmeticConfig = (() => {
+    const base: DynamicCosmeticConfig = { accent, glow: withAlpha(accent, 0.3) };
+    switch (slot) {
+      case "nameplate":
+        return mode === "ring"
+          ? { ...base, mode, ringScale }
+          : { ...base, mode, hatFit: hatFit ?? undefined };
+      case "decoration":
+        return {
+          ...base,
+          aura: { ring: accent, secondary: auraSecondary, kind: auraKind, speed: auraSpeed },
+        };
+      case "table":
+        return { ...base, table: { hitAccent: hit, missAccent: miss } };
+      case "overlay":
+        return { ...base, overlay: { kind: overlayKind, color: accent } };
+      case "enemy_seal":
+        return { ...base, seal: { color: accent, hitLabel, missLabel } };
+      case "title":
+        return { ...base, title: { text: titleText.trim(), from: accent, to: titleTo } };
+    }
+  })();
+
+  async function create() {
+    setErr(null);
+    if (!name.trim()) return setErr("Dê um nome ao cosmético.");
+    if (!/^[a-z0-9_]{2,40}$/.test(key))
+      return setErr("Chave: use 2 a 40 letras minúsculas, números ou _.");
+    if (needsArt && !art) return setErr("Envie a arte antes de criar.");
+    if (slot === "title" && !titleText.trim()) return setErr("Escreva o texto do título.");
+    setSaving(true);
+    try {
+      const item = await createDynamicCosmetic({
+        slot,
+        key,
+        name: name.trim(),
+        description: desc.trim(),
+        price: Number(price) || 0,
+        rarity,
+        artUrl: takesArt ? art : null,
+        config: config as Record<string, unknown>,
+        icon: SLOT_ICON[slot],
+      });
+      const dyn = toDynamicCosmetic(item);
+      if (dyn) upsertDynamicCosmetic(dyn);
+      // As imagens usadas ficam; descarta só as que foram trocadas.
+      void Promise.all(uploads.filter((u) => u !== art).map((u) => removeBundleSplashFile(u)));
+      onCreated(item);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Não foi possível criar o cosmético.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      className="fixed inset-0 z-[140] bg-black/80 backdrop-blur-sm"
+      onClick={(e) => {
+        // Não deixa o clique fechar também o editor de bundle por baixo.
+        e.stopPropagation();
+        close();
+      }}
+    >
+      <div className="flex h-full w-full items-stretch justify-center sm:items-center sm:p-6">
+        <div
+          onClick={(e) => e.stopPropagation()}
+          className="flex h-full w-full flex-col overflow-hidden border-white/10 bg-[oklch(0.14_0.02_285)] shadow-2xl sm:h-auto sm:max-h-[90vh] sm:max-w-3xl sm:rounded-3xl sm:border"
+        >
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/10 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 sm:pt-4">
+            <div className="min-w-0">
+              <h3 className="truncate text-base font-semibold">Novo cosmético</h3>
+              <p className="text-[11px] text-foreground/50">
+                Arte + ajustes → aparece no app sem código
+              </p>
+            </div>
+            <button
+              onClick={close}
+              aria-label="Fechar"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-foreground/70 transition hover:bg-white/[0.1]"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4 sm:px-5">
+            {/* Passo 1 — Slot */}
+            <section>
+              <p className={LBL}>1 · Tipo</p>
+              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+                {SLOTS.map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => pickSlot(s.id)}
+                    aria-pressed={slot === s.id}
+                    className={`flex min-h-[72px] flex-col items-center justify-center gap-1 rounded-2xl border px-2 py-2 text-center transition ${
+                      slot === s.id
+                        ? "border-primary/60 bg-primary/15 text-foreground"
+                        : "border-white/10 bg-white/[0.03] text-foreground/70 hover:bg-white/[0.06]"
+                    }`}
+                  >
+                    <s.Icon className="h-5 w-5" />
+                    <span className="text-[12px] font-semibold">{s.label}</span>
+                    <span className="text-[9.5px] leading-tight text-foreground/50">{s.hint}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            {/* Passo 2 — Identificação */}
+            <section className="grid gap-3 sm:grid-cols-2">
+              <p className={`${LBL} sm:col-span-2`}>2 · Identificação</p>
+              <label className="block">
+                <span className={LBL}>Nome</span>
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Toquinha de Ano Novo"
+                  className={INPUT}
+                />
+              </label>
+              <label className="block">
+                <span className={LBL}>Chave</span>
+                <input
+                  value={key}
+                  onChange={(e) => {
+                    setKeyTouched(true);
+                    setKey(slugKey(e.target.value));
+                  }}
+                  placeholder="toquinha_ano_novo"
+                  className={`${INPUT} font-mono`}
+                />
+              </label>
+              <label className="block sm:col-span-2">
+                <span className={LBL}>Descrição</span>
+                <textarea
+                  value={desc}
+                  onChange={(e) => setDesc(e.target.value)}
+                  rows={2}
+                  className={INPUT}
+                />
+              </label>
+              <label className="block">
+                <span className={LBL}>Raridade</span>
+                <select
+                  value={rarity}
+                  onChange={(e) => setRarity(e.target.value as Rarity)}
+                  className={INPUT}
+                >
+                  {RARITY_ORDER.map((r) => (
+                    <option key={r} value={r}>
+                      {RARITY_META[r].label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="block">
+                <span className={LBL}>Preço avulso (✦)</span>
+                <input
+                  type="number"
+                  min={0}
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  className={INPUT}
+                />
+              </label>
+            </section>
+
+            {/* Passo 3 — Arte & calibração */}
+            <section className="space-y-3">
+              <p className={LBL}>3 · Arte e ajustes</p>
+              <div className="grid gap-4 sm:grid-cols-[1fr_1fr]">
+                <Preview
+                  slot={slot}
+                  art={art}
+                  config={config}
+                  name={name || "Cosmético"}
+                  mode={mode}
+                />
+                <div className="space-y-3">
+                  {takesArt && (
+                    <ArtDrop
+                      art={art}
+                      uploading={uploading}
+                      hint={
+                        slot === "table"
+                          ? "Wallpaper 16:9 (ex.: 2400×1200), JPG ou PNG"
+                          : slot === "enemy_seal"
+                            ? "Opcional: brasão em PNG transparente"
+                            : "PNG transparente só com o adereço"
+                      }
+                      onFile={handleFile}
+                      onClear={() => {
+                        setArt(null);
+                        setBaseFit(null);
+                      }}
+                    />
+                  )}
+
+                  <ColorField
+                    label={slot === "decoration" ? "Cor principal" : "Cor"}
+                    value={accent}
+                    onChange={setAccent}
+                  />
+
+                  {slot === "nameplate" && (
+                    <>
+                      <Segmented
+                        label="Encaixe"
+                        value={mode}
+                        options={[
+                          { id: "hat", label: "Chapéu (topo)" },
+                          { id: "ring", label: "Moldura (anel)" },
+                        ]}
+                        onChange={(v) => setMode(v as "hat" | "ring")}
+                      />
+                      {mode === "hat" ? (
+                        <>
+                          <Slider
+                            label="Tamanho"
+                            value={fit}
+                            min={0.6}
+                            max={1.8}
+                            step={0.02}
+                            onChange={setFit}
+                            format={(v) => `${Math.round(v * 100)}%`}
+                          />
+                          <Slider
+                            label="Altura (quanto desce na cabeça)"
+                            value={seat}
+                            min={-0.1}
+                            max={0.5}
+                            step={0.01}
+                            onChange={setSeat}
+                            format={(v) => `${Math.round(v * 100)}%`}
+                          />
+                        </>
+                      ) : (
+                        <Slider
+                          label="Tamanho do anel"
+                          value={ringScale}
+                          min={1.2}
+                          max={2.2}
+                          step={0.02}
+                          onChange={setRingScale}
+                          format={(v) => `${v.toFixed(2)}×`}
+                        />
+                      )}
+                    </>
+                  )}
+
+                  {slot === "decoration" && (
+                    <>
+                      <ColorField
+                        label="Cor secundária"
+                        value={auraSecondary}
+                        onChange={setAuraSecondary}
+                      />
+                      <label className="block">
+                        <span className={LBL}>Movimento</span>
+                        <select
+                          value={auraKind}
+                          onChange={(e) => setAuraKind(e.target.value as AuraKind)}
+                          className={INPUT}
+                        >
+                          {AURA_KINDS.map((k) => (
+                            <option key={k.id} value={k.id}>
+                              {k.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <Segmented
+                        label="Velocidade"
+                        value={auraSpeed}
+                        options={SPEEDS}
+                        onChange={(v) => setAuraSpeed(v as AuraSpeed)}
+                      />
+                    </>
+                  )}
+
+                  {slot === "table" && (
+                    <>
+                      <ColorField label="Brilho de acerto" value={hit} onChange={setHit} />
+                      <ColorField label="Tremor de erro" value={miss} onChange={setMiss} />
+                    </>
+                  )}
+
+                  {slot === "overlay" && (
+                    <Segmented
+                      label="Partículas"
+                      value={overlayKind}
+                      options={OVERLAY_KINDS}
+                      onChange={(v) => setOverlayKind(v as OverlayKind)}
+                    />
+                  )}
+
+                  {slot === "enemy_seal" && (
+                    <div className="grid grid-cols-2 gap-2">
+                      <label className="block">
+                        <span className={LBL}>Ao acertar</span>
+                        <input
+                          value={hitLabel}
+                          maxLength={18}
+                          onChange={(e) => setHitLabel(e.target.value.toUpperCase())}
+                          className={INPUT}
+                        />
+                      </label>
+                      <label className="block">
+                        <span className={LBL}>Ao errar</span>
+                        <input
+                          value={missLabel}
+                          maxLength={18}
+                          onChange={(e) => setMissLabel(e.target.value.toUpperCase())}
+                          className={INPUT}
+                        />
+                      </label>
+                    </div>
+                  )}
+
+                  {slot === "title" && (
+                    <>
+                      <label className="block">
+                        <span className={LBL}>Texto</span>
+                        <input
+                          value={titleText}
+                          maxLength={32}
+                          onChange={(e) => setTitleText(e.target.value)}
+                          placeholder="Guardião da Vigília"
+                          className={INPUT}
+                        />
+                      </label>
+                      <ColorField
+                        label="Cor final do brilho"
+                        value={titleTo}
+                        onChange={setTitleTo}
+                      />
+                    </>
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <div className="shrink-0 border-t border-white/10 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 sm:px-5">
+            {err && (
+              <p role="alert" className="mb-2 text-[12px] text-red-300">
+                {err}
+              </p>
+            )}
+            <button
+              onClick={() => void create()}
+              disabled={saving || uploading}
+              className="flex min-h-11 w-full items-center justify-center gap-2 rounded-2xl bg-primary px-4 text-sm font-semibold text-primary-foreground shadow-glow transition active:scale-[0.98] disabled:opacity-50"
+            >
+              {saving && <Loader2 className="h-4 w-4 animate-spin" />}
+              Criar e adicionar ao bundle
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const SLOT_ICON: Record<DynamicSlot, string> = {
+  nameplate: "crown",
+  decoration: "sparkles",
+  table: "shield",
+  overlay: "star",
+  enemy_seal: "swords",
+  title: "trophy",
+};
+
+/* ------------------------------ Prévia ao vivo ------------------------------ */
+
+function PreviewAvatar({ size, crown }: { size: number; crown: CrownArt | null }) {
+  return (
+    <div className="relative shrink-0" style={{ width: size, height: size }}>
+      <div
+        className="grid h-full w-full place-items-center rounded-full text-white/80 ring-1 ring-white/15"
+        style={{
+          background: "linear-gradient(135deg, #6d5bd0, #2a2350)",
+          fontSize: size * 0.4,
+          fontWeight: 700,
+        }}
+      >
+        A
+      </div>
+      {crown && <AvatarCrown crown={crown} size={size} />}
+    </div>
+  );
+}
+
+function Preview({
+  slot,
+  art,
+  config,
+  name,
+  mode,
+}: {
+  slot: DynamicSlot;
+  art: string | null;
+  config: DynamicCosmeticConfig;
+  name: string;
+  mode: "hat" | "ring";
+}) {
+  const [flash, setFlash] = useState<"hit" | "miss" | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 700);
+    return () => clearTimeout(t);
+  }, [flash]);
+
+  const frame =
+    "relative grid w-full place-items-center overflow-hidden rounded-2xl border border-white/10";
+  const box = `${frame} min-h-[220px] bg-[radial-gradient(circle_at_50%_30%,rgba(124,58,237,0.18),transparent_70%),#0d0b14]`;
+  // Prévias panorâmicas (mesa, capa): só a proporção define a altura.
+  const wide = `${frame} aspect-video`;
+  const glow = config.glow ?? "rgba(167,139,250,0.3)";
+  const accent = config.accent ?? "#a78bfa";
+
+  if (slot === "nameplate") {
+    const crown: CrownArt | null = art
+      ? mode === "ring"
+        ? { art, glow, accent, ring: art, ringScale: config.ringScale }
+        : config.hatFit
+          ? { art, glow, accent, hat: config.hatFit }
+          : null
+      : null;
+    return (
+      <div className={box}>
+        <div className="flex items-end gap-8 pt-10">
+          <PreviewAvatar size={96} crown={crown} />
+          <div className="flex flex-col items-center gap-5 pb-2">
+            <PreviewAvatar size={40} crown={crown} />
+            <PreviewAvatar size={28} crown={crown} />
+          </div>
+        </div>
+        {!art && (
+          <p className="absolute bottom-3 text-[11px] text-foreground/45">
+            Envie o PNG para ver no avatar
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  if (slot === "decoration") {
+    return (
+      <div className={box}>
+        <AuraRing size={120} profile={config.aura ?? null}>
+          <div className="grid h-[100px] w-[100px] place-items-center rounded-full bg-gradient-to-br from-[#6d5bd0] to-[#2a2350] text-3xl font-bold text-white/80">
+            A
+          </div>
+        </AuraRing>
+      </div>
+    );
+  }
+
+  if (slot === "table") {
+    const tone =
+      flash === "hit"
+        ? config.table?.hitAccent
+        : flash === "miss"
+          ? config.table?.missAccent
+          : null;
+    return (
+      <div className={`${wide} bg-[#0d0b14]`}>
+        {art ? (
+          <img src={art} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <p className="absolute bottom-3 text-[11px] text-foreground/45">Envie o wallpaper 16:9</p>
+        )}
+        <div className="absolute inset-0 bg-black/35" />
+        <div
+          className={`relative w-[46%] rounded-2xl border bg-black/55 px-3 py-5 text-center backdrop-blur-md transition`}
+          style={{
+            borderColor: tone ?? withAlpha(accent, 0.5),
+            boxShadow: tone ? `0 0 28px ${tone}` : `0 0 18px ${withAlpha(accent, 0.25)}`,
+          }}
+        >
+          <p className="text-[13px] font-semibold text-white">to learn</p>
+          <p className="mt-1 text-[10px] text-white/55">toque para virar</p>
+        </div>
+        <div className="absolute bottom-2 right-2 flex gap-1.5">
+          <button
+            type="button"
+            onClick={() => setFlash("hit")}
+            className="rounded-full bg-emerald-500/20 px-2.5 py-1 text-[10.5px] font-semibold text-emerald-200"
+          >
+            Acerto
+          </button>
+          <button
+            type="button"
+            onClick={() => setFlash("miss")}
+            className="rounded-full bg-rose-500/20 px-2.5 py-1 text-[10.5px] font-semibold text-rose-200"
+          >
+            Erro
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (slot === "overlay") {
+    return (
+      <div className={`${wide} bg-[linear-gradient(160deg,#2a1f4a,#0d0b14)]`}>
+        {config.overlay && (
+          <DynamicOverlay kind={config.overlay.kind} color={config.overlay.color} />
+        )}
+        <p className="relative text-[11px] font-semibold uppercase tracking-widest text-white/40">
+          Capa do perfil
+        </p>
+      </div>
+    );
+  }
+
+  if (slot === "enemy_seal") {
+    const seal = config.seal;
+    return (
+      <div className={box}>
+        <div className="relative grid h-[200px] w-[150px] place-items-center overflow-hidden rounded-2xl border border-white/10 bg-black/50">
+          {seal && (
+            <EnemySealSigil
+              theme={{
+                key: "preview",
+                name,
+                color: seal.color,
+                accent: "#0b0614",
+                hitLabel: seal.hitLabel,
+                missLabel: seal.missLabel,
+                art: art ?? undefined,
+              }}
+            />
+          )}
+          <p className="relative text-[13px] font-semibold text-white">enemy</p>
+        </div>
+      </div>
+    );
+  }
+
+  const t = config.title;
+  return (
+    <div className={box}>
+      <div className="flex flex-col items-center gap-1">
+        <p className="text-lg font-bold text-white">Seu nome</p>
+        {t?.text ? (
+          <CosmeticTitle
+            theme={{
+              key: "preview",
+              name,
+              text: t.text,
+              gradient: `linear-gradient(90deg,${t.from},${t.to},#ffffff,${t.to},${t.from})`,
+            }}
+          />
+        ) : (
+          <p className="text-[11px] text-foreground/45">Escreva o título</p>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/* ------------------------------ Campos ------------------------------ */
+
+function ArtDrop({
+  art,
+  uploading,
+  hint,
+  onFile,
+  onClear,
+}: {
+  art: string | null;
+  uploading: boolean;
+  hint: string;
+  onFile: (f: File | undefined) => void;
+  onClear: () => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [over, setOver] = useState(false);
+  return (
+    <div
+      onDragOver={(e) => {
+        e.preventDefault();
+        setOver(true);
+      }}
+      onDragLeave={() => setOver(false)}
+      onDrop={(e) => {
+        e.preventDefault();
+        setOver(false);
+        onFile(e.dataTransfer.files?.[0]);
+      }}
+      className={`rounded-2xl border border-dashed p-3 transition ${over ? "border-primary bg-primary/10" : "border-white/15 bg-white/[0.02]"}`}
+    >
+      <input
+        ref={ref}
+        type="file"
+        accept="image/png,image/webp,image/jpeg"
+        className="hidden"
+        onChange={(e) => {
+          onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => ref.current?.click()}
+          disabled={uploading}
+          className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-primary/20 px-3 text-[13px] font-semibold text-primary transition hover:bg-primary/30 disabled:opacity-50"
+        >
+          {uploading ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Upload className="h-4 w-4" />
+          )}
+          {art ? "Trocar arte" : "Enviar arte"}
+        </button>
+        {art && (
+          <button
+            type="button"
+            onClick={onClear}
+            aria-label="Remover arte"
+            className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-foreground/70 hover:text-red-300"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+      <p className="mt-1.5 text-[10.5px] text-foreground/50">{hint} · ou arraste aqui</p>
+    </div>
+  );
+}
+
+function ColorField({
+  label,
+  value,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span className={LBL}>{label}</span>
+      <span className="flex items-center gap-2">
+        <span className="font-mono text-[11px] text-foreground/60">{value}</span>
+        <input
+          type="color"
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          className="h-9 w-12 cursor-pointer rounded-lg border border-white/10 bg-transparent"
+        />
+      </span>
+    </label>
+  );
+}
+
+function Slider({
+  label,
+  value,
+  min,
+  max,
+  step,
+  onChange,
+  format,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: number) => void;
+  format: (v: number) => string;
+}) {
+  return (
+    <label className="block">
+      <span className="flex items-center justify-between">
+        <span className={LBL}>{label}</span>
+        <span className="font-mono text-[11px] text-foreground/60">{format(value)}</span>
+      </span>
+      <input
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        className="mt-1 w-full accent-[hsl(var(--primary))]"
+      />
+    </label>
+  );
+}
+
+function Segmented({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { id: string; label: string }[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div>
+      <span className={LBL}>{label}</span>
+      <div className="mt-1 flex flex-wrap gap-1 rounded-2xl border border-white/10 bg-black/30 p-1">
+        {options.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            onClick={() => onChange(o.id)}
+            aria-pressed={value === o.id}
+            className={`min-h-9 flex-1 rounded-xl px-2.5 text-[12px] font-medium transition ${
+              value === o.id
+                ? "bg-primary/25 text-foreground"
+                : "text-foreground/60 hover:text-foreground"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}

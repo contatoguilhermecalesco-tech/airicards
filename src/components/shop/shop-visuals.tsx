@@ -1,6 +1,6 @@
 // Shared visual system for the airi Shop.
 // Rarity tiers, accents, iconography, Discord-style profile preview helpers.
-import { AURA_PROFILES } from "@/lib/aura";
+import { auraProfileByKey } from "@/lib/aura";
 import { AuraRing } from "@/components/AuraRing";
 import { useCurrentProfile } from "@/lib/profile";
 import { useProfileAvatar } from "@/lib/profile-avatars";
@@ -290,7 +290,7 @@ export function DiscordAvatar({
   const profile = useCurrentProfile();
   const avatarUrl = useProfileAvatar(profile?.id);
   const auraProfile =
-    showDecoration && auraKey ? (AURA_PROFILES[auraKey] ?? null) : null;
+    showDecoration && auraKey ? auraProfileByKey(auraKey) : null;
   const inner = size - (showDecoration ? 10 : 0);
   const displayInitial =
     profile?.name?.charAt(0)?.toUpperCase() ?? initial;

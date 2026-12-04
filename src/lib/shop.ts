@@ -353,3 +353,53 @@ export async function buyPublishedDeck(
     return { ok: false, reason: "error" };
   }
 }
+
+/**
+ * Admin — cria um cosmético "dinâmico" (arte e parâmetros salvos no banco,
+ * sem código). O app desenha pelo slot usando o registro de cosméticos.
+ */
+export async function createDynamicCosmetic(input: {
+  slot: string;
+  key: string;
+  name: string;
+  description: string;
+  price: number;
+  rarity?: string | null;
+  artUrl: string | null;
+  config: Record<string, unknown>;
+  icon?: string;
+  accent?: string;
+}): Promise<ShopItem> {
+  const payload: Record<string, unknown> = {
+    slot: input.slot,
+    key: input.key,
+    dynamic: true,
+    art_url: input.artUrl,
+    config: input.config,
+  };
+  if (input.rarity) payload.rarity = input.rarity;
+  const row = {
+    id: `cosmetic.${input.slot}.${input.key}`,
+    kind: "cosmetic",
+    name: input.name,
+    description: input.description,
+    price: Math.max(0, Math.round(input.price)),
+    payload,
+    icon: input.icon ?? "sparkles",
+    accent: input.accent ?? "lavender",
+    active: true,
+    sort_order: 0,
+  };
+  const { data, error } = await supabase
+    .from("shop_items")
+    .insert(row as never)
+    .select("*")
+    .single();
+  if (error) {
+    if ((error as { code?: string }).code === "23505") {
+      throw new Error("Já existe um item com essa chave. Mude o nome ou a chave.");
+    }
+    throw error;
+  }
+  return data as unknown as ShopItem;
+}

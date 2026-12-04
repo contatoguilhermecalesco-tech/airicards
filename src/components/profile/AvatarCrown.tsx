@@ -11,6 +11,7 @@ import princesaFrame from "@/assets/shop/princesa/frame.png";
 import piscinaCrown from "@/assets/shop/piscina/crown.png";
 import piscinaRing from "@/assets/shop/piscina/ring.png";
 import natalHat from "@/assets/shop/natal/hat.png";
+import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 
 /**
  * Coroas: arte apoiada no topo do avatar + círculo ornamentado em volta do
@@ -115,9 +116,27 @@ export const CROWN_ART_BY_KEY: Record<string, CrownArt> = {
   },
 };
 
-export function getCrownArt(walletKey: string | undefined | null) {
+export function getCrownArt(walletKey: string | undefined | null): CrownArt | undefined {
   if (!walletKey) return undefined;
-  return CROWN_ART_BY_KEY[walletKey];
+  const curated = CROWN_ART_BY_KEY[walletKey];
+  if (curated) return curated;
+  return dynamicCrownArt(walletKey);
+}
+
+/** Adereço de avatar criado pelo Admin (arte + encaixe salvos no banco). */
+function dynamicCrownArt(walletKey: string): CrownArt | undefined {
+  const dyn = getDynamicCosmetic(walletKey);
+  if (!dyn || dyn.slot !== "nameplate" || !dyn.artUrl) return undefined;
+  const { accent = "#a78bfa", glow = "rgba(167, 139, 250, 0.28)" } = dyn.config;
+  if (dyn.config.mode === "ring") {
+    return { art: dyn.artUrl, accent, glow, ring: dyn.artUrl, ringScale: dyn.config.ringScale };
+  }
+  return {
+    art: dyn.artUrl,
+    accent,
+    glow,
+    hat: dyn.config.hatFit ?? { aspect: 0.75, anchorX: 0.5, anchorY: 0.9, brimWidth: 0.9 },
+  };
 }
 
 /**

@@ -1,0 +1,199 @@
+// Registro de cosméticos dinâmicos — itens criados pelo Admin (sem código).
+//
+// Cada item fica em `shop_items` (kind = "cosmetic") com `payload.dynamic = true`
+// e tudo que o app precisa para desenhá-lo:
+//
+//   {
+//     slot: "nameplate" | "decoration" | "table" | "overlay" | "enemy_seal" | "title",
+//     key: "toquinha_ano_novo",
+//     dynamic: true,
+//     art_url: "https://…/shop-featured/cosmetics/…png" | null,
+//     rarity?: "epic",
+//     config: { accent, glow, mode, hatFit, ringScale, aura, table, overlay, seal, title }
+//   }
+//
+// Os renderizadores (avatar, aura, mesa, capa do perfil, selo, título) consultam
+// primeiro este registro e, se o item não estiver aqui, caem nos dicionários
+// estáticos dos itens antigos. O registro é carregado uma vez por sessão,
+// guardado no localStorage para o primeiro desenho ser instantâneo e, ao
+// mudar, avisa os componentes (via wallet) para redesenharem.
+import { useSyncExternalStore } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import type { HatFit } from "@/components/profile/AvatarCrown";
+import type { AuraKind } from "@/lib/aura";
+
+export const DYNAMIC_SLOTS = [
+  "nameplate",
+  "decoration",
+  "table",
+  "overlay",
+  "enemy_seal",
+  "title",
+] as const;
+export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
+
+export type OverlayKind = "snow" | "petals" | "embers" | "fog";
+export type AuraSpeed = "slow" | "normal" | "fast";
+
+export type DynamicCosmeticConfig = {
+  /** Cor sólida principal do item (#hex). */
+  accent?: string;
+  /** Brilho suave (rgba/#hex com alfa). */
+  glow?: string;
+  /** nameplate: chapéu apoiado no topo ou moldura circular completa. */
+  mode?: "hat" | "ring";
+  hatFit?: HatFit;
+  ringScale?: number;
+  aura?: { ring: string; secondary?: string; kind: AuraKind; speed?: AuraSpeed };
+  table?: { hitAccent: string; missAccent: string };
+  overlay?: { kind: OverlayKind; color: string };
+  seal?: { color: string; hitLabel: string; missLabel: string };
+  title?: { text: string; from: string; to: string };
+};
+
+export type DynamicCosmetic = {
+  /** id em shop_items (ex.: cosmetic.nameplate.toquinha_ano_novo) */
+  id: string;
+  /** chave da carteira (ex.: nameplate:toquinha_ano_novo) */
+  walletKey: string;
+  slot: DynamicSlot;
+  key: string;
+  name: string;
+  description: string;
+  artUrl: string | null;
+  config: DynamicCosmeticConfig;
+};
+
+const CACHE_KEY = "airi.dynamicCosmetics.v1";
+
+let byWalletKey = new Map<string, DynamicCosmetic>();
+let byItemId = new Map<string, DynamicCosmetic>();
+let version = 0;
+const listeners = new Set<() => void>();
+
+function isBrowser() {
+  return typeof window !== "undefined";
+}
+
+function isDynamicSlot(v: unknown): v is DynamicSlot {
+  return typeof v === "string" && (DYNAMIC_SLOTS as readonly string[]).includes(v);
+}
+
+/** Converte uma linha de shop_items em cosmético dinâmico (ou null se não for). */
+export function toDynamicCosmetic(row: {
+  id: string;
+  name: string;
+  description?: string | null;
+  payload: unknown;
+}): DynamicCosmetic | null {
+  const p = (row.payload ?? {}) as Record<string, unknown>;
+  if (p.dynamic !== true || !isDynamicSlot(p.slot)) return null;
+  const key = typeof p.key === "string" && p.key ? p.key : row.id;
+  const art = typeof p.art_url === "string" && p.art_url ? p.art_url : null;
+  const config = (
+    p.config && typeof p.config === "object" ? p.config : {}
+  ) as DynamicCosmeticConfig;
+  return {
+    id: row.id,
+    walletKey: `${p.slot}:${key}`,
+    slot: p.slot,
+    key,
+    name: row.name,
+    description: row.description ?? "",
+    artUrl: art,
+    config,
+  };
+}
+
+function setAll(list: DynamicCosmetic[], persist: boolean) {
+  byWalletKey = new Map(list.map((c) => [c.walletKey, c]));
+  byItemId = new Map(list.map((c) => [c.id, c]));
+  version += 1;
+  if (persist && isBrowser()) {
+    try {
+      localStorage.setItem(CACHE_KEY, JSON.stringify(list));
+    } catch {
+      /* cota cheia — segue só em memória */
+    }
+  }
+  listeners.forEach((l) => l());
+  // Os renderizadores leem o registro dentro de componentes que já assinam a
+  // carteira; avisar a carteira faz todos redesenharem com a arte nova.
+  void import("@/lib/wallet-store").then((m) => m.notifyWalletSubscribers());
+}
+
+/** Cosmético dinâmico pela chave da carteira (`slot:key`). */
+export function getDynamicCosmetic(
+  walletKey: string | undefined | null,
+): DynamicCosmetic | undefined {
+  if (!walletKey) return undefined;
+  return byWalletKey.get(walletKey);
+}
+
+/** Cosmético dinâmico pelo id do item da loja. */
+export function getDynamicCosmeticById(
+  itemId: string | undefined | null,
+): DynamicCosmetic | undefined {
+  if (!itemId) return undefined;
+  return byItemId.get(itemId);
+}
+
+/** Admin: registra/atualiza um item recém-criado sem esperar o recarregamento. */
+export function upsertDynamicCosmetic(item: DynamicCosmetic) {
+  const list = Array.from(byItemId.values()).filter((c) => c.id !== item.id);
+  list.push(item);
+  setAll(list, true);
+}
+
+export async function refreshCosmeticRegistry(): Promise<void> {
+  const { data, error } = await supabase
+    .from("shop_items")
+    .select("id, name, description, payload")
+    .eq("kind", "cosmetic")
+    .eq("payload->>dynamic", "true");
+  // Sem sessão (visitante) a leitura falha — mantém o cache local.
+  if (error || !data) return;
+  const list = (
+    data as Array<{ id: string; name: string; description: string | null; payload: unknown }>
+  )
+    .map(toDynamicCosmetic)
+    .filter((c): c is DynamicCosmetic => Boolean(c));
+  setAll(list, true);
+}
+
+function subscribe(cb: () => void) {
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
+}
+
+/** Faz o componente redesenhar quando o registro muda. */
+export function useCosmeticRegistryVersion(): number {
+  return useSyncExternalStore(
+    subscribe,
+    () => version,
+    () => 0,
+  );
+}
+
+if (isBrowser()) {
+  try {
+    const raw = localStorage.getItem(CACHE_KEY);
+    if (raw) {
+      const list = JSON.parse(raw) as DynamicCosmetic[];
+      if (Array.isArray(list)) {
+        byWalletKey = new Map(list.map((c) => [c.walletKey, c]));
+        byItemId = new Map(list.map((c) => [c.id, c]));
+      }
+    }
+  } catch {
+    /* cache inválido — ignora */
+  }
+  void refreshCosmeticRegistry();
+  supabase.auth.onAuthStateChange((event) => {
+    if (event === "SIGNED_IN" || event === "INITIAL_SESSION") {
+      void refreshCosmeticRegistry();
+    }
+  });
+}

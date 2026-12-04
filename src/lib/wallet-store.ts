@@ -65,6 +65,11 @@ function subscribe(cb: () => void) {
   };
 }
 
+/** Pede a quem assina a carteira para redesenhar (ex.: chegou arte de um cosmético dinâmico). */
+export function notifyWalletSubscribers() {
+  emit();
+}
+
 export function subscribeWallet(cb: () => void) {
   return subscribe(cb);
 }

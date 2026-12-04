@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import { X, Flame, Swords, Crown, Trophy, Play } from "lucide-react";
 import {
   STREAK_FLAME_THEMES,
-  ENEMY_SEAL_THEMES,
-  TITLE_THEMES,
+  enemySealByKey,
+  titleThemeByKey,
   VICTORY_SPLASH_THEMES,
 } from "@/lib/eclipse-cosmetics";
 import { StreakFlame, streakHalo } from "@/components/StreakFlame";
@@ -29,9 +29,9 @@ export function hasSlotPreview(slot: string, key: string) {
     case "streak_flame":
       return !!STREAK_FLAME_THEMES[key];
     case "enemy_seal":
-      return !!ENEMY_SEAL_THEMES[key];
+      return !!enemySealByKey(key);
     case "title":
-      return !!TITLE_THEMES[key];
+      return !!titleThemeByKey(key);
     case "victory_splash":
       return !!VICTORY_SPLASH_THEMES[key];
     default:
@@ -229,7 +229,7 @@ export function StreakFlameDemo({ itemKey }: { itemKey: string }) {
 }
 
 export function EnemySealDemo({ itemKey }: { itemKey: string }) {
-  const theme = ENEMY_SEAL_THEMES[itemKey];
+  const theme = enemySealByKey(itemKey);
   const [tone, setTone] = useState<"hit" | "miss" | null>(null);
 
   useEffect(() => {
@@ -284,7 +284,7 @@ export function EnemySealDemo({ itemKey }: { itemKey: string }) {
 }
 
 export function TitleDemo({ itemKey }: { itemKey: string }) {
-  const theme = TITLE_THEMES[itemKey];
+  const theme = titleThemeByKey(itemKey);
   if (!theme) return null;
 
   return (
