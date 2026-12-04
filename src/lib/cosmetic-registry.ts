@@ -29,6 +29,7 @@ export const DYNAMIC_SLOTS = [
   "overlay",
   "enemy_seal",
   "title",
+  "deck_frame",
 ] as const;
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 
@@ -49,6 +50,18 @@ export type DynamicCosmeticConfig = {
   overlay?: { kind: OverlayKind; color: string };
   seal?: { color: string; hitLabel: string; missLabel: string };
   title?: { text: string; from: string; to: string };
+  /**
+   * Moldura de deck (Biblioteca). Com arte, a imagem é fatiada em 9 partes
+   * (cantos fixos, bordas esticadas); sem arte, vira uma borda dupla na cor.
+   */
+  deckFrame?: {
+    /** quanto da imagem é canto/borda, em % (10–45) */
+    slice: number;
+    /** espessura da borda no card, em px */
+    width: number;
+    /** quanto os enfeites passam para fora do card, em px */
+    outset: number;
+  };
 };
 
 export type DynamicCosmetic = {

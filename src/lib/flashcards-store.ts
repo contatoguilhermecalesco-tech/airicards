@@ -46,6 +46,11 @@ export type Deck = {
   name: string;
   description?: string;
   color?: string;
+  /**
+   * Moldura de deck (cosmético `deck_frame:<key>`). Vazio = usa a moldura
+   * padrão equipada no perfil; "none" = sem moldura neste deck.
+   */
+  frame?: string;
   createdAt: number;
 };
 
@@ -562,12 +567,18 @@ function uid() {
   return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 }
 
-export function createDeck(name: string, description?: string, color?: string): Deck {
+export function createDeck(
+  name: string,
+  description?: string,
+  color?: string,
+  frame?: string,
+): Deck {
   const deck: Deck = {
     id: uid(),
     name: name.trim(),
     description: description?.trim() || undefined,
     color: color || undefined,
+    frame: frame || undefined,
     createdAt: Date.now(),
   };
   state = { ...state, decks: [deck, ...state.decks] };
@@ -604,7 +615,10 @@ export function deleteDeck(id: string) {
   void flushSave();
 }
 
-export function updateDeck(id: string, patch: Partial<Pick<Deck, "name" | "description" | "color">>) {
+export function updateDeck(
+  id: string,
+  patch: Partial<Pick<Deck, "name" | "description" | "color" | "frame">>,
+) {
   state = {
     ...state,
     decks: state.decks.map((d) => (d.id === id ? { ...d, ...patch } : d)),

@@ -28,6 +28,8 @@ import { RarityChip, rarityOfItem, RARITY_META, visualFor, DiscordAvatar } from 
 import { getCrownArt, AvatarCrown } from "@/components/profile/AvatarCrown";
 import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
+import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
+import { DeckFrameDemo, deckFrameByKey } from "@/components/cosmetics/DeckFrame";
 import { getCompanion } from "@/lib/companion-assets";
 import { CompanionRender } from "@/components/CompanionRender";
 import { tableSkinByKey } from "@/lib/table-skins";
@@ -79,6 +81,7 @@ const SLOT_LABEL: Record<string, string> = {
   enemy_seal: "Selo das cartas inimigas",
   title: "Título de perfil",
   victory_splash: "Splash de vitória",
+  deck_frame: "Moldura de deck",
 };
 
 const SLOT_WHERE: Record<string, string> = {
@@ -94,6 +97,7 @@ const SLOT_WHERE: Record<string, string> = {
   enemy_seal: "Marca as cartas inimigas na Arena a cada acerto/erro.",
   title: "Título animado abaixo do seu nome no perfil.",
   victory_splash: "Animação em tela cheia ao vencer um duelo.",
+  deck_frame: "Borda temática dos seus decks na Biblioteca.",
 };
 
 export function ItemPreviewModal({
@@ -231,6 +235,15 @@ export function ItemPreviewModal({
         hint: SLOT_WHERE.enemy_seal,
         Icon: Swords,
         node: <EnemySealDemo itemKey={key} />,
+      });
+    }
+    if (slot === "deck_frame" && deckFrameByKey(walletKey)) {
+      list.push({
+        id: "biblioteca",
+        label: "Biblioteca",
+        hint: SLOT_WHERE.deck_frame,
+        Icon: Layers,
+        node: <DeckFrameDemo walletKey={walletKey} />,
       });
     }
     if (slot === "victory_splash" && VICTORY_SPLASH_THEMES[key]) {
@@ -598,6 +611,7 @@ function ProfileStage({
           />
         )}
         {isChristmasSnow(`${slot}:${itemKey}`) && <ChristmasSnow />}
+        {slot === "overlay" && <EquippedDynamicOverlay walletKey={`overlay:${itemKey}`} />}
         <span
           aria-hidden
           className="cosmetic-shimmer pointer-events-none absolute inset-y-0 -left-1/3 w-1/3"

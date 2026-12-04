@@ -21,6 +21,14 @@ import {
   Flame,
   Swords,
 } from "lucide-react";
+import { useWallet } from "@/lib/wallet-store";
+import {
+  DeckFrameOverlay,
+  deckFrameByKey,
+  deckFrameGlow,
+  effectiveDeckFrame,
+  scaleDeckFrame,
+} from "@/components/cosmetics/DeckFrame";
 import {
   useStore,
   createDeck,
@@ -633,6 +641,7 @@ function DeckCard({
   const { deck, total, due, enemies, progress } = stats;
   const color = getDeckColor(deck.color);
   const gradient = deckGradient(deck.color);
+  const frame = effectiveDeckFrame(deck, useWallet());
   return (
     <li className="group relative">
       <div
@@ -640,7 +649,10 @@ function DeckCard({
         className="pointer-events-none absolute -inset-0.5 rounded-[28px] opacity-0 blur-xl transition group-hover:opacity-25"
         style={{ background: gradient }}
       />
-      <div className={`relative overflow-hidden rounded-[26px] border border-white/10 bg-white/[0.05] p-4 backdrop-blur-2xl transition active:scale-[0.99] ${archived ? "opacity-70" : ""}`}>
+      <div
+        className={`relative overflow-hidden rounded-[26px] border border-white/10 bg-white/[0.05] p-4 backdrop-blur-2xl transition active:scale-[0.99] ${archived ? "opacity-70" : ""}`}
+        style={deckFrameGlow(frame)}
+      >
         <Link
           to="/library/$deckId"
           params={{ deckId: deck.id }}
@@ -727,6 +739,7 @@ function DeckCard({
           </Link>
         </div>
       </div>
+      <DeckFrameOverlay frame={frame} radius={26} />
     </li>
   );
 }
@@ -749,6 +762,7 @@ function DeckRow({
 }) {
   const { deck, total, due, enemies, progress } = stats;
   const gradient = deckGradient(deck.color);
+  const rowFrame = effectiveDeckFrame(deck, useWallet());
   return (
     <li className={`group relative flex items-center gap-3 px-3.5 py-3 transition hover:bg-white/[0.03] ${archived ? "opacity-70" : ""}`}>
       <Link
@@ -757,10 +771,11 @@ function DeckRow({
         className="flex min-w-0 flex-1 items-center gap-3"
       >
         <div
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
+          className="relative grid h-10 w-10 shrink-0 place-items-center rounded-[12px] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]"
           style={{ background: gradient }}
         >
           <Layers className="h-4 w-4" strokeWidth={2.25} />
+          {rowFrame && <DeckFrameOverlay frame={scaleDeckFrame(rowFrame, 0.45)} radius={12} />}
         </div>
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-1.5">
@@ -820,6 +835,7 @@ function DeckDetailedRow({
 }) {
   const { deck, cards, total, due, enemies, progress } = stats;
   const gradient = deckGradient(deck.color);
+  const detailFrame = effectiveDeckFrame(deck, useWallet());
   const now = Date.now();
   const preview = useMemo(
     () =>
@@ -830,7 +846,12 @@ function DeckDetailedRow({
     [cards, now],
   );
   return (
-    <li className={`relative overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.03] backdrop-blur-xl ${archived ? "opacity-70" : ""}`}>
+    <li
+      className={`relative overflow-hidden rounded-[22px] border border-white/10 bg-white/[0.03] backdrop-blur-xl ${archived ? "opacity-70" : ""}`}
+      style={deckFrameGlow(detailFrame)}
+    >
+      {/* O card corta o que passa da borda: aqui a moldura fica rente. */}
+      {detailFrame && <DeckFrameOverlay frame={{ ...detailFrame, outset: 0 }} radius={22} />}
       <div className="flex items-center gap-3 px-4 py-3.5">
         <Link
           to="/library/$deckId"
@@ -957,7 +978,15 @@ function DeckSheet({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
   const [name, setName] = useState(deck?.name ?? "");
   const [desc, setDesc] = useState(deck?.description ?? "");
   const [color, setColor] = useState(deck?.color ?? DEFAULT_DECK_COLOR.id);
+  const [frameChoice, setFrameChoice] = useState(deck?.frame ?? "");
   const previewColor = getDeckColor(color);
+  const wallet = useWallet();
+  // Molduras de deck que a pessoa tem (vindas de bundles).
+  const ownedFrames = wallet.cosmetics
+    .filter((k) => k.startsWith("deck_frame:"))
+    .map((k) => deckFrameByKey(k))
+    .filter((f): f is NonNullable<typeof f> => Boolean(f));
+  const defaultFrame = deckFrameByKey(wallet.equipped.deck_frame);
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-end sm:place-items-center">
@@ -1000,9 +1029,10 @@ function DeckSheet({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
                   name: name.trim(),
                   description: desc.trim() || undefined,
                   color,
+                  frame: frameChoice || undefined,
                 });
               } else {
-                createDeck(name, desc, color);
+                createDeck(name, desc, color, frameChoice || undefined);
               }
               onClose();
             }}
@@ -1052,6 +1082,51 @@ function DeckSheet({ deck, onClose }: { deck?: Deck; onClose: () => void }) {
                 })}
               </div>
             </div>
+
+            {ownedFrames.length > 0 && (
+              <div>
+                <span className="mb-2 flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                  Moldura
+                </span>
+                <div className="flex gap-2.5 overflow-x-auto pb-1 pt-1.5">
+                  {[
+                    {
+                      id: "",
+                      label: defaultFrame ? `Padrão · ${defaultFrame.name}` : "Padrão do perfil",
+                      frame: defaultFrame,
+                    },
+                    { id: "none", label: "Sem moldura", frame: null },
+                    ...ownedFrames.map((f) => ({ id: f.walletKey, label: f.name, frame: f })),
+                  ].map((o) => {
+                    const selected = o.id === frameChoice;
+                    return (
+                      <button
+                        key={o.id || "default"}
+                        type="button"
+                        onClick={() => setFrameChoice(o.id)}
+                        aria-pressed={selected}
+                        className={`flex w-[76px] shrink-0 flex-col items-center gap-1.5 rounded-2xl px-1 py-2 transition ${
+                          selected ? "bg-white/[0.08] ring-2 ring-primary/60" : "hover:bg-white/[0.04]"
+                        }`}
+                      >
+                        <span
+                          className="relative grid h-12 w-12 place-items-center rounded-[14px] text-white"
+                          style={{ background: deckGradient(color) }}
+                        >
+                          <Layers className="h-5 w-5" strokeWidth={2.25} />
+                          {o.frame && (
+                            <DeckFrameOverlay frame={scaleDeckFrame(o.frame, 0.5)} radius={14} />
+                          )}
+                        </span>
+                        <span className="line-clamp-2 text-center text-[10.5px] leading-tight text-foreground/75">
+                          {o.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <button
               type="submit"

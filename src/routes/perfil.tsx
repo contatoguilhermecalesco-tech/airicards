@@ -221,6 +221,11 @@ const SLOT_META: Record<
     hint: "Animação em tela cheia ao vencer um duelo.",
     icon: Trophy,
   },
+  deck_frame: {
+    label: "Moldura de deck",
+    hint: "Borda temática dos decks na Biblioteca (padrão para todos).",
+    icon: Layers,
+  },
 };
 
 const SLOT_ORDER: CosmeticSlot[] = [
@@ -236,6 +241,7 @@ const SLOT_ORDER: CosmeticSlot[] = [
   "enemy_seal",
   "title",
   "victory_splash",
+  "deck_frame",
 ];
 
 
@@ -397,6 +403,7 @@ function PerfilPage() {
       enemy_seal: [],
       title: [],
       victory_splash: [],
+      deck_frame: [],
 
 
     };

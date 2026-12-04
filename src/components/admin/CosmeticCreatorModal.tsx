@@ -11,6 +11,8 @@ import {
   Stamp,
   Trash2,
   Type,
+  LayoutGrid,
+  Layers as LayersIcon,
   Upload,
   X,
   type LucideIcon,
@@ -36,6 +38,13 @@ import type { AuraKind } from "@/lib/aura";
 import { DynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { EnemySealSigil } from "@/components/review/EnemySeal";
 import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
+import {
+  DEFAULT_DECK_FRAME_FIT,
+  DeckFrameOverlay,
+  deckFrameGlow,
+  scaleDeckFrame,
+  type DeckFrameDef,
+} from "@/components/cosmetics/DeckFrame";
 import { RARITY_META, RARITY_ORDER, type Rarity } from "@/components/shop/shop-visuals";
 
 const LBL = "text-[11px] font-semibold uppercase tracking-wider text-foreground/60";
@@ -49,6 +58,7 @@ const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[
   { id: "overlay", label: "Efeito", hint: "Partículas na capa", Icon: Flame },
   { id: "enemy_seal", label: "Selo", hint: "Marca nas cartas inimigas", Icon: Stamp },
   { id: "title", label: "Título", hint: "Abaixo do nome no perfil", Icon: Type },
+  { id: "deck_frame", label: "Moldura", hint: "Borda dos decks na Biblioteca", Icon: LayoutGrid },
 ];
 
 const AURA_KINDS: { id: AuraKind; label: string }[] = [
@@ -135,6 +145,10 @@ export function CosmeticCreatorModal({
   const [titleText, setTitleText] = useState("");
   const [titleTo, setTitleTo] = useState("#fde68a");
 
+  const [frameSlice, setFrameSlice] = useState(DEFAULT_DECK_FRAME_FIT.slice);
+  const [frameWidth, setFrameWidth] = useState(DEFAULT_DECK_FRAME_FIT.width);
+  const [frameOutset, setFrameOutset] = useState(DEFAULT_DECK_FRAME_FIT.outset);
+
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -157,7 +171,7 @@ export function CosmeticCreatorModal({
   }
 
   const needsArt = slot === "nameplate" || slot === "table";
-  const takesArt = needsArt || slot === "enemy_seal";
+  const takesArt = needsArt || slot === "enemy_seal" || slot === "deck_frame";
   const artKind = slot === "table" ? "wallpaper" : "transparent";
 
   async function handleFile(file: File | undefined) {
@@ -216,7 +230,13 @@ export function CosmeticCreatorModal({
         return { ...base, seal: { color: accent, hitLabel, missLabel } };
       case "title":
         return { ...base, title: { text: titleText.trim(), from: accent, to: titleTo } };
+      case "deck_frame":
+        return {
+          ...base,
+          deckFrame: { slice: frameSlice, width: frameWidth, outset: frameOutset },
+        };
     }
+    return base;
   })();
 
   async function create() {
@@ -285,7 +305,7 @@ export function CosmeticCreatorModal({
             {/* Passo 1 — Slot */}
             <section>
               <p className={LBL}>1 · Tipo</p>
-              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-6">
+              <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-4">
                 {SLOTS.map((s) => (
                   <button
                     key={s.id}
@@ -386,6 +406,8 @@ export function CosmeticCreatorModal({
                           ? "Wallpaper 16:9 (ex.: 2400×1200), JPG ou PNG"
                           : slot === "enemy_seal"
                             ? "Opcional: brasão em PNG transparente"
+                            : slot === "deck_frame"
+                              ? "Opcional: moldura quadrada em PNG, enfeites nos cantos (sem arte = borda na cor)"
                             : "PNG transparente só com o adereço"
                       }
                       onFile={handleFile}
@@ -517,6 +539,38 @@ export function CosmeticCreatorModal({
                     </div>
                   )}
 
+                  {slot === "deck_frame" && art && (
+                    <>
+                      <Slider
+                        label="Tamanho dos cantos"
+                        value={frameSlice}
+                        min={10}
+                        max={45}
+                        step={1}
+                        onChange={setFrameSlice}
+                        format={(v) => `${v}%`}
+                      />
+                      <Slider
+                        label="Espessura da borda"
+                        value={frameWidth}
+                        min={8}
+                        max={44}
+                        step={1}
+                        onChange={setFrameWidth}
+                        format={(v) => `${v}px`}
+                      />
+                      <Slider
+                        label="Quanto sai para fora do card"
+                        value={frameOutset}
+                        min={0}
+                        max={18}
+                        step={1}
+                        onChange={setFrameOutset}
+                        format={(v) => `${v}px`}
+                      />
+                    </>
+                  )}
+
                   {slot === "title" && (
                     <>
                       <label className="block">
@@ -569,6 +623,7 @@ const SLOT_ICON: Record<DynamicSlot, string> = {
   overlay: "star",
   enemy_seal: "swords",
   title: "trophy",
+  deck_frame: "shield",
 };
 
 /* ------------------------------ Prévia ao vivo ------------------------------ */
@@ -734,6 +789,51 @@ function Preview({
             />
           )}
           <p className="relative text-[13px] font-semibold text-white">enemy</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (slot === "deck_frame") {
+    const fit = config.deckFrame ?? DEFAULT_DECK_FRAME_FIT;
+    const frame: DeckFrameDef = {
+      walletKey: "preview",
+      name,
+      art,
+      accent,
+      glow,
+      slice: fit.slice,
+      width: fit.width,
+      outset: fit.outset,
+    };
+    return (
+      <div className={`${box} gap-4 px-5 py-6`}>
+        <div className="relative w-full max-w-[260px]">
+          <div
+            className="relative overflow-hidden rounded-[26px] border border-white/10 bg-white/[0.05] p-4"
+            style={deckFrameGlow(frame)}
+          >
+            <div className="flex items-start gap-3">
+              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-[16px] bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white">
+                <LayersIcon className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-bold text-white">Verbos irregulares</p>
+                <p className="text-[12px] text-white/55">42 cartas</p>
+              </div>
+            </div>
+            <div className="mt-4 h-1.5 w-full rounded-full bg-white/10">
+              <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-violet-500 to-fuchsia-600" />
+            </div>
+          </div>
+          <DeckFrameOverlay frame={frame} radius={26} />
+        </div>
+        <div className="flex items-center gap-2 text-[11px] text-white/55">
+          <span className="relative grid h-10 w-10 place-items-center rounded-[12px] bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white">
+            <LayersIcon className="h-4 w-4" />
+            <DeckFrameOverlay frame={scaleDeckFrame(frame, 0.45)} radius={12} />
+          </span>
+          na lista
         </div>
       </div>
     );
