@@ -7,6 +7,8 @@ import { subscribeWallet, getWallet } from "@/lib/wallet-store";
 
 type Cache = Record<string, string | null>;
 const cache: Cache = {};
+/** Cartão de Jogador equipado por perfil (chave da carteira). */
+const cardCache: Cache = {};
 const inflight = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
@@ -29,7 +31,12 @@ async function fetchOnce(profileId: string) {
       emit();
       return;
     }
-    const inv = (data.inventory ?? {}) as { avatarUrl?: string };
+    const inv = (data.inventory ?? {}) as {
+      avatarUrl?: string;
+      equipped?: { player_card?: string };
+    };
+    cardCache[profileId] =
+      typeof inv.equipped?.player_card === "string" ? inv.equipped.player_card : null;
     cache[profileId] = typeof inv.avatarUrl === "string" && inv.avatarUrl ? inv.avatarUrl : null;
     emit();
   })().finally(() => inflight.delete(profileId));
@@ -61,6 +68,11 @@ if (typeof window !== "undefined") {
     const w = getWallet();
     if (w.profileId && w.loaded) {
       setAvatarCache(w.profileId, w.avatarUrl || null);
+      const card = w.equipped.player_card ?? null;
+      if (cardCache[w.profileId] !== card) {
+        cardCache[w.profileId] = card;
+        emit();
+      }
     }
   });
 
@@ -95,4 +107,15 @@ export function useProfileAvatar(profileId: string | undefined): string | null {
     primeAvatar(profileId);
   }
   return url;
+}
+
+/** Cartão de Jogador equipado por um perfil (o atual vem da carteira local). */
+export function useProfilePlayerCard(profileId: string | undefined): string | null {
+  const key = useSyncExternalStore(
+    subscribe,
+    () => (profileId ? cardCache[profileId] ?? null : null),
+    () => null,
+  );
+  if (profileId && !(profileId in cache)) primeAvatar(profileId);
+  return key;
 }

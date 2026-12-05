@@ -39,6 +39,7 @@ import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { DeckFrameDemo, deckFrameByKey } from "@/components/cosmetics/DeckFrame";
 import { RadioDemo } from "@/components/cosmetics/RadioDemo";
 import { CharmDemo, charmByKey } from "@/components/cosmetics/CardCharm";
+import { PlayerCardDemo, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { soundConfigByKey } from "@/lib/cosmetic-sound";
 import { getCompanion } from "@/lib/companion-assets";
 import { CompanionRender } from "@/components/CompanionRender";
@@ -94,6 +95,7 @@ const SLOT_LABEL: Record<string, string> = {
   deck_frame: "Moldura de deck",
   sound: "Rádio da revisão",
   charm: "Pingente de carta",
+  player_card: "Cartão de jogador",
 };
 
 const SLOT_WHERE: Record<string, string> = {
@@ -112,6 +114,7 @@ const SLOT_WHERE: Record<string, string> = {
   deck_frame: "Borda temática dos seus decks na Biblioteca.",
   sound: "Sons de acerto, erro e sequência durante a revisão.",
   charm: "Pendurado na carta: balança ao virar, acertar e errar. Toque para empurrar.",
+  player_card: "Vitrine no seu perfil e faixa atrás do seu nome no ranking e no duelo.",
 };
 
 export function ItemPreviewModal({
@@ -313,6 +316,15 @@ export function ItemPreviewModal({
         hint: SLOT_WHERE.charm,
         Icon: Gem,
         node: <CharmDemo walletKey={walletKey} />,
+      });
+    }
+    if (slot === "player_card" && playerCardByKey(walletKey)) {
+      list.push({
+        id: "cartao",
+        label: "Cartão",
+        hint: SLOT_WHERE.player_card,
+        Icon: Sparkles,
+        node: <PlayerCardDemo walletKey={walletKey} />,
       });
     }
     if (slot === "sound" && soundConfigByKey(walletKey)) {

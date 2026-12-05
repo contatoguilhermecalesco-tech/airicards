@@ -43,6 +43,7 @@ import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { PokeButton } from "@/components/PokeButton";
 import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
+import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 
 export const Route = createFileRoute("/perfil_/$id")({
   head: () => ({
@@ -158,6 +159,7 @@ function PerfilViewer() {
   const rank = rawRank && rawRank.tier && (rawRank.tier in TIER_COLORS) ? rawRank : null;
   const streak = snapshot?.streak;
   const bio = snapshot?.wallet.bio?.trim();
+  const playerCard = playerCardByKey(equipped.player_card);
 
 
   return (
@@ -329,6 +331,22 @@ function PerfilViewer() {
               <span className="text-white/80">{handleUser}</span>
               <span className="text-white/40">{handleSuffix}</span>
             </p>
+
+            {playerCard && (
+              <div className="mt-4 flex justify-center">
+                <PlayerCardTall
+                  card={playerCard}
+                  name={profile.name}
+                  subtitle={
+                    rank
+                      ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
+                      : "Sem rank"
+                  }
+                  footer={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={30} /> : null}
+                  width={140}
+                />
+              </div>
+            )}
 
             <div className="mt-3 h-px w-full" style={{ background: "#2b2d31" }} />
 

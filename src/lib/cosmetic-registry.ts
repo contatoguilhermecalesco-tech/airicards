@@ -33,6 +33,7 @@ export const DYNAMIC_SLOTS = [
   "deck_frame",
   "sound",
   "charm",
+  "player_card",
 ] as const;
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 
@@ -78,6 +79,8 @@ export type DynamicCosmeticConfig = {
   sound?: SoundConfig;
   /** Pingente: chaveiro pendurado na carta de estudo. */
   charm?: { size?: number; cord?: number; side?: "right" | "left"; bounce?: number };
+  /** Cartão de Jogador: recortes da arte vertical (em %). */
+  playerCard?: { focusY?: number; tallY?: number };
 };
 
 export type DynamicCosmetic = {

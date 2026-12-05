@@ -110,7 +110,7 @@ export function ChromaManagerModal({ base, onClose }: { base: ShopItem; onClose:
     let uploaded: string | null = null;
     try {
       if (dyn.artUrl) {
-        const wallpaper = dyn.slot === "table";
+        const wallpaper = dyn.slot === "table" || dyn.slot === "player_card";
         const blob = await recolorImage(dyn.artUrl, shift, {
           type: wallpaper ? "image/jpeg" : "image/png",
         });

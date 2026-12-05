@@ -6,6 +6,7 @@ import {
   Crown,
   Flame,
   Gem,
+  IdCard,
   Layers,
   Loader2,
   Radio,
@@ -51,6 +52,7 @@ import { RARITY_META, RARITY_ORDER, type Rarity } from "@/components/shop/shop-v
 import { SOUND_PRESETS, type SoundPreset } from "@/lib/cosmetic-sound";
 import { RadioPanel } from "@/components/cosmetics/RadioDemo";
 import { CharmStage, DEFAULT_CHARM, type CharmSide } from "@/components/cosmetics/CardCharm";
+import { DEFAULT_PLAYER_CARD, PlayerCardStage } from "@/components/cosmetics/PlayerCard";
 
 const LBL = "text-[11px] font-semibold uppercase tracking-wider text-foreground/60";
 const INPUT =
@@ -66,6 +68,7 @@ const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[
   { id: "deck_frame", label: "Moldura", hint: "Borda dos decks na Biblioteca", Icon: LayoutGrid },
   { id: "sound", label: "Rádio", hint: "Sons de acerto e erro na revisão", Icon: Radio },
   { id: "charm", label: "Pingente", hint: "Chaveiro pendurado na carta", Icon: Gem },
+  { id: "player_card", label: "Cartão", hint: "Cartão de jogador: perfil, ranking e duelo", Icon: IdCard },
 ];
 
 const AURA_KINDS: { id: AuraKind; label: string }[] = [
@@ -184,6 +187,8 @@ export function CosmeticCreatorModal({
   const [charmCord, setCharmCord] = useState(c0.charm?.cord ?? DEFAULT_CHARM.cord);
   const [charmSide, setCharmSide] = useState<CharmSide>(c0.charm?.side ?? DEFAULT_CHARM.side);
   const [charmBounce, setCharmBounce] = useState(c0.charm?.bounce ?? DEFAULT_CHARM.bounce);
+  const [cardFocusY, setCardFocusY] = useState(c0.playerCard?.focusY ?? DEFAULT_PLAYER_CARD.focusY);
+  const [cardTallY, setCardTallY] = useState(c0.playerCard?.tallY ?? DEFAULT_PLAYER_CARD.tallY);
 
   const [frameSlice, setFrameSlice] = useState(c0.deckFrame?.slice ?? DEFAULT_DECK_FRAME_FIT.slice);
   const [frameWidth, setFrameWidth] = useState(c0.deckFrame?.width ?? DEFAULT_DECK_FRAME_FIT.width);
@@ -212,9 +217,10 @@ export function CosmeticCreatorModal({
     onClose();
   }
 
-  const needsArt = slot === "nameplate" || slot === "table" || slot === "charm";
+  const needsArt =
+    slot === "nameplate" || slot === "table" || slot === "charm" || slot === "player_card";
   const takesArt = needsArt || slot === "overlay" || slot === "enemy_seal" || slot === "deck_frame";
-  const artKind = slot === "table" ? "wallpaper" : "transparent";
+  const artKind = slot === "table" || slot === "player_card" ? "wallpaper" : "transparent";
 
   async function handleFile(file: File | undefined) {
     if (!file) return;
@@ -284,6 +290,8 @@ export function CosmeticCreatorModal({
           ...base,
           charm: { size: charmSize, cord: charmCord, side: charmSide, bounce: charmBounce },
         };
+      case "player_card":
+        return { ...base, playerCard: { focusY: cardFocusY, tallY: cardTallY } };
     }
     return base;
   })();
@@ -487,6 +495,8 @@ export function CosmeticCreatorModal({
                               ? "Opcional: moldura quadrada em PNG, enfeites nos cantos (sem arte = borda na cor)"
                             : slot === "charm"
                               ? "PNG transparente do chaveiro (ex.: 512×512), argola no topo"
+                            : slot === "player_card"
+                              ? "Arte vertical 2:5 (ex.: 536×1340), JPG ou PNG, personagem no terço de cima"
                             : "PNG transparente só com o adereço"
                       }
                       onFile={handleFile}
@@ -599,6 +609,29 @@ export function CosmeticCreatorModal({
                     <Slider label="Velocidade" value={overlaySpeed} min={0.25} max={3} step={0.05} onChange={setOverlaySpeed} format={(v) => `${v.toFixed(2)}×`} />
                     <Slider label="Quantidade" value={overlayDensity} min={6} max={60} step={1} onChange={setOverlayDensity} format={(v) => String(v)} />
                     <Slider label="Tamanho das partículas" value={overlaySize} min={0.4} max={3} step={0.1} onChange={setOverlaySize} format={(v) => `${v.toFixed(1)}×`} />
+                    </>
+                  )}
+
+                  {slot === "player_card" && (
+                    <>
+                      <Slider
+                        label="Recorte da faixa (ranking/duelo)"
+                        value={cardFocusY}
+                        min={0}
+                        max={100}
+                        step={1}
+                        onChange={setCardFocusY}
+                        format={(v) => (v < 20 ? "topo" : v > 80 ? "base" : `${v}%`)}
+                      />
+                      <Slider
+                        label="Recorte do cartão alto"
+                        value={cardTallY}
+                        min={0}
+                        max={100}
+                        step={1}
+                        onChange={setCardTallY}
+                        format={(v) => (v < 20 ? "topo" : v > 80 ? "base" : `${v}%`)}
+                      />
                     </>
                   )}
 
@@ -794,6 +827,7 @@ const SLOT_ICON: Record<DynamicSlot, string> = {
   deck_frame: "shield",
   sound: "sparkles",
   charm: "gift",
+  player_card: "star",
 };
 
 /* ------------------------------ Prévia ao vivo ------------------------------ */
@@ -940,6 +974,23 @@ export function Preview({
             cord: config.charm?.cord ?? DEFAULT_CHARM.cord,
             side: config.charm?.side ?? DEFAULT_CHARM.side,
             bounce: config.charm?.bounce ?? DEFAULT_CHARM.bounce,
+          }}
+        />
+      </div>
+    );
+  }
+
+  if (slot === "player_card") {
+    return (
+      <div className={`${box} px-4 py-5`}>
+        <PlayerCardStage
+          card={{
+            walletKey: "preview",
+            name: name || "Cartão",
+            art,
+            accent,
+            focusY: config.playerCard?.focusY ?? DEFAULT_PLAYER_CARD.focusY,
+            tallY: config.playerCard?.tallY ?? DEFAULT_PLAYER_CARD.tallY,
           }}
         />
       </div>

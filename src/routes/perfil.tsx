@@ -31,7 +31,9 @@ import {
   Radio,
   Gem,
   TrendingUp,
+  IdCard,
 } from "lucide-react";
+import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 
 import { StatChip, ArlysIcon } from "@/components/StatChip";
 import { useCurrentProfile } from "@/lib/profile";
@@ -239,6 +241,11 @@ const SLOT_META: Record<
     hint: "Chaveiro pendurado na carta durante a revisão.",
     icon: Gem,
   },
+  player_card: {
+    label: "Cartão de jogador",
+    hint: "Vitrine no perfil e faixa atrás do seu nome no ranking e no duelo.",
+    icon: IdCard,
+  },
 };
 
 const SLOT_ORDER: CosmeticSlot[] = [
@@ -257,6 +264,7 @@ const SLOT_ORDER: CosmeticSlot[] = [
   "deck_frame",
   "sound",
   "charm",
+  "player_card",
 ];
 
 
@@ -421,6 +429,7 @@ function PerfilPage() {
       deck_frame: [],
       sound: [],
       charm: [],
+      player_card: [],
 
 
     };
@@ -444,6 +453,7 @@ function PerfilPage() {
   }
 
   const cosmeticTitle = titleFromEquipped(wallet.equipped);
+  const playerCard = playerCardByKey(wallet.equipped.player_card);
   const nameplate = equippedItem.nameplate;
   const decoration = equippedItem.decoration;
   const badge = equippedItem.badge;
@@ -793,6 +803,21 @@ function PerfilPage() {
             {cosmeticTitle && (
               <div className="mt-1.5">
                 <CosmeticTitle theme={cosmeticTitle} />
+              </div>
+            )}
+            {playerCard && (
+              <div className="mt-4 flex justify-center">
+                <PlayerCardTall
+                  card={playerCard}
+                  name={profile?.name}
+                  subtitle={
+                    rank
+                      ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
+                      : "Sem rank"
+                  }
+                  footer={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={30} /> : null}
+                  width={140}
+                />
               </div>
             )}
             </div>

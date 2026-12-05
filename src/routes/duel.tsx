@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, Swords, Trophy, Clock, Check, X, Sparkles, Layers, AlertCircle, TimerReset, ShieldAlert } from "lucide-react";
+import { ProfilePlayerCardBg } from "@/components/cosmetics/PlayerCard";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useWallet } from "@/lib/wallet-store";
 import { victorySplashFromEquipped } from "@/lib/eclipse-cosmetics";
@@ -360,7 +361,9 @@ function PlayerStatus({
   isMe?: boolean;
 }) {
   return (
-    <div className="rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3">
+    <div className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3">
+      <ProfilePlayerCardBg profileId={profile.id} />
+      <div className="relative">
       <div className="flex items-center gap-2">
         <ProfileAvatar
           profileId={profile.id}
@@ -385,6 +388,7 @@ function PlayerStatus({
       ) : (
         <p className="mt-2 text-[12px] text-muted-foreground">Aguardando…</p>
       )}
+      </div>
     </div>
   );
 }
