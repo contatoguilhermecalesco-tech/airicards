@@ -4,20 +4,26 @@
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 import { DynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { DeckFrameOverlay, deckFrameByKey, scaleDeckFrame } from "@/components/cosmetics/DeckFrame";
+import { RadioThumb } from "@/components/cosmetics/RadioDemo";
 
 /** true quando há miniatura própria (e o ícone genérico deve sumir). */
 export function hasDynamicThumb(walletKey: string | null | undefined): boolean {
   const dyn = getDynamicCosmetic(walletKey);
   if (!dyn || dyn.artUrl) return false;
   return Boolean(
-    dyn.config.overlay || dyn.config.aura || dyn.config.title || dyn.slot === "deck_frame",
+    dyn.config.overlay ||
+      dyn.config.aura ||
+      dyn.config.title ||
+      dyn.config.sound ||
+      dyn.slot === "deck_frame",
   );
 }
 
 export function DynamicThumb({ walletKey }: { walletKey: string | null | undefined }) {
   const dyn = getDynamicCosmetic(walletKey);
   if (!dyn || dyn.artUrl) return null;
-  const { overlay, aura, title } = dyn.config;
+  const { overlay, aura, title, sound } = dyn.config;
+  if (sound) return <RadioThumb walletKey={walletKey} />;
 
   if (overlay) {
     return (

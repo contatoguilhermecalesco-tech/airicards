@@ -19,7 +19,8 @@ export type CosmeticSlot =
   | "enemy_seal"
   | "title"
   | "victory_splash"
-  | "deck_frame";
+  | "deck_frame"
+  | "sound";
 
 export type EquippedMap = Partial<Record<CosmeticSlot, string>>;
 
@@ -249,6 +250,7 @@ const CANONICAL_SLOTS: CosmeticSlot[] = [
   "victory_splash",
   // Antes das heurísticas abaixo: "deck_frame" contém "frame" e cairia em nameplate.
   "deck_frame",
+  "sound",
 ];
 
 function slotFromKey(key: string): CosmeticSlot {

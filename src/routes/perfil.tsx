@@ -28,6 +28,7 @@ import {
   UserRound,
   Zap,
   Layers,
+  Radio,
   TrendingUp,
 } from "lucide-react";
 
@@ -227,6 +228,11 @@ const SLOT_META: Record<
     hint: "Borda temática dos decks na Biblioteca (padrão para todos).",
     icon: Layers,
   },
+  sound: {
+    label: "Rádio",
+    hint: "Sons de acerto, erro e sequência durante a revisão.",
+    icon: Radio,
+  },
 };
 
 const SLOT_ORDER: CosmeticSlot[] = [
@@ -243,6 +249,7 @@ const SLOT_ORDER: CosmeticSlot[] = [
   "title",
   "victory_splash",
   "deck_frame",
+  "sound",
 ];
 
 
@@ -405,6 +412,7 @@ function PerfilPage() {
       title: [],
       victory_splash: [],
       deck_frame: [],
+      sound: [],
 
 
     };

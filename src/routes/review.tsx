@@ -37,6 +37,7 @@ import {
   getComboCount,
 } from "@/lib/enemy-system";
 import { tableSkinFromEquipped, isDefaultTableSkin, type TableSkin } from "@/lib/table-skins";
+import { playEquippedSound } from "@/lib/cosmetic-sound";
 import { TableSkinAmbient, TableSkinFlash } from "@/components/review/TableSkinAmbient";
 import { TableSkinImpact } from "@/components/review/TableSkinImpact";
 import { AiriSpeech, AIRI_MOODS } from "@/components/AiriMascot";
@@ -227,6 +228,9 @@ function Review() {
   useEffect(() => {
     if (!finished || sessionSaved.current) return;
     sessionSaved.current = true;
+    if (sessionCorrect.current + sessionWrong.current > 0) {
+      playEquippedSound(wallet.equipped.sound, "finish");
+    }
     const total = sessionCorrect.current + sessionWrong.current;
     recordStudySession({
       cards: total,
@@ -305,6 +309,11 @@ function Review() {
       setAskDifficulty(true);
       setRunStreak((n) => n + 1);
       pulseSkin("hit");
+      // Rádio: a cada 3, 5, 10, 15… acertos seguidos toca a "sequência".
+      const nextRun = runStreak + 1;
+      const comboLevel = nextRun >= 10 && nextRun % 5 === 0 ? Math.min(4, nextRun / 5) : nextRun === 5 ? 2 : nextRun === 3 ? 1 : 0;
+      if (comboLevel) playEquippedSound(wallet.equipped.sound, "combo", comboLevel);
+      else playEquippedSound(wallet.equipped.sound, "hit");
       void rollShard({
         runStreak: runStreak + 1,
         isEnemy: isEnemy(current) && !isDefeated(current),
@@ -320,6 +329,7 @@ function Review() {
       setTimeout(() => setShake(false), 500);
       setRunStreak(0);
       pulseSkin("miss");
+      playEquippedSound(wallet.equipped.sound, "miss");
       if (isEnemyRun) breakCombo();
       
       // Penalidade de LP por erro na tradução (padrão do sistema)
@@ -332,6 +342,7 @@ function Review() {
     if (!current || verdict) return;
     setVerdict({ correct: false, similarity: 0, expected: current.back });
     setShowBack(true);
+    playEquippedSound(wallet.equipped.sound, "miss");
   }
 
   function handleWrong() {
@@ -393,6 +404,7 @@ function Review() {
     if (wasEnemy) spawnDmg(`-${dmg} HP`, "damage");
     if (willDefeat) {
       onEnemyDefeated(tierBefore);
+      playEquippedSound(wallet.equipped.sound, "defeat");
       flashNotice({
         kind: "enemy-defeated",
         text: `${TIER_META[tierBefore].label} derrotada! +1 vitória.`,

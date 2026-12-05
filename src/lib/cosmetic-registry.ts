@@ -21,6 +21,7 @@ import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { HatFit } from "@/components/profile/AvatarCrown";
 import type { AuraKind } from "@/lib/aura";
+import type { SoundConfig } from "@/lib/cosmetic-sound";
 
 export const DYNAMIC_SLOTS = [
   "nameplate",
@@ -30,6 +31,7 @@ export const DYNAMIC_SLOTS = [
   "enemy_seal",
   "title",
   "deck_frame",
+  "sound",
 ] as const;
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 
@@ -71,6 +73,8 @@ export type DynamicCosmeticConfig = {
     /** quanto os enfeites passam para fora do card, em px */
     outset: number;
   };
+  /** Rádio: estação de sons sintetizados da revisão. */
+  sound?: SoundConfig;
 };
 
 export type DynamicCosmetic = {

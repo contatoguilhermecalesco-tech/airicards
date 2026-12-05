@@ -796,4 +796,5 @@ export const SLOT_LABEL: Record<string, string> = {
   title: "Título",
   victory_splash: "Splash de vitória",
   deck_frame: "Moldura de deck",
+  sound: "Rádio",
 };

@@ -13,6 +13,7 @@ import {
   UserRound,
   Sparkles,
   Layers,
+  Radio,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
@@ -33,6 +34,8 @@ import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { DeckFrameDemo, deckFrameByKey } from "@/components/cosmetics/DeckFrame";
+import { RadioDemo } from "@/components/cosmetics/RadioDemo";
+import { soundConfigByKey } from "@/lib/cosmetic-sound";
 import { getCompanion } from "@/lib/companion-assets";
 import { CompanionRender } from "@/components/CompanionRender";
 import { tableSkinByKey } from "@/lib/table-skins";
@@ -85,6 +88,7 @@ const SLOT_LABEL: Record<string, string> = {
   title: "Título de perfil",
   victory_splash: "Splash de vitória",
   deck_frame: "Moldura de deck",
+  sound: "Rádio da revisão",
 };
 
 const SLOT_WHERE: Record<string, string> = {
@@ -101,6 +105,7 @@ const SLOT_WHERE: Record<string, string> = {
   title: "Título animado abaixo do seu nome no perfil.",
   victory_splash: "Animação em tela cheia ao vencer um duelo.",
   deck_frame: "Borda temática dos seus decks na Biblioteca.",
+  sound: "Sons de acerto, erro e sequência durante a revisão.",
 };
 
 export function ItemPreviewModal({
@@ -247,6 +252,15 @@ export function ItemPreviewModal({
         hint: SLOT_WHERE.deck_frame,
         Icon: Layers,
         node: <DeckFrameDemo walletKey={walletKey} />,
+      });
+    }
+    if (slot === "sound" && soundConfigByKey(walletKey)) {
+      list.push({
+        id: "revisao",
+        label: "Revisão",
+        hint: SLOT_WHERE.sound,
+        Icon: Radio,
+        node: <RadioDemo walletKey={walletKey} />,
       });
     }
     if (slot === "victory_splash" && VICTORY_SPLASH_THEMES[key]) {

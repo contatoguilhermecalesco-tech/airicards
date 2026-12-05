@@ -7,6 +7,7 @@ import {
   Flame,
   Layers,
   Loader2,
+  Radio,
   Sparkles,
   Stamp,
   Trash2,
@@ -46,6 +47,8 @@ import {
   type DeckFrameDef,
 } from "@/components/cosmetics/DeckFrame";
 import { RARITY_META, RARITY_ORDER, type Rarity } from "@/components/shop/shop-visuals";
+import { SOUND_PRESETS, type SoundPreset } from "@/lib/cosmetic-sound";
+import { RadioPanel } from "@/components/cosmetics/RadioDemo";
 
 const LBL = "text-[11px] font-semibold uppercase tracking-wider text-foreground/60";
 const INPUT =
@@ -59,6 +62,7 @@ const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[
   { id: "enemy_seal", label: "Selo", hint: "Marca nas cartas inimigas", Icon: Stamp },
   { id: "title", label: "Título", hint: "Abaixo do nome no perfil", Icon: Type },
   { id: "deck_frame", label: "Moldura", hint: "Borda dos decks na Biblioteca", Icon: LayoutGrid },
+  { id: "sound", label: "Rádio", hint: "Sons de acerto e erro na revisão", Icon: Radio },
 ];
 
 const AURA_KINDS: { id: AuraKind; label: string }[] = [
@@ -169,6 +173,10 @@ export function CosmeticCreatorModal({
   const [titleText, setTitleText] = useState(c0.title?.text ?? "");
   const [titleTo, setTitleTo] = useState(c0.title?.to ?? "#fde68a");
 
+  const [soundPreset, setSoundPreset] = useState<SoundPreset>(c0.sound?.preset ?? "synthwave");
+  const [soundVolume, setSoundVolume] = useState(c0.sound?.volume ?? 0.7);
+  const [soundPitch, setSoundPitch] = useState(c0.sound?.pitch ?? 0);
+
   const [frameSlice, setFrameSlice] = useState(c0.deckFrame?.slice ?? DEFAULT_DECK_FRAME_FIT.slice);
   const [frameWidth, setFrameWidth] = useState(c0.deckFrame?.width ?? DEFAULT_DECK_FRAME_FIT.width);
   const [frameOutset, setFrameOutset] = useState(
@@ -261,6 +269,8 @@ export function CosmeticCreatorModal({
           ...base,
           deckFrame: { slice: frameSlice, width: frameWidth, outset: frameOutset },
         };
+      case "sound":
+        return { ...base, sound: { preset: soundPreset, volume: soundVolume, pitch: soundPitch } };
     }
     return base;
   })();
@@ -577,6 +587,47 @@ export function CosmeticCreatorModal({
                     </>
                   )}
 
+                  {slot === "sound" && (
+                    <>
+                      <label className="block">
+                        <span className={LBL}>Estação</span>
+                        <select
+                          value={soundPreset}
+                          onChange={(e) => setSoundPreset(e.target.value as SoundPreset)}
+                          className={INPUT}
+                        >
+                          {SOUND_PRESETS.map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.label} — {p.hint}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <Slider
+                        label="Volume"
+                        value={soundVolume}
+                        min={0.1}
+                        max={1}
+                        step={0.05}
+                        onChange={setSoundVolume}
+                        format={(v) => `${Math.round(v * 100)}%`}
+                      />
+                      <Slider
+                        label="Tom"
+                        value={soundPitch}
+                        min={-12}
+                        max={12}
+                        step={1}
+                        onChange={setSoundPitch}
+                        format={(v) => (v > 0 ? `+${v}` : String(v))}
+                      />
+                      <p className="text-[11px] leading-snug text-foreground/45">
+                        Os sons são criados pelo app (sem arquivo de áudio) e tocam na revisão:
+                        acerto, erro, sequência de acertos, inimigo derrotado e fim da sessão.
+                      </p>
+                    </>
+                  )}
+
                   {slot === "enemy_seal" && (
                     <div className="grid grid-cols-2 gap-2">
                       <label className="block">
@@ -685,6 +736,7 @@ const SLOT_ICON: Record<DynamicSlot, string> = {
   enemy_seal: "swords",
   title: "trophy",
   deck_frame: "shield",
+  sound: "sparkles",
 };
 
 /* ------------------------------ Prévia ao vivo ------------------------------ */
@@ -814,6 +866,16 @@ function Preview({
             Erro
           </button>
         </div>
+      </div>
+    );
+  }
+
+  if (slot === "sound") {
+    return (
+      <div className={`${box} px-4`}>
+        {config.sound && (
+          <RadioPanel config={config.sound} color={config.accent ?? "#ff33a8"} name={name} />
+        )}
       </div>
     );
   }
