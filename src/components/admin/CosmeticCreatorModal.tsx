@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   Crown,
   Flame,
+  Gem,
   Layers,
   Loader2,
   Radio,
@@ -49,6 +50,7 @@ import {
 import { RARITY_META, RARITY_ORDER, type Rarity } from "@/components/shop/shop-visuals";
 import { SOUND_PRESETS, type SoundPreset } from "@/lib/cosmetic-sound";
 import { RadioPanel } from "@/components/cosmetics/RadioDemo";
+import { CharmStage, DEFAULT_CHARM, type CharmSide } from "@/components/cosmetics/CardCharm";
 
 const LBL = "text-[11px] font-semibold uppercase tracking-wider text-foreground/60";
 const INPUT =
@@ -63,6 +65,7 @@ const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[
   { id: "title", label: "Título", hint: "Abaixo do nome no perfil", Icon: Type },
   { id: "deck_frame", label: "Moldura", hint: "Borda dos decks na Biblioteca", Icon: LayoutGrid },
   { id: "sound", label: "Rádio", hint: "Sons de acerto e erro na revisão", Icon: Radio },
+  { id: "charm", label: "Pingente", hint: "Chaveiro pendurado na carta", Icon: Gem },
 ];
 
 const AURA_KINDS: { id: AuraKind; label: string }[] = [
@@ -177,6 +180,11 @@ export function CosmeticCreatorModal({
   const [soundVolume, setSoundVolume] = useState(c0.sound?.volume ?? 0.7);
   const [soundPitch, setSoundPitch] = useState(c0.sound?.pitch ?? 0);
 
+  const [charmSize, setCharmSize] = useState(c0.charm?.size ?? DEFAULT_CHARM.size);
+  const [charmCord, setCharmCord] = useState(c0.charm?.cord ?? DEFAULT_CHARM.cord);
+  const [charmSide, setCharmSide] = useState<CharmSide>(c0.charm?.side ?? DEFAULT_CHARM.side);
+  const [charmBounce, setCharmBounce] = useState(c0.charm?.bounce ?? DEFAULT_CHARM.bounce);
+
   const [frameSlice, setFrameSlice] = useState(c0.deckFrame?.slice ?? DEFAULT_DECK_FRAME_FIT.slice);
   const [frameWidth, setFrameWidth] = useState(c0.deckFrame?.width ?? DEFAULT_DECK_FRAME_FIT.width);
   const [frameOutset, setFrameOutset] = useState(
@@ -204,7 +212,7 @@ export function CosmeticCreatorModal({
     onClose();
   }
 
-  const needsArt = slot === "nameplate" || slot === "table";
+  const needsArt = slot === "nameplate" || slot === "table" || slot === "charm";
   const takesArt = needsArt || slot === "overlay" || slot === "enemy_seal" || slot === "deck_frame";
   const artKind = slot === "table" ? "wallpaper" : "transparent";
 
@@ -271,6 +279,11 @@ export function CosmeticCreatorModal({
         };
       case "sound":
         return { ...base, sound: { preset: soundPreset, volume: soundVolume, pitch: soundPitch } };
+      case "charm":
+        return {
+          ...base,
+          charm: { size: charmSize, cord: charmCord, side: charmSide, bounce: charmBounce },
+        };
     }
     return base;
   })();
@@ -472,6 +485,8 @@ export function CosmeticCreatorModal({
                             ? "Opcional: brasão em PNG transparente"
                             : slot === "deck_frame"
                               ? "Opcional: moldura quadrada em PNG, enfeites nos cantos (sem arte = borda na cor)"
+                            : slot === "charm"
+                              ? "PNG transparente do chaveiro (ex.: 512×512), argola no topo"
                             : "PNG transparente só com o adereço"
                       }
                       onFile={handleFile}
@@ -584,6 +599,47 @@ export function CosmeticCreatorModal({
                     <Slider label="Velocidade" value={overlaySpeed} min={0.25} max={3} step={0.05} onChange={setOverlaySpeed} format={(v) => `${v.toFixed(2)}×`} />
                     <Slider label="Quantidade" value={overlayDensity} min={6} max={60} step={1} onChange={setOverlayDensity} format={(v) => String(v)} />
                     <Slider label="Tamanho das partículas" value={overlaySize} min={0.4} max={3} step={0.1} onChange={setOverlaySize} format={(v) => `${v.toFixed(1)}×`} />
+                    </>
+                  )}
+
+                  {slot === "charm" && (
+                    <>
+                      <Slider
+                        label="Tamanho"
+                        value={charmSize}
+                        min={36}
+                        max={96}
+                        step={1}
+                        onChange={setCharmSize}
+                        format={(v) => `${v}px`}
+                      />
+                      <Slider
+                        label="Cordão"
+                        value={charmCord}
+                        min={10}
+                        max={70}
+                        step={1}
+                        onChange={setCharmCord}
+                        format={(v) => `${v}px`}
+                      />
+                      <Slider
+                        label="Balanço"
+                        value={charmBounce}
+                        min={0.5}
+                        max={2}
+                        step={0.05}
+                        onChange={setCharmBounce}
+                        format={(v) => (v < 0.85 ? "firme" : v > 1.3 ? "solto" : "normal")}
+                      />
+                      <Segmented
+                        label="Lado da carta"
+                        value={charmSide}
+                        options={[
+                          { id: "right", label: "Direita" },
+                          { id: "left", label: "Esquerda" },
+                        ]}
+                        onChange={(v) => setCharmSide(v as CharmSide)}
+                      />
                     </>
                   )}
 
@@ -737,6 +793,7 @@ const SLOT_ICON: Record<DynamicSlot, string> = {
   title: "trophy",
   deck_frame: "shield",
   sound: "sparkles",
+  charm: "gift",
 };
 
 /* ------------------------------ Prévia ao vivo ------------------------------ */
@@ -759,7 +816,7 @@ function PreviewAvatar({ size, crown }: { size: number; crown: CrownArt | null }
   );
 }
 
-function Preview({
+export function Preview({
   slot,
   art,
   config,
@@ -866,6 +923,25 @@ function Preview({
             Erro
           </button>
         </div>
+      </div>
+    );
+  }
+
+  if (slot === "charm") {
+    return (
+      <div className={`${box} px-4 pb-4 pt-6`}>
+        <CharmStage
+          charm={{
+            walletKey: `preview:${art ?? "none"}`,
+            name: name || "Pingente",
+            art,
+            accent: config.accent ?? "#a78bfa",
+            size: config.charm?.size ?? DEFAULT_CHARM.size,
+            cord: config.charm?.cord ?? DEFAULT_CHARM.cord,
+            side: config.charm?.side ?? DEFAULT_CHARM.side,
+            bounce: config.charm?.bounce ?? DEFAULT_CHARM.bounce,
+          }}
+        />
       </div>
     );
   }

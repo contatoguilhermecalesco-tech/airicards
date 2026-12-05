@@ -32,6 +32,7 @@ export const DYNAMIC_SLOTS = [
   "title",
   "deck_frame",
   "sound",
+  "charm",
 ] as const;
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 
@@ -75,6 +76,8 @@ export type DynamicCosmeticConfig = {
   };
   /** Rádio: estação de sons sintetizados da revisão. */
   sound?: SoundConfig;
+  /** Pingente: chaveiro pendurado na carta de estudo. */
+  charm?: { size?: number; cord?: number; side?: "right" | "left"; bounce?: number };
 };
 
 export type DynamicCosmetic = {
@@ -88,6 +91,11 @@ export type DynamicCosmetic = {
   description: string;
   artUrl: string | null;
   config: DynamicCosmeticConfig;
+  /** Croma: id do item original (variação de cor). */
+  chromaOf?: string;
+  chromaName?: string;
+  /** cor da bolinha da croma no seletor */
+  swatch?: string;
 };
 
 const CACHE_KEY = "airi.dynamicCosmetics.v1";
@@ -128,6 +136,17 @@ export function toDynamicCosmetic(row: {
     description: row.description ?? "",
     artUrl: art,
     config,
+    ...chromaInfo(p),
+  };
+}
+
+function chromaInfo(p: Record<string, unknown>): Pick<DynamicCosmetic, "chromaOf" | "chromaName" | "swatch"> {
+  if (typeof p.chroma_of !== "string" || !p.chroma_of) return {};
+  const c = (p.chroma ?? {}) as { name?: unknown; swatch?: unknown };
+  return {
+    chromaOf: p.chroma_of,
+    chromaName: typeof c.name === "string" ? c.name : undefined,
+    swatch: typeof c.swatch === "string" ? c.swatch : undefined,
   };
 }
 

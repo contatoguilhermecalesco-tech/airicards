@@ -29,6 +29,7 @@ import {
   Zap,
   Layers,
   Radio,
+  Gem,
   TrendingUp,
 } from "lucide-react";
 
@@ -233,6 +234,11 @@ const SLOT_META: Record<
     hint: "Sons de acerto, erro e sequência durante a revisão.",
     icon: Radio,
   },
+  charm: {
+    label: "Pingente",
+    hint: "Chaveiro pendurado na carta durante a revisão.",
+    icon: Gem,
+  },
 };
 
 const SLOT_ORDER: CosmeticSlot[] = [
@@ -250,6 +256,7 @@ const SLOT_ORDER: CosmeticSlot[] = [
   "victory_splash",
   "deck_frame",
   "sound",
+  "charm",
 ];
 
 
@@ -413,6 +420,7 @@ function PerfilPage() {
       victory_splash: [],
       deck_frame: [],
       sound: [],
+      charm: [],
 
 
     };

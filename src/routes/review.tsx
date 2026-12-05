@@ -38,6 +38,7 @@ import {
 } from "@/lib/enemy-system";
 import { tableSkinFromEquipped, isDefaultTableSkin, type TableSkin } from "@/lib/table-skins";
 import { playEquippedSound } from "@/lib/cosmetic-sound";
+import { EquippedCardCharm, type CharmPulse, type CharmPulseKind } from "@/components/cosmetics/CardCharm";
 import { TableSkinAmbient, TableSkinFlash } from "@/components/review/TableSkinAmbient";
 import { TableSkinImpact } from "@/components/review/TableSkinImpact";
 import { AiriSpeech, AIRI_MOODS } from "@/components/AiriMascot";
@@ -126,6 +127,10 @@ function Review() {
   const skinned = !isDefaultTableSkin(skin);
   const [skinFlash, setSkinFlash] = useState<"hit" | "miss" | null>(null);
   const [impactSeed, setImpactSeed] = useState(0);
+  // Pingente equipado: recebe "empurrões" a cada virada, acerto e erro.
+  const [charmPulse, setCharmPulse] = useState<CharmPulse | null>(null);
+  const nudgeCharm = (kind: CharmPulseKind) =>
+    setCharmPulse((p) => ({ kind, n: (p?.n ?? 0) + 1 }));
   const [runStreak, setRunStreak] = useState(0);
 
   // Power-ups ativos na sessão
@@ -149,7 +154,14 @@ function Review() {
   const [luminho, setLuminho] = useState<(ShardDrop & { uid: number }) | null>(null);
   const luminhoIdRef = useRef(0);
 
+  // Virar sem resposta digitada (acerto/erro já empurram pelo pulseSkin).
+  useEffect(() => {
+    if (showBack && !verdict) nudgeCharm("flip");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showBack]);
+
   function pulseSkin(tone: "hit" | "miss") {
+    nudgeCharm(tone);
     setSkinFlash(tone);
     setImpactSeed((n) => n + 1);
     if (typeof navigator !== "undefined" && "vibrate" in navigator) {
@@ -342,6 +354,7 @@ function Review() {
     if (!current || verdict) return;
     setVerdict({ correct: false, similarity: 0, expected: current.back });
     setShowBack(true);
+    nudgeCharm("flip");
     playEquippedSound(wallet.equipped.sound, "miss");
   }
 
@@ -754,7 +767,12 @@ function Review() {
         ) : (
           <div className="mt-6 flex flex-1 flex-col justify-center">
             {/* Card */}
-            <div className="flex items-center justify-center">
+            <div className="relative mx-auto flex w-full max-w-xl items-center justify-center">
+              <EquippedCardCharm
+                key={`charm-${currentId}`}
+                walletKey={wallet.equipped.charm}
+                pulse={charmPulse}
+              />
               {currentIsEnemy ? (
                 <EnemyCard
                   key={currentId}

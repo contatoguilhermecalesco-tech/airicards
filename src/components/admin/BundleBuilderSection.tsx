@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ChevronUp,
   Crown,
+  Droplets,
   ImageIcon,
   Info,
   Loader2,
@@ -55,6 +56,7 @@ import {
 } from "@/lib/featured-slots";
 import { BundleVitrineEditor } from "./BundleVitrineEditor";
 import { CosmeticCreatorModal } from "./CosmeticCreatorModal";
+import { ChromaManagerModal } from "./ChromaManagerModal";
 
 const ICON_CHOICES = [
   "crown",
@@ -406,6 +408,7 @@ function BundleEditor({
   // Cosmético do Admin aberto no criador para edição (já salvo no banco).
   const [editingCosmetic, setEditingCosmetic] = useState<ShopItem | null>(null);
   const [editedItems, setEditedItems] = useState<Record<string, ShopItem>>({});
+  const [chromaFor, setChromaFor] = useState<ShopItem | null>(null);
   const allCandidates = useMemo(
     () => [...created, ...candidates].map((c) => editedItems[c.id] ?? c),
     [created, candidates, editedItems],
@@ -887,6 +890,16 @@ function BundleEditor({
                                 <Palette className="h-3.5 w-3.5" strokeWidth={2.5} />
                               </button>
                             )}
+                            {it.payload?.dynamic === true && !it.payload?.chroma_of && (
+                              <button
+                                onClick={() => setChromaFor(candidateMap.get(it.id) ?? it)}
+                                title="Cromas (variações de cor)"
+                                aria-label={`Cromas de ${it.name}`}
+                                className="grid h-7 w-7 shrink-0 place-items-center rounded-lg border border-sky-400/30 bg-sky-400/10 text-sky-200"
+                              >
+                                <Droplets className="h-3.5 w-3.5" strokeWidth={2.5} />
+                              </button>
+                            )}
                             <button
                               onClick={() => setExpanded(open ? null : it.id)}
                               className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-white/[0.06] text-foreground/70"
@@ -1084,6 +1097,9 @@ function BundleEditor({
             setCreatorOpen(false);
           }}
         />
+      )}
+      {chromaFor && (
+        <ChromaManagerModal base={chromaFor} onClose={() => setChromaFor(null)} />
       )}
       {editingCosmetic && (
         <CosmeticCreatorModal

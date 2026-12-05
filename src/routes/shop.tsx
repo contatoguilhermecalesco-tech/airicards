@@ -30,6 +30,7 @@ import {
   buyPublishedDeck,
   buyShopItem,
   listShopItems,
+  isChromaItem,
   type ShopItem,
 } from "@/lib/shop";
 import { listPublishedDecks, type PublishedDeckRow } from "@/lib/marketplace";
@@ -233,6 +234,8 @@ function ShopPage() {
     (items ?? []).forEach((it) => {
       const kind = (it.kind as UnifiedItem["kind"]) ?? "pack";
       if (it.active === false) return; // bundles ocultos vêm só para o filtro acima
+      // Cromas aparecem só dentro da prévia do item original.
+      if (isChromaItem(it)) return;
       // IMPORTANTE: Removemos a trava que impedia itens de bundles de aparecerem na lista 'unified'
       // para que handleBuyUnified encontre o item ao ser chamado pelo BundleDetailModal.
       // A filtragem visual da 'Vitrine' continuará escondendo-os se o usuário preferir,

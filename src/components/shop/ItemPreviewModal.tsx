@@ -14,13 +14,16 @@ import {
   Sparkles,
   Layers,
   Radio,
+  Gem,
   ChevronLeft,
   ChevronRight,
 } from "lucide-react";
 import type { LucideProps } from "lucide-react";
 
 
-import { getBundleContents, type ShopItem } from "@/lib/shop";
+import { buyShopItem, getBundleContents, listChromas, type ShopItem } from "@/lib/shop";
+import { useCurrentProfile } from "@/lib/profile";
+import { loadWallet } from "@/lib/wallet-store";
 import { ArlysIcon } from "@/components/StatChip";
 import { AiriShopFundsNotice } from "@/components/shop/AiriShopMascot";
 import { slotOf, useWallet } from "@/lib/wallet-store";
@@ -35,6 +38,7 @@ import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { DeckFrameDemo, deckFrameByKey } from "@/components/cosmetics/DeckFrame";
 import { RadioDemo } from "@/components/cosmetics/RadioDemo";
+import { CharmDemo, charmByKey } from "@/components/cosmetics/CardCharm";
 import { soundConfigByKey } from "@/lib/cosmetic-sound";
 import { getCompanion } from "@/lib/companion-assets";
 import { CompanionRender } from "@/components/CompanionRender";
@@ -89,6 +93,7 @@ const SLOT_LABEL: Record<string, string> = {
   victory_splash: "Splash de vitória",
   deck_frame: "Moldura de deck",
   sound: "Rádio da revisão",
+  charm: "Pingente de carta",
 };
 
 const SLOT_WHERE: Record<string, string> = {
@@ -106,6 +111,7 @@ const SLOT_WHERE: Record<string, string> = {
   victory_splash: "Animação em tela cheia ao vencer um duelo.",
   deck_frame: "Borda temática dos seus decks na Biblioteca.",
   sound: "Sons de acerto, erro e sequência durante a revisão.",
+  charm: "Pendurado na carta: balança ao virar, acertar e errar. Toque para empurrar.",
 };
 
 export function ItemPreviewModal({
@@ -193,10 +199,56 @@ export function ItemPreviewModal({
     };
   }, [item.id, item.kind, initialItemId]);
 
-  const active = useMemo(
+  const baseActive = useMemo(
     () => contents.find((c) => c.id === selId) ?? (contents[0] || item),
     [contents, selId, item],
   );
+
+  // Cromas (variações de cor) do item em prova.
+  const profile = useCurrentProfile();
+  const [chromas, setChromas] = useState<ShopItem[]>([]);
+  const [chromaId, setChromaId] = useState<string | null>(null);
+  const [chromaBusy, setChromaBusy] = useState(false);
+  const [chromaMsg, setChromaMsg] = useState<string | null>(null);
+  useEffect(() => {
+    setChromas([]);
+    setChromaId(null);
+    setChromaMsg(null);
+    if (baseActive.kind !== "cosmetic" || baseActive.payload?.dynamic !== true) return;
+    let alive = true;
+    listChromas(baseActive.id)
+      .then((rows) => alive && setChromas(rows.filter((r) => r.active !== false)))
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, [baseActive.id, baseActive.kind, baseActive.payload?.dynamic]);
+  const chroma = chromas.find((c) => c.id === chromaId) ?? null;
+  const active = chroma ?? baseActive;
+  const keyOfItem = (it: ShopItem) =>
+    `${String(it.payload?.slot ?? "cosmetic")}:${String(it.payload?.key ?? it.id)}`;
+  const ownsBase = wallet.cosmetics.includes(keyOfItem(baseActive));
+  const ownsChroma = chroma ? wallet.cosmetics.includes(keyOfItem(chroma)) : false;
+
+  async function buyChroma() {
+    if (!chroma || !profile || chromaBusy) return;
+    setChromaBusy(true);
+    setChromaMsg(null);
+    const r = await buyShopItem(profile.id, chroma);
+    setChromaBusy(false);
+    if (r.ok) {
+      setChromaMsg("Croma liberada! Equipe no seu perfil.");
+      void loadWallet(profile.id);
+    } else {
+      setChromaMsg(
+        r.reason === "insufficient"
+          ? "Arlys insuficientes."
+          : r.reason === "already_owned"
+            ? "Você já tem esta croma."
+            : "Não foi possível comprar.",
+      );
+    }
+  }
 
   const slot = resolveSlot(active);
   const key = itemKeyOf(active);
@@ -252,6 +304,15 @@ export function ItemPreviewModal({
         hint: SLOT_WHERE.deck_frame,
         Icon: Layers,
         node: <DeckFrameDemo walletKey={walletKey} />,
+      });
+    }
+    if (slot === "charm" && charmByKey(walletKey)) {
+      list.push({
+        id: "carta",
+        label: "Revisão",
+        hint: SLOT_WHERE.charm,
+        Icon: Gem,
+        node: <CharmDemo walletKey={walletKey} />,
       });
     }
     if (slot === "sound" && soundConfigByKey(walletKey)) {
@@ -454,6 +515,71 @@ export function ItemPreviewModal({
             );
           })}
         </div>
+
+        {/* Cromas */}
+        {chromas.length > 0 && (
+          <div className="shrink-0 px-5 pb-3">
+            <div className="flex items-center gap-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <span className="shrink-0 text-[10px] font-bold uppercase tracking-[0.18em] text-white/45">
+                Cromas
+              </span>
+              {[null, ...chromas].map((c) => {
+                const on = (c?.id ?? null) === chromaId;
+                const meta = (c?.payload?.chroma ?? {}) as { name?: string; swatch?: string };
+                const sw = c
+                  ? (meta.swatch ?? "#888")
+                  : String((baseActive.payload?.config as { accent?: string } | undefined)?.accent ?? "#a78bfa");
+                const label = c ? (meta.name ?? c.name) : "Original";
+                const owned2 = c ? wallet.cosmetics.includes(keyOfItem(c)) : ownsBase;
+                return (
+                  <button
+                    key={c?.id ?? "base"}
+                    type="button"
+                    onClick={() => {
+                      setChromaId(c?.id ?? null);
+                      setChromaMsg(null);
+                    }}
+                    title={label}
+                    aria-label={`Croma ${label}`}
+                    aria-pressed={on}
+                    className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-full transition ${
+                      on ? "ring-2 ring-white ring-offset-2 ring-offset-black/60" : "ring-1 ring-white/20 hover:ring-white/50"
+                    }`}
+                    style={{ background: sw, boxShadow: `0 0 10px ${sw}66` }}
+                  >
+                    {owned2 && <Check className="h-3.5 w-3.5 text-white drop-shadow" strokeWidth={3} />}
+                  </button>
+                );
+              })}
+            </div>
+            {chroma && (
+              <div className="mt-2 flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-2">
+                <p className="min-w-0 text-[12px] leading-snug text-white/70">
+                  <span className="font-semibold text-white">
+                    {String((chroma.payload?.chroma as { name?: string } | undefined)?.name ?? chroma.name)}
+                  </span>
+                  {" · "}
+                  {chromaMsg ??
+                    (ownsChroma
+                      ? "Você tem esta croma."
+                      : ownsBase
+                        ? `${chroma.price} ✦`
+                        : "Compre o original para liberar.")}
+                </p>
+                {!ownsChroma && ownsBase && (
+                  <button
+                    type="button"
+                    onClick={() => void buyChroma()}
+                    disabled={chromaBusy || wallet.crystals < chroma.price}
+                    className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-[12px] font-semibold text-primary-foreground disabled:opacity-40"
+                  >
+                    {chromaBusy ? "…" : "Comprar croma"}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Stage */}
         <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">

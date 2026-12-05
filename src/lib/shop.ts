@@ -391,6 +391,75 @@ export async function buyPublishedDeck(
   }
 }
 
+/** Cromas (variações de cor) de um item, na ordem de criação. */
+export async function listChromas(baseId: string): Promise<ShopItem[]> {
+  const { data, error } = await supabase
+    .from("shop_items")
+    .select("*")
+    .eq("payload->>chroma_of", baseId)
+    .order("created_at", { ascending: true });
+  if (error) throw error;
+  return (data ?? []) as unknown as ShopItem[];
+}
+
+/** true para linhas que são croma de outro item (não aparecem soltas na loja). */
+export function isChromaItem(item: Pick<ShopItem, "payload"> | null | undefined): boolean {
+  const v = (item?.payload as { chroma_of?: unknown } | undefined)?.chroma_of;
+  return typeof v === "string" && v.length > 0;
+}
+
+/**
+ * Admin — cria uma croma: cópia do item original com outra chave, a arte e a
+ * config já recoloridas, e `chroma_of` apontando para o original.
+ */
+export async function createChroma(
+  base: ShopItem,
+  input: {
+    slug: string;
+    name: string;
+    swatch: string;
+    price: number;
+    artUrl: string | null;
+    config: Record<string, unknown>;
+  },
+): Promise<ShopItem> {
+  const bp = (base.payload ?? {}) as Record<string, unknown>;
+  const slot = String(bp.slot ?? "");
+  const key = `${String(bp.key ?? base.id)}_${input.slug}`.slice(0, 60);
+  const payload: Record<string, unknown> = {
+    ...bp,
+    key,
+    art_url: input.artUrl,
+    config: input.config,
+    chroma_of: base.id,
+    chroma: { name: input.name, swatch: input.swatch },
+  };
+  const row = {
+    id: `cosmetic.${slot}.${key}`,
+    kind: "cosmetic",
+    name: `${base.name} · ${input.name}`,
+    description: base.description ?? "",
+    price: Math.max(0, Math.round(input.price)),
+    payload,
+    icon: base.icon ?? "sparkles",
+    accent: base.accent ?? "lavender",
+    active: true,
+    sort_order: base.sort_order ?? 0,
+  };
+  const { data, error } = await supabase
+    .from("shop_items")
+    .insert(row as never)
+    .select("*")
+    .single();
+  if (error) {
+    if ((error as { code?: string }).code === "23505") {
+      throw new Error("Já existe uma croma com esse nome neste item.");
+    }
+    throw error;
+  }
+  return data as unknown as ShopItem;
+}
+
 /**
  * Admin — cria um cosmético "dinâmico" (arte e parâmetros salvos no banco,
  * sem código). O app desenha pelo slot usando o registro de cosméticos.
