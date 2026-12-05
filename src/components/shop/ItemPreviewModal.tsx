@@ -24,6 +24,8 @@ import { ArlysIcon } from "@/components/StatChip";
 import { AiriShopFundsNotice } from "@/components/shop/AiriShopMascot";
 import { slotOf, useWallet } from "@/lib/wallet-store";
 import { getShopAssetOverride, getEquippedArt } from "@/lib/shop-asset-overrides";
+import { DynamicThumb, hasDynamicThumb } from "@/components/cosmetics/DynamicThumb";
+import { getDynamicCosmeticById } from "@/lib/cosmetic-registry";
 import { cosmeticArtFor } from "@/lib/cosmetic-art";
 import { RarityChip, rarityOfItem, RARITY_META, visualFor, DiscordAvatar } from "@/components/shop/shop-visuals";
 import { getCrownArt, AvatarCrown } from "@/components/profile/AvatarCrown";
@@ -388,6 +390,7 @@ export function ItemPreviewModal({
                     getEquippedArt(`${cSlot}:${itemKeyOf(c)}`) ??
                     null;
                   const on = c.id === active.id;
+                  const cDynKey = cArt ? null : getDynamicCosmeticById(c.id)?.walletKey;
                   return (
                     <button
                       key={c.id}
@@ -401,6 +404,8 @@ export function ItemPreviewModal({
                     >
                       {cArt ? (
                         <img src={cArt} alt="" draggable={false} className="h-12 w-12 object-contain" />
+                      ) : hasDynamicThumb(cDynKey) ? (
+                        <DynamicThumb walletKey={cDynKey} />
                       ) : (
                         <Sparkles className="h-5 w-5 text-white/70" strokeWidth={2.5} />
                       )}

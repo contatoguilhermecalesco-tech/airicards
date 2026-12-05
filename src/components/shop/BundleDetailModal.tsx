@@ -16,6 +16,8 @@ import {
 } from "@/components/shop/shop-visuals";
 import { getBundleContents, type ShopItem } from "@/lib/shop";
 import { getShopAssetOverride } from "@/lib/shop-asset-overrides";
+import { DynamicThumb, hasDynamicThumb } from "@/components/cosmetics/DynamicThumb";
+import { getDynamicCosmeticById } from "@/lib/cosmetic-registry";
 import { getRingScaleForArt, DEFAULT_RING_SCALE, getCrownArt, AvatarCrown } from "@/components/profile/AvatarCrown";
 import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
@@ -379,6 +381,9 @@ function BundleItemRow({
   const rarity = RARITY_META[rarityOfItem(item)];
   const Icon = ICONS[item.icon] ?? Sparkles;
   const override = getShopAssetOverride(item.id);
+  // Cosméticos do Admin sem imagem (aura, título, efeito) têm miniatura própria.
+  const dynKey = getDynamicCosmeticById(item.id)?.walletKey;
+  const dynThumb = !override?.art && hasDynamicThumb(dynKey);
   const canAfford = wallet !== undefined ? wallet >= item.price : true;
 
   return (
@@ -391,10 +396,18 @@ function BundleItemRow({
         disabled={!onPreview}
         title="Ver prévia"
         className="group relative grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-xl"
-        style={override?.art ? undefined : { background: rarity.gradient }}
+        style={
+          override?.art
+            ? undefined
+            : dynThumb
+              ? { background: "linear-gradient(160deg,#2a1f4a,#0d0b14)" }
+              : { background: rarity.gradient }
+        }
       >
         {override?.art ? (
           <img src={override.art} alt="" aria-hidden className="h-full w-full object-contain" />
+        ) : dynThumb ? (
+          <DynamicThumb walletKey={dynKey} />
         ) : (
           <Icon className="h-5 w-5 text-white" strokeWidth={2.25} />
         )}
