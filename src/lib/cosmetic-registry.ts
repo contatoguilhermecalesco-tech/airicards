@@ -80,7 +80,7 @@ export type DynamicCosmeticConfig = {
   /** Pingente: chaveiro pendurado na carta de estudo. */
   charm?: { size?: number; cord?: number; side?: "right" | "left"; bounce?: number };
   /** Cartão de Jogador: recortes da arte vertical (em %). */
-  playerCard?: { focusY?: number; tallY?: number };
+  playerCard?: { focusX?: number; focusY?: number; tallX?: number; tallY?: number };
 };
 
 export type DynamicCosmetic = {

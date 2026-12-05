@@ -4,8 +4,8 @@
 // - Alto: vitrine no perfil (com nome, título e liga), com brilho que segue o dedo.
 // - Largo: faixa de fundo atrás do jogador no ranking e no duelo.
 //
-// O recorte largo usa `focusY` (0 = topo, 100 = base) para escolher a parte
-// da arte que aparece na faixa; o alto usa `tallY` caso a arte não seja 2:5.
+// Cada recorte tem um ponto de foco em % (X: 0 = esquerda, 100 = direita;
+// Y: 0 = topo, 100 = base) para escolher a parte da arte que aparece.
 import { useRef, useState, type ReactNode } from "react";
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 import { useProfilePlayerCard } from "@/lib/profile-avatars";
@@ -16,12 +16,14 @@ export type PlayerCardDef = {
   art: string | null;
   accent: string;
   /** ponto vertical do recorte largo, em % */
+  focusX: number;
   focusY: number;
   /** ponto vertical do recorte alto, em % */
+  tallX: number;
   tallY: number;
 };
 
-export const DEFAULT_PLAYER_CARD = { focusY: 35, tallY: 50 };
+export const DEFAULT_PLAYER_CARD = { focusX: 50, focusY: 35, tallX: 50, tallY: 50 };
 /** Proporção do recorte alto (largura / altura). */
 export const PLAYER_CARD_RATIO = 2 / 5;
 
@@ -34,7 +36,9 @@ export function playerCardByKey(walletKey: string | null | undefined): PlayerCar
     name: dyn.name,
     art: dyn.artUrl,
     accent: dyn.config.accent ?? "#a78bfa",
+    focusX: c.focusX ?? DEFAULT_PLAYER_CARD.focusX,
     focusY: c.focusY ?? DEFAULT_PLAYER_CARD.focusY,
+    tallX: c.tallX ?? DEFAULT_PLAYER_CARD.tallX,
     tallY: c.tallY ?? DEFAULT_PLAYER_CARD.tallY,
   };
 }
@@ -97,7 +101,7 @@ export function PlayerCardTall({
             alt=""
             draggable={false}
             className="absolute inset-0 h-full w-full object-cover"
-            style={{ objectPosition: `50% ${card.tallY}%` }}
+            style={{ objectPosition: `${card.tallX}% ${card.tallY}%` }}
           />
         ) : (
           <div
@@ -168,7 +172,7 @@ export function PlayerCardWideBg({ card, fade = 0.82 }: { card: PlayerCardDef; f
           alt=""
           draggable={false}
           className="absolute inset-0 h-full w-full object-cover"
-          style={{ objectPosition: `50% ${card.focusY}%` }}
+          style={{ objectPosition: `${card.focusX}% ${card.focusY}%` }}
         />
       ) : (
         <span

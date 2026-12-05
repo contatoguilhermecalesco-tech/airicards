@@ -189,6 +189,8 @@ export function CosmeticCreatorModal({
   const [charmBounce, setCharmBounce] = useState(c0.charm?.bounce ?? DEFAULT_CHARM.bounce);
   const [cardFocusY, setCardFocusY] = useState(c0.playerCard?.focusY ?? DEFAULT_PLAYER_CARD.focusY);
   const [cardTallY, setCardTallY] = useState(c0.playerCard?.tallY ?? DEFAULT_PLAYER_CARD.tallY);
+  const [cardFocusX, setCardFocusX] = useState(c0.playerCard?.focusX ?? DEFAULT_PLAYER_CARD.focusX);
+  const [cardTallX, setCardTallX] = useState(c0.playerCard?.tallX ?? DEFAULT_PLAYER_CARD.tallX);
 
   const [frameSlice, setFrameSlice] = useState(c0.deckFrame?.slice ?? DEFAULT_DECK_FRAME_FIT.slice);
   const [frameWidth, setFrameWidth] = useState(c0.deckFrame?.width ?? DEFAULT_DECK_FRAME_FIT.width);
@@ -291,7 +293,8 @@ export function CosmeticCreatorModal({
           charm: { size: charmSize, cord: charmCord, side: charmSide, bounce: charmBounce },
         };
       case "player_card":
-        return { ...base, playerCard: { focusY: cardFocusY, tallY: cardTallY } };
+        return { ...base, playerCard: { focusX: cardFocusX, focusY: cardFocusY, tallX: cardTallX, tallY: cardTallY },
+        };
     }
     return base;
   })();
@@ -614,22 +617,42 @@ export function CosmeticCreatorModal({
 
                   {slot === "player_card" && (
                     <>
+                      <p className={LBL}>Cartão alto (perfil)</p>
                       <Slider
-                        label="Recorte da faixa (ranking/duelo)"
-                        value={cardFocusY}
+                        label="Horizontal"
+                        value={cardTallX}
                         min={0}
                         max={100}
                         step={1}
-                        onChange={setCardFocusY}
-                        format={(v) => (v < 20 ? "topo" : v > 80 ? "base" : `${v}%`)}
+                        onChange={setCardTallX}
+                        format={(v) => (v < 20 ? "esquerda" : v > 80 ? "direita" : v === 50 ? "centro" : `${v}%`)}
                       />
                       <Slider
-                        label="Recorte do cartão alto"
+                        label="Vertical"
                         value={cardTallY}
                         min={0}
                         max={100}
                         step={1}
                         onChange={setCardTallY}
+                        format={(v) => (v < 20 ? "topo" : v > 80 ? "base" : `${v}%`)}
+                      />
+                      <p className={`${LBL} pt-1`}>Faixa (ranking e duelo)</p>
+                      <Slider
+                        label="Horizontal"
+                        value={cardFocusX}
+                        min={0}
+                        max={100}
+                        step={1}
+                        onChange={setCardFocusX}
+                        format={(v) => (v < 20 ? "esquerda" : v > 80 ? "direita" : v === 50 ? "centro" : `${v}%`)}
+                      />
+                      <Slider
+                        label="Vertical"
+                        value={cardFocusY}
+                        min={0}
+                        max={100}
+                        step={1}
+                        onChange={setCardFocusY}
                         format={(v) => (v < 20 ? "topo" : v > 80 ? "base" : `${v}%`)}
                       />
                     </>
@@ -989,7 +1012,9 @@ export function Preview({
             name: name || "Cartão",
             art,
             accent,
+            focusX: config.playerCard?.focusX ?? DEFAULT_PLAYER_CARD.focusX,
             focusY: config.playerCard?.focusY ?? DEFAULT_PLAYER_CARD.focusY,
+            tallX: config.playerCard?.tallX ?? DEFAULT_PLAYER_CARD.tallX,
             tallY: config.playerCard?.tallY ?? DEFAULT_PLAYER_CARD.tallY,
           }}
         />
