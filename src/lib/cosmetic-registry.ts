@@ -33,7 +33,7 @@ export const DYNAMIC_SLOTS = [
 ] as const;
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 
-export type OverlayKind = "snow" | "petals" | "embers" | "fog";
+export type OverlayKind = "snow" | "petals" | "paper" | "embers" | "fog";
 export type AuraSpeed = "slow" | "normal" | "fast";
 
 export type DynamicCosmeticConfig = {
@@ -47,7 +47,16 @@ export type DynamicCosmeticConfig = {
   ringScale?: number;
   aura?: { ring: string; secondary?: string; kind: AuraKind; speed?: AuraSpeed };
   table?: { hitAccent: string; missAccent: string };
-  overlay?: { kind: OverlayKind; color: string; renderer?: "css" | "3d"; speed?: number; density?: number; size?: number };
+  overlay?: {
+    kind: OverlayKind;
+    color: string;
+    /** cor de brilho/destaque das partículas */
+    color2?: string;
+    renderer?: "css" | "3d";
+    speed?: number;
+    density?: number;
+    size?: number;
+  };
   seal?: { color: string; hitLabel: string; missLabel: string };
   title?: { text: string; from: string; to: string };
   /**

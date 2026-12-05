@@ -74,8 +74,9 @@ const AURA_KINDS: { id: AuraKind; label: string }[] = [
 ];
 
 const OVERLAY_KINDS: { id: OverlayKind; label: string }[] = [
-  { id: "snow", label: "Neve" },
   { id: "petals", label: "Pétalas" },
+  { id: "paper", label: "Papel" },
+  { id: "snow", label: "Neve" },
   { id: "embers", label: "Brasas" },
   { id: "fog", label: "Névoa" },
 ];
@@ -152,11 +153,15 @@ export function CosmeticCreatorModal({
   const [hit, setHit] = useState(c0.table?.hitAccent ?? "#34d399");
   const [miss, setMiss] = useState(c0.table?.missAccent ?? "#f43f5e");
 
-  const [overlayRenderer, setOverlayRenderer] = useState<"css" | "3d">(c0.overlay?.renderer ?? "3d");
+  const [overlayRenderer, setOverlayRenderer] = useState<"css" | "3d">(
+    // Itens novos começam no motor das Rosas; os salvos mantêm o que tinham.
+    c0.overlay ? (c0.overlay.renderer ?? "css") : "css",
+  );
+  const [overlayGlow, setOverlayGlow] = useState(c0.overlay?.color2 ?? "#fde68a");
   const [overlaySpeed, setOverlaySpeed] = useState(c0.overlay?.speed ?? 1);
   const [overlayDensity, setOverlayDensity] = useState(c0.overlay?.density ?? 26);
   const [overlaySize, setOverlaySize] = useState(c0.overlay?.size ?? 1);
-  const [overlayKind, setOverlayKind] = useState<OverlayKind>(c0.overlay?.kind ?? "snow");
+  const [overlayKind, setOverlayKind] = useState<OverlayKind>(c0.overlay?.kind ?? "petals");
 
   const [hitLabel, setHitLabel] = useState(c0.seal?.hitLabel ?? "DERROTADO");
   const [missLabel, setMissLabel] = useState(c0.seal?.missLabel ?? "MARCADO");
@@ -246,7 +251,7 @@ export function CosmeticCreatorModal({
       case "table":
         return { ...base, table: { hitAccent: hit, missAccent: miss } };
       case "overlay":
-        return { ...base, overlay: { kind: overlayKind, color: accent, renderer: overlayRenderer, speed: overlaySpeed, density: overlayDensity, size: overlaySize } };
+        return { ...base, overlay: { kind: overlayKind, color: accent, color2: overlayGlow, renderer: overlayRenderer, speed: overlaySpeed, density: overlayDensity, size: overlaySize } };
       case "enemy_seal":
         return { ...base, seal: { color: accent, hitLabel, missLabel } };
       case "title":
@@ -558,7 +563,8 @@ export function CosmeticCreatorModal({
 
                   {slot === "overlay" && (
                     <>
-                    <Segmented label="Animação" value={overlayRenderer} options={[{ id: "3d", label: "Profundidade 3D" }, { id: "css", label: "Clássica" }]} onChange={(v) => setOverlayRenderer(v as "css" | "3d")} />
+                    <Segmented label="Animação" value={overlayRenderer} options={[{ id: "css", label: "Clássica (Rosas)" }, { id: "3d", label: "Profundidade 3D" }]} onChange={(v) => setOverlayRenderer(v as "css" | "3d")} />
+                    <ColorField label="Brilho" value={overlayGlow} onChange={setOverlayGlow} />
                     <Segmented
                       label="Partículas"
                       value={overlayKind}

@@ -66,6 +66,8 @@ export default function ParticleOverlay3D(props: ParticleOverlayProps) {
           ctx.fillStyle = "white";
           if (kind === "petals") {
             ctx.beginPath(); ctx.moveTo(10, 50); ctx.bezierCurveTo(5, 5, 60, 4, 54, 16); ctx.bezierCurveTo(61, 52, 30, 58, 10, 50); ctx.fill();
+          } else if (kind === "paper") {
+            ctx.beginPath(); ctx.moveTo(32, 4); ctx.lineTo(60, 26); ctx.lineTo(50, 60); ctx.lineTo(14, 60); ctx.lineTo(4, 26); ctx.closePath(); ctx.fill();
           } else {
             const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 31);
             g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(kind === "snow" ? 0.5 : 0.15, "rgba(255,255,255,.8)"); g.addColorStop(1, "rgba(255,255,255,0)");
@@ -90,9 +92,9 @@ export default function ParticleOverlay3D(props: ParticleOverlayProps) {
             const z = (pos.z - 0.5) * 2;
             const height = 2 * Math.tan(Math.PI / 8) * (6 - z);
             sprite.position.set((pos.x - 0.5) * height * camera.aspect, (pos.y - 0.5) * height, z);
-            const scale = (kind === "fog" ? 2 : artUrl ? 0.2 : kind === "petals" ? 0.15 : 0.06) * settings.size * (0.6 + seed.z);
+            const scale = (kind === "fog" ? 2 : artUrl ? 0.2 : kind === "petals" || kind === "paper" ? 0.15 : 0.06) * settings.size * (0.6 + seed.z);
             sprite.scale.set(scale, scale, 1);
-            sprite.material.rotation = seed.turn + elapsed * settings.speed * (kind === "petals" || artUrl ? 0.35 : 0.05);
+            sprite.material.rotation = seed.turn + elapsed * settings.speed * (kind === "petals" || kind === "paper" || artUrl ? 0.35 : 0.05);
             sprite.material.opacity = (kind === "fog" ? 0.2 : 0.85) * Math.min(1, pos.y * 8, (1 - pos.y) * 8);
           });
           renderer.render(scene, camera);

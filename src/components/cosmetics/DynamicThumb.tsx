@@ -22,7 +22,8 @@ export function DynamicThumb({ walletKey }: { walletKey: string | null | undefin
   if (overlay) {
     return (
       <span aria-hidden className="absolute inset-0 bg-[linear-gradient(160deg,#2a1f4a,#0d0b14)]">
-        <DynamicOverlay {...overlay} />
+        {/* Miniatura: sempre CSS (várias cenas 3D no inventário pesariam). */}
+        <DynamicOverlay {...overlay} renderer="css" halo={false} density={10} />
       </span>
     );
   }
