@@ -132,7 +132,7 @@ export async function sendShardGift(input: {
   key: string;
   note?: string;
 }): Promise<SendResult> {
-  const toName = partnerOf(input.from).name;
+  const toName = PROFILES.find((p) => p.id === input.to)?.name ?? partnerOf(input.from).name;
   const shard = takeShardForGift(input.key, toName);
   if (!shard) return { ok: false, error: "Fragmento não encontrado." };
 

@@ -9,6 +9,8 @@ import {
 } from "@/lib/notifications-store";
 import { generateNotification } from "@/lib/notifications-ai.functions";
 import { signOutProfile } from "@/lib/profile";
+import { PROFILES, PROFILE_IDS } from "@/lib/profile";
+import type { ProfileId } from "@/lib/social-store";
 import { NOTIFICATION_ICONS, resolveNotificationIcon, type NotificationIconKey } from "@/lib/notification-icons";
 
 export const NOTIFICATION_ROUTES: { path: string; label: string }[] = [
@@ -55,7 +57,7 @@ export function NotificationsSection() {
   const [err, setErr] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
   const [relinkBusy, setRelinkBusy] = useState(false);
-  const [to, setTo] = useState<"both" | "guilherme" | "arlayne">("both");
+  const [to, setTo] = useState<"both" | ProfileId>("both");
 
   function showAdminActionError(error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
@@ -115,7 +117,7 @@ export function NotificationsSection() {
         action_label: actionLabel || null,
         action_route: actionRoute || null,
       });
-      notifyPhones({ to: to === "both" ? ["guilherme", "arlayne"] : [to], title: title.trim(), body: body.trim(), url: actionRoute?.startsWith("/") ? actionRoute : "/notificacoes" });
+      notifyPhones({ to: to === "both" ? (PROFILE_IDS as ProfileId[]) : [to], title: title.trim(), body: body.trim(), url: actionRoute?.startsWith("/") ? actionRoute : "/notificacoes" });
       setTitle("");
       setBody("");
       setIdea("");
@@ -205,7 +207,7 @@ export function NotificationsSection() {
         />
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-muted-foreground">Enviar para:</span>
-          {([["both", "Ambos"], ["guilherme", "Guilherme"], ["arlayne", "Arlayne"]] as const).map(([k, l]) => (
+          {([["both", "Todos"], ...PROFILES.map((p) => [p.id as ProfileId, p.name] as const)] as const).map(([k, l]) => (
             <button
               key={k}
               onClick={() => setTo(k)}

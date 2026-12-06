@@ -1,5 +1,5 @@
 // Regras puras: aposta do duelo, humor da Airi no duelo e carta secreta.
-export type PId = "guilherme" | "arlayne";
+export type PId = string;
 export const BET_MIN = 10;
 export const BET_MAX = 200;
 export const SECRET_CARD_REWARD = 20;
@@ -43,14 +43,12 @@ export function resolveDuelMood(opts: {
   return opts.lastWinner === opts.me ? "champion" : "crying";
 }
 
-/** Placar head-to-head por vitórias reais (sem penalidade de WO). */
-export function headToHead(duels: { winner: PId | null; status: string }[]) {
-  let guilherme = 0;
-  let arlayne = 0;
+/** Placar head-to-head por vitórias reais (sem penalidade de WO), por perfil. */
+export function headToHead(duels: { winner: PId | null; status: string }[]): Record<string, number> {
+  const wins: Record<string, number> = {};
   for (const d of duels) {
-    if (d.status !== "completed") continue;
-    if (d.winner === "guilherme") guilherme++;
-    else if (d.winner === "arlayne") arlayne++;
+    if (d.status !== "completed" || !d.winner) continue;
+    wins[d.winner] = (wins[d.winner] ?? 0) + 1;
   }
-  return { guilherme, arlayne };
+  return wins;
 }

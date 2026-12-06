@@ -4,7 +4,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { VAPID_PUBLIC_KEY } from "./push-config";
 
 const Input = z.object({
-  to: z.array(z.enum(["guilherme", "arlayne"])).min(1).max(2),
+  to: z.array(z.enum(["guilherme", "arlayne", "vitor"])).min(1).max(3),
   title: z.string().min(1).max(120),
   body: z.string().max(400).default(""),
   url: z.string().startsWith("/").max(200).default("/"),

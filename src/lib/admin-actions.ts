@@ -51,6 +51,7 @@ export type AdminDuelRow = {
   weekKey: string;
   deckName: string;
   createdBy: string;
+  opponent: string;
   status: "active" | "completed";
   winner: string | null;
   forfeitBy: string | null;
@@ -65,6 +66,7 @@ export async function adminFetchActiveDuels(): Promise<AdminDuelRow[]> {
     weekKey: r.week_key,
     deckName: r.deck_name,
     createdBy: r.created_by,
+    opponent: r.opponent ?? (r.created_by === "guilherme" ? "arlayne" : "guilherme"),
     status: r.status as "active" | "completed",
     winner: r.winner,
     forfeitBy: r.forfeit_by ?? null,

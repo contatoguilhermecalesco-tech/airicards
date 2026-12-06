@@ -1,5 +1,5 @@
 // Profile store — agora ancorado em uma sessão Supabase real.
-// Cada perfil ('guilherme' / 'arlayne') tem um PIN protegido no banco (bcrypt via
+// Cada perfil (ver PROFILES) tem um PIN protegido no banco (bcrypt via
 // pgcrypto) e é vinculado a um usuário anônimo do Supabase Auth através da função
 // SECURITY DEFINER `link_profile(_profile_id, _pin)`. As RLS de todas as tabelas
 // usam `current_profile_id()` para autorização — o app_id no cliente deixou de
@@ -29,7 +29,17 @@ export const PROFILES: Profile[] = [
     gradient:
       "linear-gradient(135deg, oklch(0.78 0.13 25), oklch(0.62 0.14 340))",
   },
+  {
+    id: "vitor",
+    name: "Vitor",
+    initial: "V",
+    gradient:
+      "linear-gradient(135deg, oklch(0.72 0.15 165), oklch(0.52 0.16 215))",
+  },
 ];
+
+/** Ids de todos os perfis (para notificações "para todos"). */
+export const PROFILE_IDS = PROFILES.map((p) => p.id);
 
 const CACHE_KEY = "airi.profile.v2";
 

@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { PROFILE_IDS } from "@/lib/profile";
+import type { ProfileId } from "@/lib/social-store";
 import { AlertTriangle, Check, Clock3, Loader2, Pencil, Search, Send, Trash2, X } from "lucide-react";
 import { NOTIFICATION_ICONS, type NotificationIconKey } from "@/lib/notification-icons";
 import {
@@ -93,7 +95,7 @@ export function SystemUpdatesSection() {
       else await createSystemUpdate(payload);
       if (pushPhones) {
         notifyPhones({
-          to: ["guilherme", "arlayne"],
+          to: PROFILE_IDS as ProfileId[],
           title: pushTitle(status, payload.title),
           body: payload.body,
           url: actionRoute?.startsWith("/") ? actionRoute : "/atualizacoes",

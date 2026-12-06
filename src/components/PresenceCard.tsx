@@ -9,7 +9,7 @@ import {
   useActivityFeed,
   useReactionsForEvent,
   toggleReaction,
-  otherProfile,
+  useRival,
   profileMeta,
   type ProfileId,
   type ActivityEvent,
@@ -61,7 +61,7 @@ function labelFor(e: ActivityEvent, name: string): string {
 
 export function PresenceCard() {
   const me = useCurrentProfile();
-  const otherId = me ? otherProfile(me.id as ProfileId) : undefined;
+  const otherId = useRival(me?.id) ?? undefined;
   const events = useActivityFeed(otherId, 4);
   const { snapshot } = useProfileSnapshot(otherId);
   const presence = formatPresence(snapshot?.lastSeenAt);

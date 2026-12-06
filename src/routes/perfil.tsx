@@ -391,7 +391,7 @@ function PerfilPage() {
     setBioDraft(wallet.bio ?? "");
   }, [wallet.bio, wallet.profileId]);
 
-  const partner = profile ? PROFILES.find((p) => p.id !== profile.id) ?? null : null;
+  const friends = profile ? PROFILES.filter((p) => p.id !== profile.id) : [];
 
 
   useEffect(() => {
@@ -992,7 +992,7 @@ function PerfilPage() {
        <aside className="mt-6 grid gap-3 sm:grid-cols-2">
 
 
-      {partner && <FriendsList friend={partner} />}
+      {friends.length > 0 && <FriendsList friends={friends} />}
 
 
 

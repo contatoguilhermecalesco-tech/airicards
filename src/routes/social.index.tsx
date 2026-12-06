@@ -20,12 +20,13 @@ import {
 } from "lucide-react";
 import { DuelHallOfFame, DuelBetCard, SecretCardComposer } from "@/components/duel/DuelExtras";
 import { GiftInbox } from "@/components/GiftInbox";
+import { RivalPicker } from "@/components/social/RivalPicker";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { Button } from "@/components/ui/button";
 import { useCurrentProfile } from "@/lib/profile";
 import {
   addActivityComment,
-  otherProfile,
+  othersOf,
   profileMeta,
   toggleReaction,
   useCommentsForEvent,
@@ -34,6 +35,7 @@ import {
   useReactionsForEvent,
   useSentGifts,
   useUnifiedFeed,
+  useRival,
   useWeeklyDuel,
   type ActivityEvent,
   type ActivityKind,
@@ -71,12 +73,13 @@ function SocialPage() {
 
 function SocialContent({ meId }: { meId: ProfileId }) {
   const [section, setSection] = useState<Section>("feed");
-  const friendId = otherProfile(meId);
+  const friendId = useRival(meId) ?? meId;
   const friend = profileMeta(friendId);
+  const others = othersOf(meId);
   const pending = usePendingGifts(meId);
   const sent = useSentGifts(meId);
-  const score = useDuelScore();
-  const duel = useWeeklyDuel();
+  const score = useDuelScore(meId, friendId);
+  const duel = useWeeklyDuel(meId, friendId);
 
   const nav = [
     { id: "feed" as const, label: "Início", icon: Home },
@@ -93,7 +96,11 @@ function SocialContent({ meId }: { meId: ProfileId }) {
             <h1 className="truncate text-[24px] font-semibold leading-tight tracking-tight text-foreground">
               Social
             </h1>
-            <p className="truncate text-[12px] text-muted-foreground">Você e {friend.name}</p>
+            <p className="truncate text-[12px] text-muted-foreground">
+              {others.length > 1
+                ? `Você, ${others.map((id) => profileMeta(id).name).join(" e ")}`
+                : `Você e ${friend.name}`}
+            </p>
           </div>
         </div>
         <Link
@@ -143,7 +150,7 @@ function SocialContent({ meId }: { meId: ProfileId }) {
         {section === "gifts" ? (
           <Gifts pending={pending} sent={sent} friendName={friend.name} />
         ) : null}
-        {section === "duel" ? <DuelSection meId={meId} score={score} duel={duel} /> : null}
+        {section === "duel" ? <DuelSection meId={meId} friendId={friendId} score={score} duel={duel} /> : null}
       </section>
     </main>
   );
@@ -221,13 +228,12 @@ function Feed({ meId }: { meId: ProfileId }) {
 
 /** Resumo da semana: quantas conquistas cada um teve nos últimos 7 dias. */
 function WeekSummary({ events, meId }: { events: ActivityEvent[]; meId: ProfileId }) {
-  const friendId = otherProfile(meId);
   const weekAgo = Date.now() - 7 * 86_400_000;
   const recent = events.filter((event) => new Date(event.createdAt).getTime() >= weekAgo);
-  const mine = recent.filter((event) => event.profileId === meId).length;
-  const theirs = recent.length - mine;
-  const friend = profileMeta(friendId);
-  const me = profileMeta(meId);
+  const people = [meId, ...othersOf(meId)].map((id) => ({
+    p: profileMeta(id),
+    count: recent.filter((event) => event.profileId === id).length,
+  }));
 
   return (
     <div className={`${CARD} mb-6 flex items-center gap-3 p-3.5`}>
@@ -238,18 +244,14 @@ function WeekSummary({ events, meId }: { events: ActivityEvent[]; meId: ProfileI
         <p className="text-[13px] font-semibold text-foreground">Esta semana</p>
         <p className="truncate text-[11px] text-muted-foreground">
           {recent.length
-            ? `${recent.length} ${recent.length === 1 ? "conquista" : "conquistas"} da dupla`
+            ? `${recent.length} ${recent.length === 1 ? "conquista" : "conquistas"} ${people.length > 2 ? "da turma" : "da dupla"}`
             : "Nenhuma conquista ainda"}
         </p>
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <SummaryChip id={meId} initial={me.initial} gradient={me.gradient} count={mine} />
-        <SummaryChip
-          id={friendId}
-          initial={friend.initial}
-          gradient={friend.gradient}
-          count={theirs}
-        />
+        {people.map(({ p, count }) => (
+          <SummaryChip key={p.id} id={p.id as ProfileId} initial={p.initial} gradient={p.gradient} count={count} />
+        ))}
       </div>
     </div>
   );
@@ -370,10 +372,10 @@ function FeedPost({ event, meId }: { event: ActivityEvent; meId: ProfileId }) {
       }
     : undefined;
 
-  const friendName = profileMeta(otherProfile(meId)).name;
+  const friendName = [...new Set(hearts.filter((h) => h.profileId !== meId).map((h) => profileMeta(h.profileId).name))].join(" e ");
   const likedBy =
     liked && friendLiked
-      ? "Vocês dois curtiram"
+      ? `Você e ${friendName} curtiram`
       : friendLiked
         ? `${friendName} curtiu`
         : liked
@@ -531,21 +533,23 @@ function FeedPost({ event, meId }: { event: ActivityEvent; meId: ProfileId }) {
 
 function DuelSection({
   meId,
+  friendId,
   score,
   duel,
 }: {
   meId: ProfileId;
-  score: { g: number; a: number };
+  friendId: ProfileId;
+  score: { me: number; opp: number };
   duel: ReturnType<typeof useWeeklyDuel>;
 }) {
-  const friendId = otherProfile(meId);
-  const mine = meId === "guilherme" ? score.g : score.a;
-  const theirs = meId === "guilherme" ? score.a : score.g;
+  const mine = score.me;
+  const theirs = score.opp;
   const live = duel?.status === "active";
   const leader = mine === theirs ? null : mine > theirs ? "me" : "them";
 
   return (
     <div>
+      <RivalPicker meId={meId} className="mb-4" />
       <DuelHallOfFame meId={meId} />
 
       <section className={`${CARD} mb-5 p-5`}>

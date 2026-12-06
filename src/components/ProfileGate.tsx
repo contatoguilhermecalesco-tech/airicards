@@ -179,7 +179,9 @@ function ProfilePicker({ onLinked }: { onLinked: (p: Profile) => void }) {
         </p>
       </div>
 
-      <div className="mx-auto mt-9 grid w-full max-w-[310px] grid-cols-2 gap-4">
+      <div
+        className={`mx-auto mt-9 grid w-full gap-3 ${PROFILES.length > 2 ? "max-w-[360px] grid-cols-3" : "max-w-[310px] grid-cols-2 gap-4"}`}
+      >
         {PROFILES.map((p) => {
           const meta = metas?.find((m) => m.id === p.id);
           const active = selected?.id === p.id;

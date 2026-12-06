@@ -4,7 +4,7 @@ import { Crown, Coins, Mail, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { earn, spend, useWallet } from "@/lib/wallet-store";
-import { currentWeekKey, otherProfile, profileMeta, useDuelHistory, useDuelResults, useWeeklyDuel, type ProfileId } from "@/lib/social-store";
+import { currentWeekKey, profileMeta, useDuelHistory, useDuelResults, useRival, useWeeklyDuel, type ProfileId } from "@/lib/social-store";
 import { BET_MAX, BET_MIN, SECRET_CARD_REWARD, betPayout, headToHead, isValidBet, resolveDuelMood, type BetRow, type DuelMood } from "@/lib/duel-extras-rules";
 import champion from "@/assets/airi-emotes/airi-duel-champion.png";
 import crying from "@/assets/airi-emotes/airi-duel-crying.png";
@@ -21,10 +21,10 @@ const MOODS: Record<Exclude<DuelMood, null>, { src: string; line: (opp: string) 
 };
 
 export function DuelHallOfFame({ meId }: { meId: ProfileId }) {
-  const oppId = otherProfile(meId);
+  const oppId = useRival(meId) ?? meId;
   const opp = profileMeta(oppId);
-  const history = useDuelHistory();
-  const active = useWeeklyDuel();
+  const history = useDuelHistory(meId, oppId);
+  const active = useWeeklyDuel(meId, oppId);
   const results = useDuelResults(active?.status === "active" ? active.id : undefined);
   const h2h = headToHead(history as any);
   const last = history[0];
@@ -36,8 +36,8 @@ export function DuelHallOfFame({ meId }: { meId: ProfileId }) {
     lastWinner: last?.winner as ProfileId | null,
   });
   const beltHolder = last?.winner as ProfileId | null | undefined;
-  const mine = h2h[meId];
-  const theirs = h2h[oppId];
+  const mine = h2h[meId] ?? 0;
+  const theirs = h2h[oppId] ?? 0;
 
   return (
     <section className="mb-5 overflow-hidden rounded-[22px] border border-border/60 bg-card/60 p-4">
@@ -67,8 +67,10 @@ function mapBet(r: any): BetRow & { id: string } {
 
 export function DuelBetCard({ meId }: { meId: ProfileId }) {
   const wallet = useWallet();
-  const active = useWeeklyDuel();
-  const history = useDuelHistory();
+  const oppId = useRival(meId);
+  const active = useWeeklyDuel(meId, oppId);
+  // Resgates valem para qualquer duelo meu, não só contra o rival atual.
+  const history = useDuelHistory(meId);
   const [bets, setBets] = useState<(BetRow & { id: string; duelId: string })[]>([]);
   const [amount, setAmount] = useState(50);
   const [busy, setBusy] = useState(false);
@@ -139,7 +141,8 @@ export function DuelBetCard({ meId }: { meId: ProfileId }) {
 }
 
 export function SecretCardComposer({ meId }: { meId: ProfileId }) {
-  const opp = profileMeta(otherProfile(meId));
+  const oppId = useRival(meId) ?? meId;
+  const opp = profileMeta(oppId);
   const week = currentWeekKey();
   const [sent, setSent] = useState<boolean | null>(null);
   const [front, setFront] = useState("");
@@ -150,7 +153,7 @@ export function SecretCardComposer({ meId }: { meId: ProfileId }) {
 
   async function send() {
     if (!front.trim() || !back.trim()) return;
-    const { error } = await sb.from("secret_cards").insert({ from_profile: meId, to_profile: otherProfile(meId), front: front.trim(), back: back.trim(), week_key: week, reward: SECRET_CARD_REWARD });
+    const { error } = await sb.from("secret_cards").insert({ from_profile: meId, to_profile: oppId, front: front.trim(), back: back.trim(), week_key: week, reward: SECRET_CARD_REWARD });
     if (error) return toast.error("Você já mandou a carta secreta desta semana.");
     setSent(true);
     toast.success(`Carta secreta enviada! Vai cair na revisão de ${opp.name}.`);
@@ -163,7 +166,7 @@ export function SecretCardComposer({ meId }: { meId: ProfileId }) {
         <p className="mt-2 text-[12px] text-muted-foreground">Carta desta semana enviada. Toda semana você pode mandar uma nova.</p>
       ) : (
         <>
-          <p className="mt-1 text-[12px] text-muted-foreground">1 por semana. Cai de surpresa na revisão de {opp.name} e vale {SECRET_CARD_REWARD} ✦ se ela acertar.</p>
+          <p className="mt-1 text-[12px] text-muted-foreground">1 por semana. Cai de surpresa na revisão de {opp.name} e vale {SECRET_CARD_REWARD} ✦ se acertar.</p>
           <input value={front} onChange={(e) => setFront(e.target.value)} maxLength={160} placeholder="Frente (em inglês)" className="mt-3 h-10 w-full rounded-xl border border-border bg-background px-3 text-[14px] text-foreground" />
           <input value={back} onChange={(e) => setBack(e.target.value)} maxLength={160} placeholder="Resposta" className="mt-2 h-10 w-full rounded-xl border border-border bg-background px-3 text-[14px] text-foreground" />
           <Button className="mt-3 w-full" onClick={send} disabled={!front.trim() || !back.trim()}><Send /> Enviar em segredo</Button>

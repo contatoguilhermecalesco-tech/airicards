@@ -13,16 +13,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { formatPresence } from "@/lib/presence";
-import type { Profile } from "@/lib/profile";
+import { useCurrentProfile, type Profile } from "@/lib/profile";
 import { useProfileSnapshot } from "@/lib/profile-view";
-import type { ProfileId } from "@/lib/social-store";
+import { setRival, type ProfileId } from "@/lib/social-store";
 
-export function FriendsList({ friend }: { friend: Profile }) {
-  const [open, setOpen] = useState(false);
-  const { snapshot, loading } = useProfileSnapshot(friend.id);
-  const presence = formatPresence(snapshot?.lastSeenAt);
-  const streakDays = snapshot?.streak?.current ?? 0;
-
+export function FriendsList({ friends }: { friends: Profile[] }) {
   return (
     <section className="min-w-0">
       <div className="mb-2 flex items-center justify-between px-1">
@@ -30,9 +25,28 @@ export function FriendsList({ friend }: { friend: Profile }) {
           <Users className="h-4 w-4 text-primary" strokeWidth={2.25} />
           <h3 className="text-[13px] font-semibold text-foreground">Amigos</h3>
         </div>
-        <span className="text-[11px] text-muted-foreground">1 amigo</span>
+        <span className="text-[11px] text-muted-foreground">
+          {friends.length} {friends.length === 1 ? "amigo" : "amigos"}
+        </span>
       </div>
+      <div className="grid gap-2">
+        {friends.map((f) => (
+          <FriendRow key={f.id} friend={f} />
+        ))}
+      </div>
+    </section>
+  );
+}
 
+function FriendRow({ friend }: { friend: Profile }) {
+  const me = useCurrentProfile();
+  const [open, setOpen] = useState(false);
+  const { snapshot, loading } = useProfileSnapshot(friend.id);
+  const presence = formatPresence(snapshot?.lastSeenAt);
+  const streakDays = snapshot?.streak?.current ?? 0;
+
+  return (
+    <>
       <Button
         type="button"
         variant="ghost"
@@ -104,7 +118,14 @@ export function FriendsList({ friend }: { friend: Profile }) {
                 </Link>
               </Button>
               <Button asChild variant="secondary" className="h-14 flex-col gap-1 px-1 text-[11px]">
-                <Link to="/library" onClick={() => setOpen(false)}>
+                <Link
+                  to="/library"
+                  onClick={() => {
+                    // Presentes vão para o rival selecionado: escolhe este amigo.
+                    if (me) setRival(me.id, friend.id);
+                    setOpen(false);
+                  }}
+                >
                   <Gift className="h-4 w-4" />
                   Presentear
                 </Link>
@@ -119,6 +140,6 @@ export function FriendsList({ friend }: { friend: Profile }) {
           </div>
         </DialogContent>
       </Dialog>
-    </section>
+    </>
   );
 }

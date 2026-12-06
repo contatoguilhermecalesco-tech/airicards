@@ -25,3 +25,14 @@ describe("humor da Airi", () => {
 it("head-to-head conta só vitórias encerradas", () => {
   expect(headToHead([{ winner: "guilherme", status: "completed" }, { winner: "arlayne", status: "completed" }, { winner: "guilherme", status: "active" }])).toEqual({ guilherme: 1, arlayne: 1 });
 });
+
+it("headToHead conta vitórias de qualquer perfil", () => {
+  expect(
+    headToHead([
+      { winner: "vitor", status: "completed" },
+      { winner: "guilherme", status: "completed" },
+      { winner: "vitor", status: "completed" },
+      { winner: null, status: "completed" },
+    ]),
+  ).toEqual({ vitor: 2, guilherme: 1 });
+});

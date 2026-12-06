@@ -79,7 +79,7 @@ export function DuelsAdminSection() {
       ) : (
         <ul className="space-y-2.5">
           {duels.map((d) => {
-            const opp = d.createdBy === "guilherme" ? "arlayne" : "guilherme";
+            const opp = d.opponent;
             const expires = new Date(d.expiresAt);
             const msLeft = expires.getTime() - Date.now();
             const hoursLeft = Math.round(msLeft / 3_600_000);

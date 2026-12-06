@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { PROFILES, useCurrentProfile } from "@/lib/profile";
+import { profileMeta, useRival } from "@/lib/social-store";
+import { RivalPicker } from "@/components/social/RivalPicker";
 import {
   readRankForProfile,
   subscribeAllRanks,
@@ -57,8 +59,10 @@ function StatsPage() {
     };
   }, []);
 
-  const g = PROFILES[0];
-  const a = PROFILES[1];
+  // Compara você com o amigo escolhido.
+  const rival = useRival(me?.id);
+  const g = me ?? PROFILES[0];
+  const a = rival ? profileMeta(rival) : PROFILES[1];
   const gStats = deriveStats(useProfileStats(g.id));
   const aStats = deriveStats(useProfileStats(a.id));
   const gRank = readRankForProfile(g.id);
@@ -86,6 +90,7 @@ function StatsPage() {
         <p className="mt-1 text-[14px] text-muted-foreground">
           Streak, elo, cartas dominadas e pontos fracos — os dois perfis em tempo real.
         </p>
+        <RivalPicker meId={me.id} verb="Com" className="mt-3" />
       </header>
 
       {/* Player headers */}

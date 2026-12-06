@@ -5,8 +5,10 @@ import { toast } from "sonner";
 import { ShardArt } from "@/components/hunt/ShardArt";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { TIER_META, SLOT_LABEL, type ShardStack } from "@/lib/relic-hunt";
-import { sendShardGift, partnerOf } from "@/lib/shard-gifts";
+import { sendShardGift } from "@/lib/shard-gifts";
 import { PROFILES } from "@/lib/profile";
+import { useRival } from "@/lib/social-store";
+import { RivalPicker } from "@/components/social/RivalPicker";
 
 export function ShardGiftDialog({
   stack,
@@ -20,8 +22,9 @@ export function ShardGiftDialog({
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const tier = TIER_META[stack.tier];
-  const partner = partnerOf(myId);
-  const partnerProfile = PROFILES.find((p) => p.id === partner.id) ?? PROFILES[0];
+  const rival = useRival(myId) ?? myId;
+  const partnerProfile = PROFILES.find((p) => p.id === rival) ?? PROFILES[0];
+  const partner = { id: partnerProfile.id, name: partnerProfile.name };
 
   async function send() {
     setBusy(true);
@@ -66,6 +69,7 @@ export function ShardGiftDialog({
               Presente
             </p>
             <h2 className="mt-1 text-xl font-bold tracking-tight">Enviar fragmento</h2>
+            <RivalPicker meId={myId} verb="Para" className="mt-3" />
           </div>
           <button
             type="button"

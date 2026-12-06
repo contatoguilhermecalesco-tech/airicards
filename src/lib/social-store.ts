@@ -1,14 +1,80 @@
 // Social store — Duelos, Presentes de cartas, Feed de atividade (kudos).
-// App familiar de 2 perfis ('guilherme' | 'arlayne'), sem auth.
+// App familiar com poucos perfis fixos (ver PROFILES). Cada duelo é 1v1 entre
+// quem criou e o rival escolhido; o "rival" selecionado vale para duelo,
+// carta secreta, aposta, presentes e cutucadas.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PROFILES, getCurrentProfile, subscribeProfile } from "@/lib/profile";
 import { trackDuelWin } from "@/lib/daily-challenges";
 
-export type ProfileId = "guilherme" | "arlayne";
+export type ProfileId = "guilherme" | "arlayne" | "vitor";
 
+/** Todos os outros perfis (possíveis rivais/amigos). */
+export function othersOf(id: string): ProfileId[] {
+  return PROFILES.filter((p) => p.id !== id).map((p) => p.id as ProfileId);
+}
+
+// ---- Rival selecionado (por perfil, salvo no aparelho) -------------------
+const RIVAL_KEY = "airi.rival.v1";
+let rivalMap: Record<string, string> = {};
+const rivalListeners = new Set<() => void>();
+if (typeof window !== "undefined") {
+  try {
+    rivalMap = JSON.parse(localStorage.getItem(RIVAL_KEY) ?? "{}") ?? {};
+  } catch {
+    rivalMap = {};
+  }
+}
+
+/** Rival atual do perfil (o escolhido, ou o primeiro outro perfil). */
+export function rivalOf(id: string): ProfileId {
+  const others = othersOf(id);
+  const picked = rivalMap[id] as ProfileId | undefined;
+  return picked && others.includes(picked) ? picked : (others[0] ?? (id as ProfileId));
+}
+
+export function setRival(me: string, rival: string) {
+  if (rivalMap[me] === rival) return;
+  rivalMap = { ...rivalMap, [me]: rival };
+  try {
+    localStorage.setItem(RIVAL_KEY, JSON.stringify(rivalMap));
+  } catch {
+    /* noop */
+  }
+  rivalListeners.forEach((l) => l());
+}
+
+export function useRival(meId: string | undefined): ProfileId | null {
+  const map = useSyncExternalStore(
+    (cb) => {
+      rivalListeners.add(cb);
+      return () => {
+        rivalListeners.delete(cb);
+      };
+    },
+    () => rivalMap,
+    () => rivalMap,
+  );
+  void map;
+  return meId ? rivalOf(meId) : null;
+}
+
+/** Compatibilidade: "o outro perfil" agora é o rival selecionado. */
 export function otherProfile(id: ProfileId): ProfileId {
-  return id === "guilherme" ? "arlayne" : "guilherme";
+  return rivalOf(id);
+}
+
+/** Duelos antigos (antes do 1v1) não gravavam o oponente. */
+function legacyOpponent(createdBy: string): ProfileId {
+  return createdBy === "guilherme" ? "arlayne" : "guilherme";
+}
+
+/** O duelo é entre esses dois perfis (em qualquer ordem)? */
+export function isDuelBetween(d: Duel, a: string, b: string): boolean {
+  return (d.createdBy === a && d.opponent === b) || (d.createdBy === b && d.opponent === a);
+}
+export function duelInvolves(d: Duel, id: string): boolean {
+  return d.createdBy === id || d.opponent === id;
 }
 
 export function profileMeta(id: string) {
@@ -38,6 +104,8 @@ export type Duel = {
   deckSourceId: string | null;
   cardsSnapshot: DuelCardSnapshot[];
   createdBy: ProfileId;
+  /** Quem foi desafiado. */
+  opponent: ProfileId;
   status: "active" | "completed";
   winner: ProfileId | null;
   forfeitBy: ProfileId | null;
@@ -161,6 +229,7 @@ function mapDuel(row: any): Duel {
     deckSourceId: row.deck_source_id,
     cardsSnapshot: (row.cards_snapshot ?? []) as DuelCardSnapshot[],
     createdBy: row.created_by,
+    opponent: row.opponent ?? legacyOpponent(row.created_by),
     status: row.status,
     winner: row.winner,
     forfeitBy: row.forfeit_by ?? null,
@@ -297,26 +366,46 @@ export function useSocialSync() {
 // DUELOS
 // ============================================================
 
-export function useWeeklyDuel(): Duel | null {
-  return useSocial((s) => s.duels.find((d) => d.weekKey === currentWeekKey()) ?? null);
+/** Duelo desta semana entre os dois perfis. */
+export function useWeeklyDuel(meId: string | undefined, oppId: string | null | undefined): Duel | null {
+  return useSocial((s) =>
+    meId && oppId
+      ? (s.duels.find((d) => d.weekKey === currentWeekKey() && isDuelBetween(d, meId, oppId)) ?? null)
+      : null,
+  );
 }
-export function useDuelHistory(): Duel[] {
-  return useSocial((s) => s.duels.filter((d) => d.status === "completed").slice(0, 20));
+/**
+ * Duelos encerrados: entre a dupla (com `oppId`), de um perfil (só `meId`)
+ * ou todos.
+ */
+export function useDuelHistory(meId?: string, oppId?: string | null): Duel[] {
+  return useSocial((s) =>
+    s.duels
+      .filter(
+        (d) =>
+          d.status === "completed" &&
+          (!meId || (oppId ? isDuelBetween(d, meId, oppId) : duelInvolves(d, meId))),
+      )
+      .slice(0, 20),
+  );
 }
 export function useDuelResults(duelId: string | undefined): DuelResult[] {
   return useSocial((s) => (duelId ? s.duelResults.filter((r) => r.duelId === duelId) : []));
 }
-export function useDuelScore(): { g: number; a: number } {
+/** Placar da dupla (vitórias, −1 por WO). */
+export function useDuelScore(meId: string | undefined, oppId: string | null | undefined): { me: number; opp: number } {
   return useSocial((s) => {
-    let g = 0;
-    let a = 0;
+    let me = 0;
+    let opp = 0;
+    if (!meId || !oppId) return { me, opp };
     for (const d of s.duels) {
-      if (d.winner === "guilherme") g++;
-      else if (d.winner === "arlayne") a++;
-      if (d.forfeitBy === "guilherme") g--;
-      else if (d.forfeitBy === "arlayne") a--;
+      if (!isDuelBetween(d, meId, oppId)) continue;
+      if (d.winner === meId) me++;
+      else if (d.winner === oppId) opp++;
+      if (d.forfeitBy === meId) me--;
+      else if (d.forfeitBy === oppId) opp--;
     }
-    return { g, a };
+    return { me, opp };
   });
 }
 
@@ -337,6 +426,7 @@ export function duelDeadline(duel: Duel | null | undefined) {
 /** Cria o duelo da semana com um baralho aleatório. */
 export async function createWeeklyDuel(
   createdBy: ProfileId,
+  opponent: ProfileId,
   deck: { id: string; name: string },
   cards: DuelCardSnapshot[],
 ): Promise<Duel | null> {
@@ -356,6 +446,7 @@ export async function createWeeklyDuel(
       deck_source_id: deck.id,
       cards_snapshot: snapshot,
       created_by: createdBy,
+      opponent,
       status: "active",
     })
     .select()
@@ -366,9 +457,11 @@ export async function createWeeklyDuel(
       const { data: existing } = await (supabase as any)
         .from("duels")
         .select("*")
-        .eq("week_key", week)
-        .maybeSingle();
-      return existing ? mapDuel(existing) : null;
+        .eq("week_key", week);
+      const found = ((existing ?? []) as any[])
+        .map(mapDuel)
+        .find((d) => isDuelBetween(d, createdBy, opponent));
+      return found ?? null;
     }
     console.error("createWeeklyDuel", error);
     return null;
@@ -638,20 +731,21 @@ export async function runDuelMaintenance(): Promise<void> {
 async function resolveExpiredDuel(d: Duel, results: DuelResult[]): Promise<void> {
   const anySb = supabase as any;
   const played = new Set(results.map((r) => r.profileId));
-  const opponent: ProfileId = otherProfile(d.createdBy);
-  const gPlayed = played.has("guilherme");
-  const aPlayed = played.has("arlayne");
+  const creator = d.createdBy;
+  const opponent = d.opponent;
+  const cPlayed = played.has(creator);
+  const oPlayed = played.has(opponent);
 
   let winner: ProfileId | null = null;
   let forfeit: ProfileId | null = null;
 
-  if (gPlayed && !aPlayed) {
-    winner = "guilherme";
-    forfeit = "arlayne";
-  } else if (aPlayed && !gPlayed) {
-    winner = "arlayne";
-    forfeit = "guilherme";
-  } else if (!gPlayed && !aPlayed) {
+  if (cPlayed && !oPlayed) {
+    winner = creator;
+    forfeit = opponent;
+  } else if (oPlayed && !cPlayed) {
+    winner = opponent;
+    forfeit = creator;
+  } else if (!cPlayed && !oPlayed) {
     // Ninguém jogou — quem criou leva o WO, sem vencedor.
     winner = null;
     forfeit = d.createdBy;
@@ -692,7 +786,7 @@ async function resolveExpiredDuel(d: Duel, results: DuelResult[]): Promise<void>
       weekKey: d.weekKey,
       deckName: d.deckName,
       byForfeit: true,
-      opponent,
+      opponent: forfeit,
     });
   }
 }
@@ -700,9 +794,7 @@ async function resolveExpiredDuel(d: Duel, results: DuelResult[]): Promise<void>
 async function sendDuelReminder(d: Duel, results: DuelResult[]): Promise<void> {
   const anySb = supabase as any;
   const played = new Set(results.map((r) => r.profileId));
-  const missing: ProfileId[] = (["guilherme", "arlayne"] as ProfileId[]).filter(
-    (p) => !played.has(p),
-  );
+  const missing: ProfileId[] = [d.createdBy, d.opponent].filter((p) => !played.has(p));
   if (missing.length === 0) return;
 
   const hoursLeft = Math.max(1, Math.round((new Date(d.expiresAt).getTime() - Date.now()) / 3600_000));
@@ -710,7 +802,7 @@ async function sendDuelReminder(d: Duel, results: DuelResult[]): Promise<void> {
 
   await anySb.from("notifications").insert({
     title: `⚔️ Duelo termina em ${hoursLeft}h`,
-    body: `${names} ${missing.length === 1 ? "ainda não jogou" : "ainda não jogaram"} o duelo desta semana. Jogue agora ou perde por WO.`,
+    body: `${names} ${missing.length === 1 ? "ainda não jogou" : "ainda não jogaram"} o duelo ${profileMeta(d.createdBy).name} × ${profileMeta(d.opponent).name} desta semana. Jogue agora ou perde por WO.`,
     icon: "swords",
     action_label: "Jogar agora",
     action_route: "/duel",

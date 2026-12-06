@@ -6,7 +6,8 @@ import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useWallet } from "@/lib/wallet-store";
 import { victorySplashFromEquipped } from "@/lib/eclipse-cosmetics";
 import { VictorySplash } from "@/components/duel/VictorySplash";
-import { useCurrentProfile, PROFILES } from "@/lib/profile";
+import { useCurrentProfile } from "@/lib/profile";
+import { RivalPicker } from "@/components/social/RivalPicker";
 import { useStore } from "@/lib/flashcards-store";
 import {
   useWeeklyDuel,
@@ -15,7 +16,7 @@ import {
   useDuelHistory,
   createWeeklyDuel,
   submitDuelResult,
-  otherProfile,
+  useRival,
   profileMeta,
   currentWeekKey,
   duelDeadline,
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/duel")({
   head: () => ({
     meta: [
       { title: "Duelo semanal — airi" },
-      { name: "description", content: "Guilherme × Arlayne — mesmo baralho, cronometrado. Quem vence a semana?" },
+      { name: "description", content: "Duelo 1v1 — mesmo baralho, cronometrado. Quem vence a semana?" },
       { property: "og:title", content: "Duelo semanal — airi" },
       { property: "og:description", content: "Mesmas 5 cartas, cronômetro, melhor acurácia vence." },
     ],
@@ -41,17 +42,18 @@ function DuelPage() {
   const me = useCurrentProfile();
   const decks = useStore((s) => s.decks);
   const cards = useStore((s) => s.cards);
-  const duel = useWeeklyDuel();
+  const rival = useRival(me?.id);
+  const duel = useWeeklyDuel(me?.id, rival);
   const results = useDuelResults(duel?.id);
-  const score = useDuelScore();
-  const history = useDuelHistory();
+  const score = useDuelScore(me?.id, rival);
+  const history = useDuelHistory(me?.id, rival);
   const [creating, setCreating] = useState(false);
   const [pickDeckId, setPickDeckId] = useState<string>("");
   const [playing, setPlaying] = useState(false);
 
-  if (!me) return null;
+  if (!me || !rival) return null;
   const meId = me.id as ProfileId;
-  const oppId = otherProfile(meId);
+  const oppId = rival;
   const opp = profileMeta(oppId);
 
   const myResult = results.find((r) => r.profileId === meId);
@@ -69,7 +71,7 @@ function DuelPage() {
       return;
     }
     setCreating(true);
-    await createWeeklyDuel(meId, { id: deck.id, name: deck.name }, deckCards);
+    await createWeeklyDuel(meId, oppId, { id: deck.id, name: deck.name }, deckCards);
     setCreating(false);
   }
 
@@ -97,17 +99,18 @@ function DuelPage() {
           </p>
         </div>
         <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-tight">
-          Guilherme × Arlayne
+          {me.name} × {opp.name}
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Mesmas cartas · cronômetro · melhor acurácia vence.
         </p>
+        <RivalPicker meId={meId} className="mt-4" />
       </header>
 
       {/* Placar histórico */}
       <div className="grid grid-cols-2 gap-2.5">
-        {PROFILES.map((p) => {
-          const wins = p.id === "guilherme" ? score.g : score.a;
+        {[me, opp].map((p) => {
+          const wins = p.id === meId ? score.me : score.opp;
           return (
             <div
               key={p.id}
@@ -242,7 +245,7 @@ function DuelPage() {
               </button>
             ) : !oppResult ? (
               <div className="mt-4 rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3 text-center text-[13px] text-muted-foreground">
-                Você jogou. Aguardando {opp.name}… Se ela não jogar no prazo, você vence por WO.
+                Você jogou. Aguardando {opp.name}… Se não jogar no prazo, você vence por WO.
               </div>
             ) : null}
           </>
@@ -461,7 +464,7 @@ function DuelSummary({
         )}
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2.5">
-        {PROFILES.map((p) => {
+        {[duel.createdBy, duel.opponent].map((id) => profileMeta(id)).map((p) => {
           const r = results.find((x) => x.profileId === p.id);
           return (
             <PlayerStatus key={p.id} profile={p} result={r} isMe={p.id === meId} />

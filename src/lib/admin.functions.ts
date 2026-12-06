@@ -109,6 +109,8 @@ export type AdminDuelRawRow = {
   week_key: string;
   deck_name: string;
   created_by: string;
+  /** null em duelos anteriores ao 1v1 com escolha de rival */
+  opponent?: string | null;
   status: string;
   winner: string | null;
   forfeit_by: string | null;
@@ -126,9 +128,8 @@ export const adminFetchActiveDuelsFn = createServerFn({ method: "GET" })
     );
     const { data, error } = await supabaseAdmin
       .from("duels")
-      .select(
-        "id, week_key, deck_name, created_by, status, winner, forfeit_by, expires_at, created_at, completed_at",
-      )
+      // "*" para funcionar com ou sem a coluna `opponent`.
+      .select("*")
       .eq("status", "active")
       .order("created_at", { ascending: false });
     if (error) throw error;

@@ -1,4 +1,6 @@
 import { useRef, useState } from "react";
+import { PROFILE_IDS } from "@/lib/profile";
+import type { ProfileId } from "@/lib/social-store";
 import { ImagePlus } from "lucide-react";
 import { uploadConceptImage } from "@/lib/bundle-concepts-upload";
 
@@ -178,7 +180,7 @@ export function ChangelogSection() {
         });
         if (pushPhones) {
           notifyPhones({
-            to: ["guilherme", "arlayne"],
+            to: PROFILE_IDS as ProfileId[],
             title: "Novo patch no airi ✨",
             body: title.trim(),
             url: "/novidades",

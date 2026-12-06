@@ -34,6 +34,7 @@ import { ShardArt } from "@/components/hunt/ShardArt";
 import { getEquippedArt } from "@/lib/shop-asset-overrides";
 import { profileMeta, type ProfileId } from "@/lib/social-store";
 import { useCurrentProfile } from "@/lib/profile";
+import { PROFILES } from "@/lib/profile";
 import type { Notification, NotificationTag } from "@/lib/notifications-store";
 import { iconFromKey } from "@/lib/notification-icons";
 
@@ -159,10 +160,17 @@ function parseRoute(route?: string | null): { to: string; search?: Record<string
   return { to, search };
 }
 
+/** Perfis citados no texto, na ordem em que aparecem. */
+function extractProfileIds(text: string): ProfileId[] {
+  return PROFILES.map((p) => ({ id: p.id as ProfileId, at: text.toLowerCase().indexOf(p.name.toLowerCase()) }))
+    .filter((x) => x.at >= 0)
+    .sort((a, b) => a.at - b.at)
+    .map((x) => x.id);
+}
+
 function extractProfileId(text: string): ProfileId | null {
-  if (/guilherme|gui/i.test(text) && !/arlayne/i.test(text)) return "guilherme";
-  if (/arlayne/i.test(text) && !/guilherme/i.test(text)) return "arlayne";
-  return null;
+  const ids = extractProfileIds(text);
+  return ids.length === 1 ? ids[0] : null;
 }
 
 function extractCosmeticId(text: string): string | null {
@@ -239,8 +247,9 @@ export function NotificationVisual({
   }
 
   if (kind === "duel") {
-    const p1 = extractProfileId(n.title) ?? "guilherme";
-    const p2 = p1 === "guilherme" ? "arlayne" : "guilherme";
+    const named = extractProfileIds(`${n.title} ${n.body ?? ""}`);
+    const p1 = named[0] ?? "guilherme";
+    const p2 = named[1] ?? (PROFILES.find((p) => p.id !== p1)?.id as ProfileId);
     const m1 = profileMeta(p1);
     const m2 = profileMeta(p2);
     return (

@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Gift, X } from "lucide-react";
 import { useCurrentProfile, PROFILES } from "@/lib/profile";
-import { sendCardGift, otherProfile, type ProfileId } from "@/lib/social-store";
+import { sendCardGift, useRival, type ProfileId } from "@/lib/social-store";
+import { RivalPicker } from "@/components/social/RivalPicker";
 import type { Card } from "@/lib/flashcards-store";
 
 export function SendGiftDialog({
@@ -15,9 +16,10 @@ export function SendGiftDialog({
   const [note, setNote] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
+  const rival = useRival(me?.id);
 
-  if (!me) return null;
-  const toId = otherProfile(me.id as ProfileId);
+  if (!me || !rival) return null;
+  const toId = rival;
   const toProfile = PROFILES.find((p) => p.id === toId)!;
 
   async function handleSend() {
@@ -52,6 +54,8 @@ export function SendGiftDialog({
         >
           <X className="h-4 w-4" />
         </button>
+
+        <RivalPicker meId={me.id} verb="Para" className="mb-4 pr-8" />
 
         <div className="flex items-center gap-3">
           <div
