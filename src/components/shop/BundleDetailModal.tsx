@@ -592,7 +592,7 @@ function BundlePreview({
 
         {/* Card body — centered avatar + name stacked */}
         <div className="relative flex flex-col items-center px-4 pb-5 pt-0 text-center">
-          <div className="relative -mt-12 h-20 w-20">
+          <div className="relative -mt-12 h-[80px] w-[80px] shrink-0">
             {/* Aura glow (behind everything) */}
             {auraArt && (
               <>
@@ -611,7 +611,7 @@ function BundlePreview({
               </>
             )}
             {/* Avatar */}
-            <div className="relative mx-auto h-20 w-20 overflow-hidden rounded-full border-2 border-white/25 shadow-xl">
+            <div className="relative mx-auto grid h-full w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-full border-2 border-white/25 shadow-xl">
               <ProfileAvatar profileId={viewer.id} initial={viewer.initial} gradient={viewer.gradient} size={76} />
             </div>
             {/* Frame overlay */}
