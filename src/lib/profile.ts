@@ -301,3 +301,15 @@ export async function signOutProfile(): Promise<void> {
     window.location.replace("/");
   }
 }
+
+/** Perfil logado para prévias (com fallback neutro antes do login). */
+export function useViewerProfile(): Profile {
+  return (
+    useCurrentProfile() ?? {
+      id: "voce",
+      name: "Você",
+      initial: "V",
+      gradient: "linear-gradient(135deg, #8b5cf6, #d946ef)",
+    }
+  );
+}

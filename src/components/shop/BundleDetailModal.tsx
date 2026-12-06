@@ -22,6 +22,8 @@ import { getRingScaleForArt, DEFAULT_RING_SCALE, getCrownArt, AvatarCrown } from
 import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { useViewerProfile } from "@/lib/profile";
 
 export function BundleDetailModal({
   bundle,
@@ -526,6 +528,7 @@ function BundlePreview({
   bundleId: string;
   enabled: Record<string, boolean>;
 }) {
+  const viewer = useViewerProfile();
   const bySlot = new Map<SlotName, ShopItem>();
   for (const c of contents) {
     if (!(enabled[c.id] ?? true)) continue;
@@ -608,8 +611,8 @@ function BundlePreview({
               </>
             )}
             {/* Avatar */}
-            <div className="relative mx-auto grid h-20 w-20 place-items-center overflow-hidden rounded-full border-2 border-white/25 bg-gradient-to-br from-violet-500 to-fuchsia-500 text-xl font-bold text-white shadow-xl">
-              G
+            <div className="relative mx-auto h-20 w-20 overflow-hidden rounded-full border-2 border-white/25 shadow-xl">
+              <ProfileAvatar profileId={viewer.id} initial={viewer.initial} gradient={viewer.gradient} size={76} />
             </div>
             {/* Frame overlay */}
             {crown && !crown.ring && <AvatarCrown crown={crown} size={80} />}
@@ -635,9 +638,9 @@ function BundlePreview({
               />
             )}
           </div>
-          <p className="mt-10 text-sm font-bold text-white">Guilherme</p>
+          <p className="mt-10 text-sm font-bold text-white">{viewer.name}</p>
           <p className="text-[11px] text-white/60">
-            <span className="text-white/80">guilherme</span>
+            <span className="text-white/80">{viewer.id}</span>
             <span className="text-white/40">.airi.com.br</span>
           </p>
           <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-violet-200/80">

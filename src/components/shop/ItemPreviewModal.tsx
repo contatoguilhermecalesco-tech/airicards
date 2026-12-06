@@ -22,7 +22,7 @@ import type { LucideProps } from "lucide-react";
 
 
 import { buyShopItem, getBundleContents, listChromas, type ShopItem } from "@/lib/shop";
-import { useCurrentProfile } from "@/lib/profile";
+import { useCurrentProfile, useViewerProfile } from "@/lib/profile";
 import { loadWallet } from "@/lib/wallet-store";
 import { ArlysIcon } from "@/components/StatChip";
 import { AiriShopFundsNotice } from "@/components/shop/AiriShopMascot";
@@ -730,6 +730,7 @@ function ProfileStage({
   itemKey: string;
   art: string | null;
 }) {
+  const viewer = useViewerProfile();
   const v = visualFor(item);
   const crown = slot === "nameplate" ? getCrownArt(`nameplate:${itemKey}`) : undefined;
   const companion = slot === "companion" ? getCompanion(itemKey) : null;
@@ -828,7 +829,7 @@ function ProfileStage({
       <div className="px-4 pb-4 pt-12">
         <div className="rounded-xl p-3.5" style={{ background: "#111214" }}>
           <div className="flex flex-wrap items-center gap-2">
-            <p className="text-[17px] font-bold leading-tight text-white">Guilherme</p>
+            <p className="text-[17px] font-bold leading-tight text-white">{viewer.name}</p>
             {slot === "badge" && (
               <span
                 className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white"
@@ -839,7 +840,7 @@ function ProfileStage({
             )}
           </div>
           <p className="text-[12.5px] leading-tight text-white/55">
-            <span className="text-white/80">guilherme</span>
+            <span className="text-white/80">{viewer.id}</span>
             <span className="text-white/40">.airi.com.br</span>
           </p>
           {title && (

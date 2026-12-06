@@ -2,7 +2,7 @@
 // Rarity tiers, accents, iconography, Discord-style profile preview helpers.
 import { auraProfileByKey } from "@/lib/aura";
 import { AuraRing } from "@/components/AuraRing";
-import { useCurrentProfile } from "@/lib/profile";
+import { useCurrentProfile, useViewerProfile } from "@/lib/profile";
 import { useProfileAvatar } from "@/lib/profile-avatars";
 import type { ShopItem } from "@/lib/shop";
 import {
@@ -382,6 +382,7 @@ export function MiniProfileCard({
   item: ShopItem;
   showBadge?: boolean;
 }) {
+  const viewer = useViewerProfile();
   const v = visualFor(item);
   const Icon = ICONS[item.icon] ?? Sparkles;
   const showBanner = v.slot === "nameplate" || v.slot === "effect";
@@ -446,10 +447,10 @@ export function MiniProfileCard({
           )}
         </div>
         <p className="mt-1.5 text-[13px] font-semibold text-white leading-tight">
-          Guilherme
+          {viewer.name}
         </p>
         <p className="text-[11px] text-white/50 leading-tight">
-          <span className="text-white/70">guilherme</span>
+          <span className="text-white/70">{viewer.id}</span>
           <span className="text-white/40">.airi.com.br</span>
         </p>
       </div>

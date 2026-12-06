@@ -13,6 +13,7 @@ import { EnemySealSigil, EnemySealStamp } from "@/components/review/EnemySeal";
 import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
 import { VictorySplash } from "@/components/duel/VictorySplash";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { useViewerProfile } from "@/lib/profile";
 import { cosmeticArtByKey } from "@/lib/cosmetic-art";
 
 export type PreviewSlot = "streak_flame" | "enemy_seal" | "title" | "victory_splash";
@@ -284,6 +285,7 @@ export function EnemySealDemo({ itemKey }: { itemKey: string }) {
 }
 
 export function TitleDemo({ itemKey }: { itemKey: string }) {
+  const viewer = useViewerProfile();
   const theme = titleThemeByKey(itemKey);
   if (!theme) return null;
 
@@ -291,15 +293,15 @@ export function TitleDemo({ itemKey }: { itemKey: string }) {
     <DemoFrame label="Cabeçalho do perfil">
       <div className="flex items-center gap-3.5">
         <ProfileAvatar
-          profileId="guilherme"
-          initial="G"
-          gradient="linear-gradient(135deg,#7f1027,#ff5a6e)"
+          profileId={viewer.id}
+          initial={viewer.initial}
+          gradient={viewer.gradient}
           size={56}
         />
         <div className="min-w-0">
-          <p className="text-[19px] font-semibold leading-tight text-white">Guilherme</p>
+          <p className="text-[19px] font-semibold leading-tight text-white">{viewer.name}</p>
           <p className="text-[12.5px] leading-tight text-white/55">
-            <span className="text-white/80">guilherme</span>
+            <span className="text-white/80">{viewer.id}</span>
             <span className="text-white/40">.airi.com.br</span>
           </p>
           <div className="mt-1.5">
