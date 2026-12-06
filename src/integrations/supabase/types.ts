@@ -48,6 +48,13 @@ export type Database = {
             referencedRelation: "activity_events"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "activity_comments_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "app_profiles"
+            referencedColumns: ["id"]
+          },
         ]
       }
       activity_events: {
@@ -428,6 +435,7 @@ export type Database = {
           expires_at: string
           forfeit_by: string | null
           id: string
+          opponent: string
           reminded_at: string | null
           status: string
           week_key: string
@@ -444,6 +452,7 @@ export type Database = {
           expires_at?: string
           forfeit_by?: string | null
           id?: string
+          opponent: string
           reminded_at?: string | null
           status?: string
           week_key: string
@@ -459,12 +468,21 @@ export type Database = {
           expires_at?: string
           forfeit_by?: string | null
           id?: string
+          opponent?: string
           reminded_at?: string | null
           status?: string
           week_key?: string
           winner?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "duels_opponent_fkey"
+            columns: ["opponent"]
+            isOneToOne: false
+            referencedRelation: "app_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       journey_shared: {
         Row: {
