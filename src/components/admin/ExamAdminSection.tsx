@@ -1,3 +1,4 @@
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useState } from "react";
 import { RotateCcw, Sparkles } from "lucide-react";
 import {
@@ -93,11 +94,7 @@ export function ExamAdminSection() {
             className="flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-3"
           >
             <div className="flex min-w-0 items-center gap-3">
-              <span
-                aria-hidden
-                className="h-10 w-10 shrink-0 rounded-full ring-1 ring-white/10"
-                style={{ backgroundImage: p.gradient }}
-              />
+              <ProfileAvatar profileId={p.id} initial={p.initial} gradient={p.gradient} size={40} ring="rgba(255,255,255,0.1)" />
               <div className="min-w-0">
                 <p className="truncate font-medium">{p.name}</p>
                 <p className="text-xs text-muted-foreground">Prova de nivelamento</p>

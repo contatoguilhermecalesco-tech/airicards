@@ -1,3 +1,4 @@
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { RefreshCw, RotateCcw } from "lucide-react";
 import type { ProfileSessionInfo } from "@/lib/flashcards-store";
 
@@ -40,11 +41,7 @@ export function SessionsPanel({
               className="flex items-center justify-between gap-3 rounded-2xl border border-white/5 bg-white/[0.02] px-4 py-3"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <span
-                  aria-hidden
-                  className="h-10 w-10 shrink-0 rounded-full ring-1 ring-white/10"
-                  style={{ backgroundImage: gradientFor(r.profileId) }}
-                />
+                <ProfileAvatar profileId={r.profileId} initial={nameFor(r.profileId).charAt(0)} gradient={gradientFor(r.profileId)} size={40} ring="rgba(255,255,255,0.1)" />
                 <div className="min-w-0">
                   <p className="truncate font-medium">{nameFor(r.profileId)}</p>
                   <p className="text-xs text-muted-foreground tabular-nums">

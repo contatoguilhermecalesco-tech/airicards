@@ -254,8 +254,9 @@ export function NotificationVisual({
     const m2 = profileMeta(p2);
     return (
       <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <ProfileAvatar initial={m1.initial} gradient={m1.gradient} size={size * 0.62} className="absolute left-0 top-0" />
+        <ProfileAvatar profileId={p1} initial={m1.initial} gradient={m1.gradient} size={size * 0.62} className="absolute left-0 top-0" />
         <ProfileAvatar
+          profileId={p2}
           initial={m2.initial}
           gradient={m2.gradient}
           size={size * 0.62}
@@ -273,7 +274,7 @@ export function NotificationVisual({
     const meta = profileMeta(fromId);
     return (
       <div className="relative shrink-0" style={{ width: size, height: size }}>
-        <ProfileAvatar initial={meta.initial} gradient={meta.gradient} size={size} />
+        <ProfileAvatar profileId={fromId} initial={meta.initial} gradient={meta.gradient} size={size} />
         <div className="absolute -bottom-0.5 -right-0.5 flex h-[18px] w-[18px] items-center justify-center rounded-full bg-background ring-1 ring-white/10">
           {kind === "gift" ? (
             <Gift className="h-2.5 w-2.5 text-primary" strokeWidth={2.5} />

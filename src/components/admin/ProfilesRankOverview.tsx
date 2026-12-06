@@ -1,3 +1,4 @@
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { PROFILES, getCurrentProfile } from "@/lib/profile";
@@ -77,11 +78,7 @@ export function ProfilesRankOverview() {
               >
                 {position}
               </span>
-              <span
-                aria-hidden
-                className="h-10 w-10 shrink-0 rounded-full ring-1 ring-white/10"
-                style={{ backgroundImage: e.gradient }}
-              />
+              <ProfileAvatar profileId={e.profileId} initial={e.name.charAt(0)} gradient={e.gradient} size={40} ring="rgba(255,255,255,0.1)" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                   <p className="truncate text-sm font-medium">{e.name}</p>

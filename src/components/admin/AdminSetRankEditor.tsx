@@ -1,3 +1,4 @@
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { PROFILES } from "@/lib/profile";
@@ -62,7 +63,7 @@ export function AdminSetRankEditor() {
               onClick={() => { setProfileId(p.id); setStatus(null); }}
               className={`flex min-h-11 items-center gap-2 rounded-2xl border px-3 py-2 text-sm font-medium transition ${active ? "border-primary/60 bg-primary/15 text-foreground" : "border-white/[0.06] bg-white/[0.02] text-muted-foreground hover:text-foreground"}`}
             >
-              <span aria-hidden className="h-6 w-6 shrink-0 rounded-full" style={{ backgroundImage: p.gradient }} />
+              <ProfileAvatar profileId={p.id} initial={p.initial} gradient={p.gradient} size={24} fontScale={0.45} />
               {p.name}
             </button>
           );
