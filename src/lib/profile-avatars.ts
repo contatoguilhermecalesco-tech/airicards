@@ -16,22 +16,36 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+/** Inventário público (undefined = não foi possível ler agora). */
+async function fetchPublicInventory(profileId: string): Promise<unknown> {
+  const { data, error } = await supabase.rpc("get_public_profile_snapshot", {
+    _profile_id: profileId,
+  });
+  if (!error && data) return (data as { inventory?: unknown }).inventory ?? {};
+  // Fallback: leitura direta (funciona para o próprio perfil).
+  const direct = await supabase
+    .from("wallets")
+    .select("inventory")
+    .eq("profile_id", profileId)
+    .maybeSingle();
+  if (direct.error || !direct.data) return undefined;
+  return direct.data.inventory ?? {};
+}
+
 async function fetchOnce(profileId: string) {
   if (inflight.has(profileId)) return inflight.get(profileId)!;
   const p = (async () => {
-    const { data, error } = await supabase
-      .from("wallets")
-      .select("inventory")
-      .eq("profile_id", profileId)
-      .maybeSingle();
-    // RLS bloqueia leitura sem sessão → não cacheia null para permitir retry
-    // após o login (senão a foto do outro perfil ficaria travada como "A").
-    if (error || !data) {
+    // A carteira de outro perfil só é legível pelo dono (e admin) via RLS;
+    // a função pública devolve o inventário de qualquer perfil vinculado.
+    const inventory = await fetchPublicInventory(profileId);
+    // Sem sessão / sem acesso → não cacheia null para permitir retry após o
+    // login (senão a foto do outro perfil ficaria travada como "A").
+    if (inventory === undefined) {
       delete cache[profileId];
       emit();
       return;
     }
-    const inv = (data.inventory ?? {}) as {
+    const inv = (inventory ?? {}) as {
       avatarUrl?: string;
       equipped?: { player_card?: string };
     };

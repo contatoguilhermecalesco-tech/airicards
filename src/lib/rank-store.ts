@@ -320,11 +320,26 @@ async function fetchAllRemoteRanks() {
     console.error("[airi/rank] leaderboard fetch failed", error);
     return;
   }
+  const got = new Set<string>();
   for (const row of (data ?? []) as { profile_id: string; rank: unknown }[]) {
     if (isValidRank(row.rank)) {
       remoteRanks.set(row.profile_id, { ...INITIAL_RANK, ...row.rank });
+      got.add(row.profile_id);
     }
   }
+  // A RLS só deixa ler o próprio profile_data (e o admin, todos). Para os
+  // demais, o rank vem da função pública de snapshot.
+  await Promise.all(
+    ids
+      .filter((id) => !got.has(id))
+      .map(async (id) => {
+        const { data: snap, error: snapErr } = await supabase.rpc("get_public_profile_snapshot", {
+          _profile_id: id,
+        });
+        const rank = snapErr ? null : (snap as { rank?: unknown } | null)?.rank;
+        if (isValidRank(rank)) remoteRanks.set(id, { ...INITIAL_RANK, ...rank });
+      }),
+  );
   emitRemote();
 }
 
