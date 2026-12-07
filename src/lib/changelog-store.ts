@@ -40,10 +40,16 @@ function seenKey() {
 function readLastSeen(): number {
   if (!isBrowser()) return 0;
   try {
-    const v = window.localStorage.getItem(seenKey());
-    return v ? Number(v) || 0 : 0;
+    const key = seenKey();
+    const v = Number(window.localStorage.getItem(key)) || 0;
+    if (v > 0) return v;
+    // Primeiro acesso neste aparelho/perfil: as notas antigas contam como
+    // vistas. Sem isso, todo histórico aparecia como "novo" (ex.: selo 15).
+    const now = Date.now();
+    window.localStorage.setItem(key, String(now));
+    return now;
   } catch {
-    return 0;
+    return Date.now();
   }
 }
 
