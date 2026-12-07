@@ -48,7 +48,7 @@ import {
   setAvatarUrl,
   type CosmeticSlot,
 } from "@/lib/wallet-store";
-import { listShopItems, type ShopItem } from "@/lib/shop";
+import { listCosmeticCatalog, type ShopItem } from "@/lib/shop";
 import { useRank, TIER_LABEL, DIVISION_ROMAN, TIER_COLORS } from "@/lib/rank-store";
 import { RankEmblem } from "@/components/RankBadge";
 import { useStreak } from "@/lib/flashcards-store";
@@ -411,7 +411,7 @@ function PerfilPage() {
   }, [profile?.id]);
 
   useEffect(() => {
-    listShopItems().then(setItems);
+    listCosmeticCatalog().then(setItems);
   }, []);
 
   // Map key → ShopItem for lookups (accent, name, icon, price).

@@ -41,6 +41,20 @@ export async function listShopItems(): Promise<ShopItem[]> {
   });
 }
 
+/**
+ * Todos os cosméticos, inclusive os inativos — itens de bundle ficam inativos
+ * na loja, mas quem os possui precisa vê-los no inventário do perfil.
+ */
+export async function listCosmeticCatalog(): Promise<ShopItem[]> {
+  const { data, error } = await supabase
+    .from("shop_items")
+    .select("*")
+    .eq("kind", "cosmetic")
+    .order("sort_order", { ascending: true });
+  if (error || !data) return [];
+  return data as unknown as ShopItem[];
+}
+
 /** Itens por id (inclui os inativos — ex.: itens que só existem dentro de bundles). */
 export async function listShopItemsByIds(ids: string[]): Promise<ShopItem[]> {
   if (ids.length === 0) return [];
@@ -413,8 +427,15 @@ export async function buyPublishedDeck(
     const ok = await spend(deck.price, `Deck: ${deck.name}`);
     if (!ok) return { ok: false, reason: "insufficient" };
   }
+  let newId: string;
   try {
-    const newId = await importPublishedDeck(deck);
+    newId = await importPublishedDeck(deck);
+  } catch {
+    // O deck não chegou: devolve os Arlys cobrados.
+    if (deck.price > 0) await refundCrystals(deck.price, `Reembolso: ${deck.name}`);
+    return { ok: false, reason: "error" };
+  }
+  try {
     await logPurchase({
       buyer_profile_id: profileId,
       item_kind: "deck",

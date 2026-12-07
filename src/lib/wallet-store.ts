@@ -178,6 +178,14 @@ function normalize(row: WalletRow, profileId: string): WalletState {
 
 let currentProfileId: string | null = null;
 let loadPromise: Promise<void> | null = null;
+/**
+ * Versão (updated_at) da linha da carteira que este aparelho conhece. Cada
+ * gravação só vale se a linha no banco ainda estiver nessa versão; se outro
+ * aparelho/aba (ou o Admin) mexeu antes, recarregamos e reaplicamos a ação.
+ * Antes a carteira inteira era sobrescrita com a cópia em memória — uma aba
+ * antiga apagava itens comprados depois que ela abriu.
+ */
+let rowVersion: string | null = null;
 
 export async function loadWallet(profileId: string, force = false) {
   if (!force && currentProfileId === profileId && state.loaded) return;
@@ -185,11 +193,12 @@ export async function loadWallet(profileId: string, force = false) {
   loadPromise = (async () => {
     const { data } = await supabase
       .from("wallets")
-      .select("profile_id, crystals, inventory")
+      .select("profile_id, crystals, inventory, updated_at")
       .eq("profile_id", profileId)
       .maybeSingle();
     if (data) {
       state = normalize(data as unknown as WalletRow, profileId);
+      rowVersion = (data as { updated_at?: string | null }).updated_at ?? null;
     } else {
       // First login: try to create wallet with welcome bonus.
       const { data: created, error: insertErr } = await supabase
@@ -199,7 +208,7 @@ export async function loadWallet(profileId: string, force = false) {
           crystals: WELCOME_BONUS,
           inventory: { cosmetics: [], equipped: {}, powerups: {} },
         })
-        .select("profile_id, crystals, inventory")
+        .select("profile_id, crystals, inventory, updated_at")
         .maybeSingle();
       if (insertErr || !created) {
         // BUGFIX: antes fingíamos que o usuário tinha WELCOME_BONUS mesmo
@@ -210,6 +219,7 @@ export async function loadWallet(profileId: string, force = false) {
         state = empty(profileId);
       } else {
         state = normalize(created as unknown as WalletRow, profileId);
+        rowVersion = (created as { updated_at?: string | null }).updated_at ?? null;
       }
     }
     emit();
@@ -217,9 +227,11 @@ export async function loadWallet(profileId: string, force = false) {
   await loadPromise;
 }
 
-async function persist() {
-  if (!currentProfileId) return;
-  await supabase
+type PersistResult = "ok" | "conflict" | "error";
+
+async function persistIfUnchanged(): Promise<PersistResult> {
+  if (!currentProfileId) return "error";
+  let q = supabase
     .from("wallets")
     .update({
       crystals: state.crystals,
@@ -236,91 +248,165 @@ async function persist() {
       },
     })
     .eq("profile_id", currentProfileId);
+  if (rowVersion) q = q.eq("updated_at", rowVersion);
+  const { data, error } = await q.select("updated_at");
+  if (error) {
+    console.error("[airi] wallet save failed", error);
+    return "error";
+  }
+  const rows = (data ?? []) as Array<{ updated_at?: string | null }>;
+  if (rows.length === 0) return "conflict";
+  rowVersion = rows[0].updated_at ?? null;
+  return "ok";
+}
+
+async function fetchFresh(profileId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from("wallets")
+    .select("profile_id, crystals, inventory, updated_at")
+    .eq("profile_id", profileId)
+    .maybeSingle();
+  if (error || !data) return false;
+  state = normalize(data as unknown as WalletRow, profileId);
+  rowVersion = (data as { updated_at?: string | null }).updated_at ?? null;
+  return true;
+}
+
+type Ledgered = { amount: number; reason: string };
+
+/**
+ * Aplica uma ação na carteira e grava sem apagar o que outro aparelho salvou:
+ * se a linha mudou no banco, recarrega e reaplica `apply` na versão nova.
+ * `apply` devolve false quando a ação não vale (ex.: saldo insuficiente).
+ */
+async function commit(
+  apply: (s: WalletState) => boolean | void,
+  ledger?: Ledgered,
+): Promise<boolean> {
+  const profileId = currentProfileId;
+  if (!profileId) return false;
+  if (apply(state) === false) return false;
+  emit();
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    const res = await persistIfUnchanged();
+    if (res !== "conflict") break;
+    if (!(await fetchFresh(profileId))) break;
+    if (apply(state) === false) {
+      emit();
+      return false;
+    }
+    emit();
+  }
+  if (ledger && ledger.amount !== 0) {
+    // Extrato no banco (vale entre aparelhos). Falha silenciosa se a tabela
+    // ainda não existir — a cópia na carteira continua valendo.
+    void supabase
+      .from("arlys_ledger" as never)
+      .insert({
+        profile_id: profileId,
+        amount: ledger.amount,
+        reason: ledger.reason,
+        balance: state.crystals,
+      } as never)
+      .then(
+        () => undefined,
+        () => undefined,
+      );
+  }
+  return true;
+}
+
+// Ao voltar para a aba/app, puxa a carteira do banco (outro aparelho pode ter
+// comprado ou ganhado algo enquanto esta aba estava parada).
+if (typeof document !== "undefined") {
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && currentProfileId && state.loaded) {
+      void fetchFresh(currentProfileId).then((ok) => ok && emit());
+    }
+  });
 }
 
 export async function setBio(bio: string) {
-  if (!currentProfileId) return;
-  state.bio = bio.slice(0, 180);
-  emit();
-  await persist();
+  await commit((s) => {
+    s.bio = bio.slice(0, 180);
+  });
 }
 
 /** Marca/desmarca um item da loja na lista de desejos. */
 export async function toggleWishlist(itemId: string) {
-  if (!currentProfileId) return;
-  state.wishlist = state.wishlist.includes(itemId)
-    ? state.wishlist.filter((x) => x !== itemId)
-    : [...state.wishlist, itemId].slice(-60);
-  emit();
-  await persist();
+  const want = !state.wishlist.includes(itemId);
+  await commit((s) => {
+    s.wishlist = want
+      ? [...s.wishlist.filter((x) => x !== itemId), itemId].slice(-60)
+      : s.wishlist.filter((x) => x !== itemId);
+  });
 }
 
 /** Registra que o pack já foi entregue como deck. */
 export async function markPackOwned(itemId: string) {
-  if (!currentProfileId || state.packs.includes(itemId)) return;
-  state.packs = [...state.packs, itemId];
-  emit();
-  await persist();
+  await commit((s) => {
+    if (s.packs.includes(itemId)) return false;
+    s.packs = [...s.packs, itemId];
+  });
 }
 
 export async function setAvatarUrl(dataUrl: string) {
-  if (!currentProfileId) return;
-  state.avatarUrl = dataUrl;
-  emit();
-  await persist();
+  await commit((s) => {
+    s.avatarUrl = dataUrl;
+  });
 }
 
 
-function record(amount: number, reason: string) {
-  state.ledger = [
-    { at: Date.now(), amount, reason, balance: state.crystals },
-    ...state.ledger,
-  ].slice(0, LEDGER_MAX);
-  // Extrato no banco (vale entre aparelhos). Falha silenciosa se a tabela
-  // ainda não existir — a cópia local acima continua valendo.
-  if (currentProfileId) {
-    void supabase
-      .from("arlys_ledger" as never)
-      .insert({ profile_id: currentProfileId, amount, reason, balance: state.crystals } as never)
-      .then(() => undefined, () => undefined);
-  }
+function record(s: WalletState, amount: number, reason: string) {
+  s.ledger = [{ at: Date.now(), amount, reason, balance: s.crystals }, ...s.ledger].slice(
+    0,
+    LEDGER_MAX,
+  );
 }
 
 export async function earn(amount: number, reason: string) {
-  if (!currentProfileId || amount <= 0) return;
-  state.crystals += Math.floor(amount);
-  record(Math.floor(amount), reason);
-  emit();
-  emitEarnedEvent({ amount: Math.floor(amount), reason, at: Date.now() });
-  await persist();
+  const n = Math.floor(amount);
+  if (!currentProfileId || n <= 0) return;
+  const ok = await commit(
+    (s) => {
+      s.crystals += n;
+      record(s, n, reason);
+    },
+    { amount: n, reason },
+  );
+  if (ok) emitEarnedEvent({ amount: n, reason, at: Date.now() });
 }
 
 export async function spend(amount: number, reason = "Gasto"): Promise<boolean> {
-  if (!currentProfileId) return false;
-  if (state.crystals < amount) return false;
-  state.crystals -= Math.floor(amount);
-  if (amount > 0) record(-Math.floor(amount), reason);
-  emit();
-  await persist();
-  return true;
+  const n = Math.floor(amount);
+  return commit(
+    (s) => {
+      if (s.crystals < n) return false;
+      s.crystals -= n;
+      if (n > 0) record(s, -n, reason);
+    },
+    { amount: -n, reason },
+  );
 }
 
 /** Devolve Arlys sem disparar o aviso de "ganhou" (ex.: envio que falhou). */
 export async function refundCrystals(amount: number, reason = "Reembolso") {
-  if (!currentProfileId || amount <= 0) return;
-  state.crystals += Math.floor(amount);
-  record(Math.floor(amount), reason);
-  emit();
-  await persist();
+  const n = Math.floor(amount);
+  if (n <= 0) return;
+  await commit(
+    (s) => {
+      s.crystals += n;
+      record(s, n, reason);
+    },
+    { amount: n, reason },
+  );
 }
 
 export async function grantCosmetic(key: string) {
-  if (!currentProfileId) return;
-  if (!state.cosmetics.includes(key)) {
-    state.cosmetics = [...state.cosmetics, key];
-    emit();
-    await persist();
-  }
+  await commit((s) => {
+    if (s.cosmetics.includes(key)) return false;
+    s.cosmetics = [...s.cosmetics, key];
+  });
 }
 
 // Slot dentro da chave — formato "<slot>:<id>". Aceita apenas os slots
@@ -369,73 +455,60 @@ export function slotOf(cosmeticKey: string): CosmeticSlot {
 }
 
 export async function equipCosmetic(key: string) {
-  if (!currentProfileId) return;
-  if (!state.cosmetics.includes(key)) return;
   const slot = slotFromKey(key);
-  state.equipped = { ...state.equipped, [slot]: key };
-  emit();
-  await persist();
+  await commit((s) => {
+    if (!s.cosmetics.includes(key)) return false;
+    s.equipped = { ...s.equipped, [slot]: key };
+  });
 }
 
 export async function unequipSlot(slot: CosmeticSlot) {
-  if (!currentProfileId) return;
-  if (!state.equipped[slot]) return;
-  const next = { ...state.equipped };
-  delete next[slot];
-  state.equipped = next;
-  emit();
-  await persist();
+  await commit((s) => {
+    if (!s.equipped[slot]) return false;
+    const next = { ...s.equipped };
+    delete next[slot];
+    s.equipped = next;
+  });
 }
 
 export async function grantPowerup(effect: string, uses = 1) {
-  if (!currentProfileId) return;
-  state.powerups = {
-    ...state.powerups,
-    [effect]: (state.powerups[effect] ?? 0) + uses,
-  };
-  emit();
-  await persist();
+  await commit((s) => {
+    s.powerups = { ...s.powerups, [effect]: (s.powerups[effect] ?? 0) + uses };
+  });
 }
 
 export async function consumePowerup(effect: string): Promise<boolean> {
-  if (!currentProfileId) return false;
-  const cur = state.powerups[effect] ?? 0;
-  if (cur <= 0) return false;
-  const next = { ...state.powerups, [effect]: cur - 1 };
-  if (next[effect] <= 0) {
-    delete next[effect];
-    if (state.activePowerup === effect) state.activePowerup = null;
-  }
-  state.powerups = next;
-  emit();
-  await persist();
-  return true;
+  return commit((s) => {
+    const cur = s.powerups[effect] ?? 0;
+    if (cur <= 0) return false;
+    const next = { ...s.powerups, [effect]: cur - 1 };
+    if (next[effect] <= 0) {
+      delete next[effect];
+      if (s.activePowerup === effect) s.activePowerup = null;
+    }
+    s.powerups = next;
+  });
 }
 
 export async function activatePowerup(effect: string): Promise<boolean> {
-  if (!currentProfileId || state.activePowerup) return false;
-  const available = state.powerups[effect] ?? 0;
-  if (available <= 0) return false;
-
   // Consome uma unidade e ativa no mesmo update do inventário.
-  const nextPowerups = { ...state.powerups };
-  if (available === 1) delete nextPowerups[effect];
-  else nextPowerups[effect] = available - 1;
-
-  state.powerups = nextPowerups;
-  state.activePowerup = effect;
-  emit();
-  await persist();
-  return true;
+  return commit((s) => {
+    if (s.activePowerup) return false;
+    const available = s.powerups[effect] ?? 0;
+    if (available <= 0) return false;
+    const nextPowerups = { ...s.powerups };
+    if (available === 1) delete nextPowerups[effect];
+    else nextPowerups[effect] = available - 1;
+    s.powerups = nextPowerups;
+    s.activePowerup = effect;
+  });
 }
 
 export async function deactivatePowerup() {
-  if (!currentProfileId) return;
-  // Apenas limpa localmente caso seja necessário, mas a persistência
-  // deve ser controlada. O usuário final não tem botão de desequipar.
-  state.activePowerup = null;
-  emit();
-  await persist();
+  // O usuário final não tem botão de desequipar.
+  await commit((s) => {
+    s.activePowerup = null;
+  });
 }
 
 export function powerupName(id: string): string {

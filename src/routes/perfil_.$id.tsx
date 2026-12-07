@@ -27,7 +27,7 @@ import {
 import { StatChip, ArlysIcon } from "@/components/StatChip";
 import { PROFILES } from "@/lib/profile";
 import { useProfileSnapshot } from "@/lib/profile-view";
-import { listShopItems, type ShopItem } from "@/lib/shop";
+import { listCosmeticCatalog, type ShopItem } from "@/lib/shop";
 import { slotOf, type CosmeticSlot } from "@/lib/wallet-store";
 import { TIER_LABEL, DIVISION_ROMAN, TIER_COLORS } from "@/lib/rank-store";
 import { RankEmblem } from "@/components/RankBadge";
@@ -94,7 +94,7 @@ function PerfilViewer() {
   useCosmeticRegistryVersion();
 
   useEffect(() => {
-    listShopItems().then(setItems);
+    listCosmeticCatalog().then(setItems);
   }, []);
 
   const byKey = useMemo(() => {
