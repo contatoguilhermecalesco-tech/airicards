@@ -96,6 +96,8 @@ const refundSchema = z.object({
   purchaseId: z.string().uuid(),
   refundArlys: z.boolean().default(true),
   removeItems: z.boolean().default(true),
+  /** Valor parcial em Arlys; se omitido devolve o preço pago inteiro. */
+  amount: z.number().int().min(0).max(1_000_000).optional(),
 });
 
 export const adminRefundPurchaseFn = createServerFn({ method: "POST" })
@@ -105,7 +107,13 @@ export const adminRefundPurchaseFn = createServerFn({ method: "POST" })
     async ({
       data,
       context,
-    }): Promise<{ ok: true; refunded: number; profileId: string }> => {
+    }): Promise<{
+      ok: true;
+      refunded: number;
+      profileId: string;
+      newBalance: number;
+      removed: number;
+    }> => {
       await assertAdmin(context.supabase);
       const { supabaseAdmin } = await import(
         "@/integrations/supabase/client.server"
@@ -127,39 +135,12 @@ export const adminRefundPurchaseFn = createServerFn({ method: "POST" })
         payload: Record<string, unknown>;
       };
 
-      const { data: walletRow } = await supabaseAdmin
-        .from("wallets")
-        .select("crystals, inventory")
-        .eq("profile_id", row.buyer_profile_id)
-        .maybeSingle();
-      if (!walletRow) throw new Error("Carteira não encontrada");
-
-      const current = (walletRow as { crystals: number }).crystals ?? 0;
-      let inv = (((walletRow as { inventory: Inventory | null }).inventory ??
-        {}) as Inventory);
-
+      // Itens que essa compra entregou (para bundles, todos os filhos).
+      const toRemove: Array<{ kind: string; id: string; payload: Record<string, unknown> }> = [];
       if (data.removeItems) {
-        const applyOne = (
-          kind: string,
-          id: string,
-          payload: Record<string, unknown>,
-        ) => {
-          if (kind === "cosmetic") {
-            const key = String(payload.key ?? id);
-            const slot = String(payload.slot ?? "cosmetic");
-            inv = removeCosmetic(inv, `${slot}:${key}`);
-          } else if (kind === "powerup") {
-            const effect = String(payload.effect ?? id);
-            const uses = Number(payload.uses ?? 1) || 1;
-            inv = removePowerup(inv, effect, uses);
-          }
-        };
-
         if (row.item_kind === "bundle") {
-          const childIds = Array.isArray(
-            (row.payload as { items?: unknown }).items,
-          )
-            ? ((row.payload as { items: unknown[] }).items.map(String))
+          const childIds = Array.isArray((row.payload as { items?: unknown }).items)
+            ? (row.payload as { items: unknown[] }).items.map(String)
             : [];
           if (childIds.length > 0) {
             const { data: children } = await supabaseAdmin
@@ -171,24 +152,68 @@ export const adminRefundPurchaseFn = createServerFn({ method: "POST" })
               kind: string;
               payload: Record<string, unknown>;
             }>) {
-              applyOne(c.kind, c.id, c.payload ?? {});
+              toRemove.push({ kind: c.kind, id: c.id, payload: c.payload ?? {} });
             }
           }
         } else if (row.item_id) {
-          applyOne(row.item_kind, row.item_id, row.payload ?? {});
+          toRemove.push({ kind: row.item_kind, id: row.item_id, payload: row.payload ?? {} });
         }
       }
 
-      const refunded = data.refundArlys ? Math.max(0, row.price_paid) : 0;
-      const { error: wErr } = await supabaseAdmin
-        .from("wallets")
-        .update({
+      const refunded = data.refundArlys
+        ? Math.max(0, data.amount ?? row.price_paid)
+        : 0;
+
+      // Concorrência otimista: só grava se a carteira não mudou desde a leitura.
+      let current = 0;
+      let removed = 0;
+      for (let attempt = 0; ; attempt++) {
+        const { data: walletRow } = await supabaseAdmin
+          .from("wallets")
+          .select("crystals, inventory, updated_at")
+          .eq("profile_id", row.buyer_profile_id)
+          .maybeSingle();
+        if (!walletRow) throw new Error("Carteira não encontrada");
+        const w = walletRow as {
+          crystals: number | null;
+          inventory: Inventory | null;
+          updated_at: string;
+        };
+        current = w.crystals ?? 0;
+        let inv = (w.inventory ?? {}) as Inventory;
+        const before = JSON.stringify([inv.cosmetics ?? [], inv.powerups ?? {}]);
+        removed = 0;
+        for (const it of toRemove) {
+          if (it.kind === "cosmetic") {
+            const key = String(it.payload.key ?? it.id);
+            const slot = String(it.payload.slot ?? "cosmetic");
+            const full = slot + ":" + key;
+            if ((inv.cosmetics ?? []).includes(full)) removed++;
+            inv = removeCosmetic(inv, full);
+          } else if (it.kind === "powerup") {
+            const effect = String(it.payload.effect ?? it.id);
+            const uses = Number(it.payload.uses ?? 1) || 1;
+            if ((inv.powerups ?? {})[effect]) removed++;
+            inv = removePowerup(inv, effect, uses);
+          }
+        }
+        const invChanged =
+          before !== JSON.stringify([inv.cosmetics ?? [], inv.powerups ?? {}]);
+        const patch: Record<string, unknown> = {
           crystals: current + refunded,
-          inventory: inv as never,
           updated_at: new Date().toISOString(),
-        })
-        .eq("profile_id", row.buyer_profile_id);
-      if (wErr) throw wErr;
+        };
+        if (invChanged) patch.inventory = inv;
+        const { data: upd, error: wErr } = await supabaseAdmin
+          .from("wallets")
+          .update(patch as never)
+          .eq("profile_id", row.buyer_profile_id)
+          .eq("updated_at", w.updated_at)
+          .select("profile_id");
+        if (wErr) throw wErr;
+        if ((upd ?? []).length > 0) break;
+        if (attempt >= 4) throw new Error("Carteira mudou durante o reembolso, tente de novo");
+      }
       if (refunded > 0) {
         let name = row.item_id ?? "compra";
         if (row.item_id) {
@@ -218,6 +243,8 @@ export const adminRefundPurchaseFn = createServerFn({ method: "POST" })
         ok: true as const,
         refunded,
         profileId: row.buyer_profile_id,
+        newBalance: current + refunded,
+        removed,
       };
     },
   );
