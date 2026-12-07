@@ -699,3 +699,54 @@ export const adminSetRankFn = createServerFn({ method: "POST" })
     if (error) throw error;
     return { ok: true };
   });
+
+// ---------- Cosméticos de um perfil (ficha do jogador) ----------
+const cosmeticsEditSchema = z.object({
+  profileId: z.string().min(1).max(64),
+  add: z.array(z.string().min(1).max(160)).max(200).default([]),
+  remove: z.array(z.string().min(1).max(160)).max(200).default([]),
+});
+
+/**
+ * Dá ou tira cosméticos da carteira de um perfil. Remover também desequipa.
+ * Grava só se a carteira não mudou no meio (updated_at), tentando de novo
+ * algumas vezes — assim não apaga o que o app do jogador acabou de salvar.
+ */
+export const adminEditCosmeticsFn = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => cosmeticsEditSchema.parse(input))
+  .handler(async ({ data, context }): Promise<{ cosmetics: string[] }> => {
+    await assertAdmin(context.supabase);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { data: row, error } = await supabaseAdmin
+        .from("wallets")
+        .select("inventory, updated_at")
+        .eq("profile_id", data.profileId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!row) throw new Error("Esse perfil ainda não tem carteira.");
+      const inv = ((row as { inventory: Record<string, unknown> | null }).inventory ?? {}) as {
+        cosmetics?: string[];
+        equipped?: Record<string, string>;
+        [k: string]: unknown;
+      };
+      const removeSet = new Set(data.remove);
+      const cosmetics = [
+        ...(inv.cosmetics ?? []).filter((k) => !removeSet.has(k)),
+        ...data.add.filter((k) => !(inv.cosmetics ?? []).includes(k)),
+      ];
+      const equipped = Object.fromEntries(
+        Object.entries(inv.equipped ?? {}).filter(([, k]) => !removeSet.has(k)),
+      );
+      const { data: saved, error: upErr } = await supabaseAdmin
+        .from("wallets")
+        .update({ inventory: { ...inv, cosmetics, equipped } as never })
+        .eq("profile_id", data.profileId)
+        .eq("updated_at", (row as { updated_at: string }).updated_at)
+        .select("profile_id");
+      if (upErr) throw upErr;
+      if (saved && saved.length > 0) return { cosmetics };
+    }
+    throw new Error("A carteira mudou várias vezes seguidas. Tente de novo.");
+  });

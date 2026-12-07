@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bell as BellIcon,
   ChevronRight,
+  Clock,
   Coins,
+  IdCard,
+  Search,
   Crown,
   Database,
   Flame,
@@ -74,6 +77,8 @@ import { RefundsAdminSection } from "@/components/admin/RefundsAdminSection";
 import { BundleBuilderSection } from "@/components/admin/BundleBuilderSection";
 import { BundleConceptsSection } from "@/components/admin/BundleConceptsSection";
 import { initBundleConcepts } from "@/lib/bundle-concepts-store";
+import { PlayerSheetSection } from "@/components/admin/PlayerSheetSection";
+import { AdminStatusStrip } from "@/components/admin/AdminStatusStrip";
 
 export const Route = createFileRoute("/admin")({
   head: () => ({
@@ -111,6 +116,7 @@ function AdminGate() {
 }
 
 type PanelKey =
+  | "players"
   | "sessions"
   | "rank-self"
   | "rank-all"
@@ -139,37 +145,143 @@ type PanelDef = {
   Icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
   color: string;
   wide?: boolean;
+  group: GroupKey;
+  /** Palavras extras para a busca. */
+  keywords?: string;
 };
 
-const ADMIN_PANELS: PanelDef[] = [
-  { key: "sessions", label: "Sessões", hint: "Zerar contadores por perfil", Icon: Users, color: "#a78bfa" },
-  { key: "rank-self", label: "Meu rank", hint: "Ver / zerar o seu progresso", Icon: Crown, color: "#f5b301" },
-  { key: "rank-all", label: "Ranks", hint: "Ver e definir o elo de cada perfil", Icon: Trophy, color: "#fb923c" },
-  { key: "exam", label: "Provas", hint: "Habilitar e resetar prova mensal", Icon: GraduationCap, color: "#22d3ee" },
-  { key: "arlys", label: "Arlys ✦", hint: "Conceder / ajustar saldo", Icon: Coins, color: "#e879f9" },
-  { key: "duels", label: "Duelos", hint: "Encerrar por WO / cancelar", Icon: Swords, color: "#f87171", wide: true },
-  { key: "pin", label: "PIN", hint: "Redefinir / desvincular perfis", Icon: KeyRound, color: "#94a3b8" },
-  { key: "tags", label: "Tags", hint: "Criar tags de notificação", Icon: TagIcon, color: "#60a5fa" },
-  { key: "notifications", label: "Notificações", hint: "Enviar avisos e alertas", Icon: BellIcon, color: "#34d399" },
-  { key: "system-updates", label: "Atualizações", hint: "Informar estado dos recursos", Icon: AlertTriangle, color: "#f59e0b", wide: true },
-  { key: "changelog", label: "Patch notes", hint: "Publicar / editar novidades", Icon: ScrollText, color: "#c084fc", wide: true },
-  { key: "backup", label: "Backup", hint: "Exportar / importar decks (JSON)", Icon: Database, color: "#38bdf8", wide: true },
-  { key: "streak", label: "Streak", hint: "Ajustar sequência de dias", Icon: Flame, color: "#fb923c" },
-  { key: "shop-items", label: "Itens da Loja", hint: "Habilitar, preço, remover", Icon: ShoppingBag, color: "#c084fc", wide: true },
-  { key: "refunds", label: "Reembolsos", hint: "Devolver Arlys e remover itens", Icon: Undo2, color: "#fb7185", wide: true },
-  { key: "bundles", label: "Bundles", hint: "Pacotes + vitrine da loja (destaque)", Icon: Package, color: "#a855f7", wide: true },
-  { key: "concepts", label: "Bundle concepts", hint: "Diário criativo dos bundles", Icon: ScrollText, color: "#e879f9", wide: true },
-  { key: "lightning", label: "Desafio Relâmpago", hint: "Abrir, fechar ou liberar nova rodada", Icon: Zap, color: "#c084fc" },
-  { key: "shop-mascot", label: "Airi da Loja", hint: "Normal ou Black Friday", Icon: Sparkles, color: "#e879f9" },
-  { key: "maintenance", label: "Manutenção", hint: "Bloquear temporariamente áreas do app", Icon: Wrench, color: "#f59e0b", wide: true },
+type GroupKey = "jogadores" | "loja" | "comunicacao" | "eventos" | "sistema";
+
+const GROUPS: Array<{ key: GroupKey; label: string; hint: string }> = [
+  { key: "jogadores", label: "Jogadores", hint: "Saldo, rank, streak e acesso de cada perfil" },
+  { key: "loja", label: "Loja", hint: "Itens, bundles, vitrine e reembolsos" },
+  { key: "eventos", label: "Eventos", hint: "Duelos, provas e desafios" },
+  { key: "comunicacao", label: "Comunicação", hint: "Avisos, patch notes e status" },
+  { key: "sistema", label: "Sistema", hint: "Manutenção e backup" },
 ];
+
+const RECENT_KEY = "airi.admin.recent";
+
+const ADMIN_PANELS: PanelDef[] = [
+  { key: "players", label: "Ficha do jogador", hint: "Tudo de um perfil numa tela: Arlys, rank, streak e cosméticos", Icon: IdCard, color: "#a78bfa", wide: true, group: "jogadores", keywords: "perfil carteira inventario cosmeticos itens saldo historico" },
+  { key: "arlys", label: "Arlys ✦", hint: "Conceder / ajustar saldo", Icon: Coins, color: "#e879f9", group: "jogadores", keywords: "saldo moeda cristais carteira" },
+  { key: "rank-all", label: "Ranks", hint: "Ver e definir o elo de cada perfil", Icon: Trophy, color: "#fb923c", group: "jogadores", keywords: "elo lp tier" },
+  { key: "rank-self", label: "Meu rank", hint: "Ver / zerar o seu progresso", Icon: Crown, color: "#f5b301", group: "jogadores", keywords: "temporada simular" },
+  { key: "streak", label: "Streak", hint: "Ajustar sequência de dias", Icon: Flame, color: "#fb923c", group: "jogadores", keywords: "sequencia dias fogo" },
+  { key: "sessions", label: "Sessões", hint: "Zerar contadores por perfil", Icon: Users, color: "#a78bfa", group: "jogadores", keywords: "contador home" },
+  { key: "pin", label: "PIN", hint: "Redefinir / desvincular perfis", Icon: KeyRound, color: "#94a3b8", group: "jogadores", keywords: "senha acesso login" },
+  { key: "shop-items", label: "Itens da Loja", hint: "Habilitar, preço, remover", Icon: ShoppingBag, color: "#c084fc", wide: true, group: "loja", keywords: "cosmetico criar preco" },
+  { key: "bundles", label: "Bundles", hint: "Pacotes + vitrine da loja (destaque)", Icon: Package, color: "#a855f7", wide: true, group: "loja", keywords: "pacote vitrine destaque rotacao" },
+  { key: "concepts", label: "Bundle concepts", hint: "Diário criativo dos bundles", Icon: ScrollText, color: "#e879f9", wide: true, group: "loja", keywords: "ideia arte conceito" },
+  { key: "refunds", label: "Reembolsos", hint: "Devolver Arlys e remover itens", Icon: Undo2, color: "#fb7185", wide: true, group: "loja", keywords: "devolver compra estorno" },
+  { key: "shop-mascot", label: "Airi da Loja", hint: "Normal ou Black Friday", Icon: Sparkles, color: "#e879f9", group: "loja", keywords: "mascote black friday" },
+  { key: "duels", label: "Duelos", hint: "Encerrar por WO / cancelar", Icon: Swords, color: "#f87171", wide: true, group: "eventos", keywords: "wo partida" },
+  { key: "lightning", label: "Desafio Relâmpago", hint: "Abrir, fechar ou liberar nova rodada", Icon: Zap, color: "#c084fc", group: "eventos", keywords: "relampago desafio rodada" },
+  { key: "exam", label: "Provas", hint: "Habilitar e resetar prova mensal", Icon: GraduationCap, color: "#22d3ee", group: "eventos", keywords: "simulado exame mensal" },
+  { key: "notifications", label: "Notificações", hint: "Enviar avisos e alertas", Icon: BellIcon, color: "#34d399", group: "comunicacao", keywords: "aviso push alerta" },
+  { key: "changelog", label: "Patch notes", hint: "Publicar / editar novidades", Icon: ScrollText, color: "#c084fc", wide: true, group: "comunicacao", keywords: "novidades changelog atualizacao" },
+  { key: "system-updates", label: "Atualizações", hint: "Informar estado dos recursos", Icon: AlertTriangle, color: "#f59e0b", wide: true, group: "comunicacao", keywords: "status recurso problema" },
+  { key: "tags", label: "Tags", hint: "Criar tags de notificação", Icon: TagIcon, color: "#60a5fa", group: "comunicacao", keywords: "etiqueta" },
+  { key: "maintenance", label: "Manutenção", hint: "Bloquear temporariamente áreas do app", Icon: Wrench, color: "#f59e0b", wide: true, group: "sistema", keywords: "bloquear area fora do ar" },
+  { key: "backup", label: "Backup", hint: "Exportar / importar decks (JSON)", Icon: Database, color: "#38bdf8", wide: true, group: "sistema", keywords: "exportar importar json decks" },
+];
+
+function normalize(t: string) {
+  return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+}
+
+function readRecent(): PanelKey[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(RECENT_KEY) ?? "[]") as string[];
+    return raw.filter((k): k is PanelKey => ADMIN_PANELS.some((p) => p.key === k)).slice(0, 4);
+  } catch {
+    return [];
+  }
+}
+
+function PanelTile({ p, onOpen, compact = false }: { p: PanelDef; onOpen: (k: PanelKey) => void; compact?: boolean }) {
+  return (
+    <button
+      onClick={() => onOpen(p.key)}
+      className={cn(
+        "group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-left transition hover:border-white/15 hover:bg-white/[0.05] active:scale-[0.98]",
+        compact ? "min-h-[64px]" : "min-h-[92px]",
+      )}
+    >
+      <span
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-px opacity-70"
+        style={{ background: `linear-gradient(90deg, transparent, ${p.color}66, transparent)` }}
+      />
+      <div className="flex items-center justify-between gap-2">
+        <span
+          className="grid h-8 w-8 shrink-0 place-items-center rounded-xl border"
+          style={{ backgroundColor: `${p.color}18`, borderColor: `${p.color}3d`, color: p.color }}
+        >
+          <p.Icon className="h-4 w-4" strokeWidth={2.25} />
+        </span>
+        {compact && <p className="min-w-0 flex-1 truncate text-[13px] font-semibold tracking-tight text-foreground">{p.label}</p>}
+        <ChevronRight
+          className="h-3.5 w-3.5 shrink-0 text-foreground/25 transition group-hover:translate-x-0.5 group-hover:text-foreground/60"
+          strokeWidth={2.5}
+        />
+      </div>
+      {!compact && (
+        <div className="mt-2">
+          <p className="text-[13px] font-semibold tracking-tight text-foreground">{p.label}</p>
+          <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-foreground/45">{p.hint}</p>
+        </div>
+      )}
+    </button>
+  );
+}
 
 function AdminPage() {
   const [rows, setRows] = useState<ProfileSessionInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [openPanel, setOpenPanel] = useState<PanelKey | null>(null);
+  const [openPanel, setOpenPanelState] = useState<PanelKey | null>(null);
+  const [query, setQuery] = useState("");
+  const [recent, setRecent] = useState<PanelKey[]>([]);
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => setRecent(readRecent()), []);
+
+  /** Abre um painel e o coloca no topo dos "usados recentemente". */
+  function setOpenPanel(key: PanelKey | null) {
+    setOpenPanelState(key);
+    if (!key) return;
+    setRecent((prev) => {
+      const next = [key, ...prev.filter((k) => k !== key)].slice(0, 4);
+      try {
+        window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
+      } catch {
+        /* sem espaço: só não lembra */
+      }
+      return next;
+    });
+  }
+
+  // Ctrl+K (ou ⌘K) foca a busca de painéis.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const results = useMemo(() => {
+    const q = normalize(query.trim());
+    if (!q) return null;
+    return ADMIN_PANELS.filter((p) => normalize(`${p.label} ${p.hint} ${p.keywords ?? ""}`).includes(q));
+  }, [query]);
 
   async function load() {
     setLoading(true);
@@ -223,7 +335,7 @@ function AdminPage() {
   const activePanel = ADMIN_PANELS.find((p) => p.key === openPanel) ?? null;
 
   return (
-    <main className="mx-auto max-w-3xl px-5 pt-8 pb-24 sm:pt-14">
+    <main className="mx-auto max-w-4xl px-5 pt-8 pb-24 sm:pt-14">
       <div className="mb-6 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
           <span className="inline-flex h-9 w-9 items-center justify-center rounded-2xl bg-primary/15 text-primary">
@@ -243,41 +355,77 @@ function AdminPage() {
         </Link>
       </div>
 
-      <section className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-        {ADMIN_PANELS.map((p) => (
-          <button
-            key={p.key}
-            onClick={() => setOpenPanel(p.key)}
-            className="group relative flex min-h-[92px] flex-col justify-between overflow-hidden rounded-2xl border border-white/[0.07] bg-white/[0.025] p-3 text-left transition hover:border-white/15 hover:bg-white/[0.05] active:scale-[0.98]"
-          >
-            <span
-              aria-hidden
-              className="pointer-events-none absolute inset-x-0 top-0 h-px opacity-70"
-              style={{ background: `linear-gradient(90deg, transparent, ${p.color}66, transparent)` }}
-            />
-            <div className="flex items-center justify-between">
-              <span
-                className="grid h-8 w-8 place-items-center rounded-xl border"
-                style={{
-                  backgroundColor: `${p.color}18`,
-                  borderColor: `${p.color}3d`,
-                  color: p.color,
-                }}
-              >
-                <p.Icon className="h-4 w-4" strokeWidth={2.25} />
-              </span>
-              <ChevronRight
-                className="h-3.5 w-3.5 text-foreground/25 transition group-hover:translate-x-0.5 group-hover:text-foreground/60"
-                strokeWidth={2.5}
-              />
+      <div className="mb-4 flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 focus-within:border-primary/50">
+        <Search className="h-4 w-4 shrink-0 text-foreground/40" strokeWidth={2.25} />
+        <input
+          ref={searchRef}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && results && results[0]) {
+              setOpenPanel(results[0].key);
+              setQuery("");
+            }
+            if (e.key === "Escape") setQuery("");
+          }}
+          placeholder="Buscar painel (ex.: saldo, bundle, manutenção)"
+          aria-label="Buscar painel do admin"
+          className="min-w-0 flex-1 bg-transparent text-[14px] text-foreground outline-none placeholder:text-foreground/35"
+        />
+        <kbd className="hidden shrink-0 rounded-md border border-white/10 bg-white/[0.04] px-1.5 py-0.5 text-[10.5px] font-semibold text-foreground/45 sm:inline">
+          Ctrl K
+        </kbd>
+      </div>
+
+      {results ? (
+        <section aria-label="Resultados da busca">
+          {results.length === 0 ? (
+            <p className="rounded-2xl border border-dashed border-white/10 px-4 py-8 text-center text-sm text-foreground/50">
+              Nenhum painel com “{query}”.
+            </p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              {results.map((p) => (
+                <PanelTile key={p.key} p={p} onOpen={(k) => { setOpenPanel(k); setQuery(""); }} />
+              ))}
             </div>
-            <div className="mt-2">
-              <p className="text-[13px] font-semibold tracking-tight text-foreground">{p.label}</p>
-              <p className="mt-0.5 line-clamp-2 text-[10.5px] leading-snug text-foreground/45">{p.hint}</p>
-            </div>
-          </button>
-        ))}
-      </section>
+          )}
+        </section>
+      ) : (
+        <>
+          <AdminStatusStrip onOpen={(k) => setOpenPanel(k)} />
+
+          {recent.length > 0 && (
+            <section className="mb-5">
+              <h2 className="mb-2 flex items-center gap-1.5 px-1 text-[11px] font-bold uppercase tracking-[0.16em] text-foreground/45">
+                <Clock className="h-3.5 w-3.5" /> Usados recentemente
+              </h2>
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                {recent.map((k) => {
+                  const p = ADMIN_PANELS.find((x) => x.key === k);
+                  return p ? <PanelTile key={k} p={p} onOpen={setOpenPanel} compact /> : null;
+                })}
+              </div>
+            </section>
+          )}
+
+          <div className="space-y-6">
+            {GROUPS.map((g) => (
+              <section key={g.key}>
+                <div className="mb-2 px-1">
+                  <h2 className="text-[11px] font-bold uppercase tracking-[0.16em] text-foreground/60">{g.label}</h2>
+                  <p className="text-[11.5px] text-foreground/40">{g.hint}</p>
+                </div>
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                  {ADMIN_PANELS.filter((p) => p.group === g.key).map((p) => (
+                    <PanelTile key={p.key} p={p} onOpen={setOpenPanel} />
+                  ))}
+                </div>
+              </section>
+            ))}
+          </div>
+        </>
+      )}
 
       <Dialog open={openPanel !== null} onOpenChange={(o) => !o && setOpenPanel(null)}>
         <DialogContent className={cn("gap-3 p-0 sm:max-w-2xl max-h-[95vh] overflow-hidden flex flex-col", activePanel?.wide && "sm:max-w-5xl lg:max-w-6xl")}>
@@ -307,6 +455,7 @@ function AdminPage() {
               </DialogHeader>
 
               <div className="flex-1 overflow-y-auto px-5 pb-5">
+                {openPanel === "players" && <PlayerSheetSection onOpenPanel={(k) => setOpenPanel(k)} />}
                 {openPanel === "sessions" && (
                   <SessionsPanel
                     merged={merged}
