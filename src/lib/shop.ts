@@ -55,6 +55,26 @@ export async function listCosmeticCatalog(): Promise<ShopItem[]> {
   return data as unknown as ShopItem[];
 }
 
+/**
+ * Ids de cosméticos que ainda dá para conseguir: os vendidos sozinhos (ativos)
+ * e os que fazem parte de algum bundle (mesmo fora de rotação).
+ */
+export async function listObtainableCosmeticIds(): Promise<Set<string>> {
+  const { data, error } = await supabase
+    .from("shop_items")
+    .select("id, kind, active, payload")
+    .in("kind", ["bundle", "cosmetic"]);
+  const ids = new Set<string>();
+  if (error || !data) return ids;
+  for (const row of data as Array<{ id: string; kind: string; active: boolean; payload: { items?: unknown } | null }>) {
+    if (row.kind === "cosmetic" && row.active) ids.add(row.id);
+    if (row.kind === "bundle" && Array.isArray(row.payload?.items)) {
+      for (const id of row.payload.items) if (typeof id === "string") ids.add(id);
+    }
+  }
+  return ids;
+}
+
 /** Itens por id (inclui os inativos — ex.: itens que só existem dentro de bundles). */
 export async function listShopItemsByIds(ids: string[]): Promise<ShopItem[]> {
   if (ids.length === 0) return [];

@@ -1,5 +1,6 @@
 // Confirmação escancarada de compra — takeover estilo "unlock" de LoL.
 import { useEffect, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
 import { Check } from "lucide-react";
 import { ArlysIcon } from "@/components/StatChip";
 import { Button } from "@/components/ui/button";
@@ -13,6 +14,8 @@ export type PurchaseCelebration = {
   art?: string | null;
   accent?: string;
   message?: string;
+  /** Link para ver o item no inventário (ex.: /perfil?inv=overlay). */
+  inventoryHref?: string;
 };
 
 export function PurchaseSuccessOverlay({
@@ -23,6 +26,7 @@ export function PurchaseSuccessOverlay({
   onClose: () => void;
 }) {
   const [shown, setShown] = useState(false);
+  const router = useRouter();
 
   useEffect(() => {
     if (!data) {
@@ -30,10 +34,11 @@ export function PurchaseSuccessOverlay({
       return;
     }
     const t = setTimeout(() => setShown(true), 10);
-    const auto = setTimeout(onClose, 6000);
+    // Com atalho para o inventário, dá tempo de a pessoa decidir.
+    const auto = data.inventoryHref ? null : setTimeout(onClose, 6000);
     return () => {
       clearTimeout(t);
-      clearTimeout(auto);
+      if (auto) clearTimeout(auto);
     };
   }, [data, onClose]);
 
@@ -106,13 +111,28 @@ export function PurchaseSuccessOverlay({
           </span>
         </div>
 
-        <Button
-          onClick={onClose}
-          autoFocus
-          className="mt-6 w-full"
-        >
-          Continuar
-        </Button>
+        {data.inventoryHref ? (
+          <div className="mt-6 grid gap-2">
+            <Button
+              autoFocus
+              className="w-full"
+              onClick={() => {
+                const href = data.inventoryHref!;
+                onClose();
+                void router.navigate({ href });
+              }}
+            >
+              Ver no inventário
+            </Button>
+            <Button variant="ghost" className="w-full" onClick={onClose}>
+              Continuar comprando
+            </Button>
+          </div>
+        ) : (
+          <Button onClick={onClose} autoFocus className="mt-6 w-full">
+            Continuar
+          </Button>
+        )}
       </div>
     </div>
   );

@@ -558,6 +558,14 @@ function ShopPage() {
     setTimeout(() => setFlash(null), 2000);
   }
 
+  /** Onde ver o que acabou de comprar: o slot do cosmético, ou os itens novos do bundle. */
+  function inventoryHrefFor(u: UnifiedItem): string | undefined {
+    if (u.kind === "bundle") return "/perfil?inv=novo";
+    if (u.kind !== "cosmetic") return undefined;
+    const slot = (u.raw as ShopItem)?.payload?.slot;
+    return `/perfil?inv=${encodeURIComponent(typeof slot === "string" ? slot : "novo")}`;
+  }
+
   function celebrate(u: UnifiedItem, message: string) {
     const override = SHOP_ASSET_OVERRIDES[u.id] ?? BUNDLE_ASSET_OVERRIDES[u.id];
     setCelebration({
@@ -575,6 +583,7 @@ function ShopPage() {
       art: override?.art ?? null,
       accent: RARITY_META[u.rarity]?.ring,
       message,
+      inventoryHref: inventoryHrefFor(u),
     });
   }
 

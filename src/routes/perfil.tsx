@@ -1,6 +1,6 @@
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -48,7 +48,7 @@ import {
   setAvatarUrl,
   type CosmeticSlot,
 } from "@/lib/wallet-store";
-import { listCosmeticCatalog, type ShopItem } from "@/lib/shop";
+import { listCosmeticCatalog, listObtainableCosmeticIds, type ShopItem } from "@/lib/shop";
 import { useRank, TIER_LABEL, DIVISION_ROMAN, TIER_COLORS } from "@/lib/rank-store";
 import { RankEmblem } from "@/components/RankBadge";
 import { useStreak } from "@/lib/flashcards-store";
@@ -68,7 +68,7 @@ import { titleFromEquipped } from "@/lib/eclipse-cosmetics";
 import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
 import { TableSkinPreviewButton } from "@/components/review/TableSkinPreviewModal";
-import { CosmeticInventory } from "@/components/profile/CosmeticInventory";
+import { CosmeticWardrobe, type SlotGroup } from "@/components/profile/CosmeticWardrobe";
 import { Button } from "@/components/ui/button";
 import { ProfileActivityFeed } from "@/components/ProfileActivityFeed";
 import { FriendsList } from "@/components/profile/FriendsList";
@@ -169,12 +169,12 @@ const SLOT_META: Record<
   { label: string; hint: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }
 > = {
   nameplate: {
-    label: "Nameplate",
-    hint: "Banner colorido atrás do seu nome.",
+    label: "Coroa do avatar",
+    hint: "Enfeite em volta e no topo da sua foto.",
     icon: Palette,
   },
   decoration: {
-    label: "Decoração de avatar",
+    label: "Aura",
     hint: "Aura animada em volta da sua foto.",
     icon: Sparkles,
   },
@@ -189,7 +189,7 @@ const SLOT_META: Record<
     icon: Zap,
   },
   overlay: {
-    label: "Efeito sobre a capa",
+    label: "Efeito na capa",
     hint: "Efeito animado que aparece por cima da capa.",
     icon: Sparkles,
   },
@@ -268,6 +268,32 @@ const SLOT_ORDER: CosmeticSlot[] = [
   "charm",
   "player_card",
 ];
+
+/** Slots agrupados por onde o cosmético aparece. */
+const SLOT_GROUPS: SlotGroup[] = [
+  {
+    id: "perfil",
+    label: "Perfil",
+    where: "Aparece no seu perfil, no ranking e nos duelos.",
+    slots: ["nameplate", "decoration", "effect", "overlay", "veil", "title", "player_card", "companion", "badge"],
+    previewable: true,
+  },
+  {
+    id: "revisao",
+    label: "Revisão",
+    where: "Aparece enquanto você estuda e revisa cartas.",
+    slots: ["table", "enemy_seal", "deck_frame", "charm", "sound"],
+  },
+  {
+    id: "conquistas",
+    label: "Conquistas",
+    where: "Aparece quando você vence duelos ou mantém a sequência.",
+    slots: ["victory_splash", "streak_flame"],
+  },
+];
+
+/** Slots aposentados: não voltam mais em bundles. Só aparecem se você ainda tiver item neles. */
+const RETIRED_SLOTS = new Set<CosmeticSlot>(["streak_flame", "badge"]);
 
 
 // ---------- avatar with optional decoration ring ----------
@@ -352,13 +378,108 @@ function DiscordAvatar({
   );
 }
 
+/** Mini perfil do provador no celular (no computador o cartão do perfil fica ao lado). */
+function MiniProfilePreview({
+  name,
+  initial,
+  avatarUrl,
+  banner,
+  effectArt,
+  veilArt,
+  overlayKey,
+  overlayArt,
+  showSakura,
+  showCrimsonPetals,
+  showDecoration,
+  ring,
+  aura,
+  crownArt,
+  nameplateArt,
+  title,
+  playerCard,
+}: {
+  name: string;
+  initial: string;
+  avatarUrl?: string;
+  banner?: string;
+  effectArt?: string;
+  veilArt?: string;
+  overlayKey?: string;
+  overlayArt?: string;
+  showSakura: boolean;
+  showCrimsonPetals: boolean;
+  showDecoration: boolean;
+  ring: string;
+  aura: AuraProfile | null | undefined;
+  crownArt: ReturnType<typeof getCrownArt>;
+  nameplateArt?: string;
+  title: ReturnType<typeof titleFromEquipped>;
+  playerCard: ReturnType<typeof playerCardByKey> | null;
+}) {
+  return (
+    <div className="overflow-hidden rounded-xl border border-border bg-profile-base">
+      <div
+        className="relative h-[86px] overflow-hidden"
+        style={{ background: banner ?? "linear-gradient(135deg,#16121d 0%,#0d0a12 100%)" }}
+      >
+        {effectArt && <img src={effectArt} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />}
+        {veilArt && (
+          <img src={veilArt} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-60 mix-blend-screen" />
+        )}
+        {showSakura && <SakuraPetals density="normal" seed={19} withHalo />}
+        {isChristmasSnow(overlayKey) && <ChristmasSnow />}
+        <EquippedDynamicOverlay walletKey={overlayKey} />
+        {showCrimsonPetals && <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />}
+        {overlayArt && <img src={overlayArt} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-80" />}
+        <span className="absolute left-2 top-2 rounded-md bg-black/45 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-white/80">
+          Prévia
+        </span>
+      </div>
+      <div className="relative flex items-end gap-3 px-3 pb-3">
+        <div className="relative -mt-8 shrink-0 rounded-full p-1" style={{ background: "var(--profile-base)" }}>
+          <DiscordAvatar size={64} ring={ring} showDecoration={showDecoration} initial={initial} avatarUrl={avatarUrl} aura={aura} />
+          {crownArt ? <AvatarCrown crown={crownArt} size={64} /> : nameplateArt ? <NameplateTopCrown art={nameplateArt} size={64} /> : null}
+        </div>
+        <div className="min-w-0 flex-1 pb-0.5">
+          <p className="truncate text-[15px] font-bold text-white">{name}</p>
+          {title && (
+            <div className="mt-1 origin-left scale-90">
+              <CosmeticTitle theme={title} />
+            </div>
+          )}
+        </div>
+        {playerCard && (
+          <div className="shrink-0">
+            <PlayerCardTall card={playerCard} name={name} subtitle="Prévia" width={92} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ---------- page ----------
 function PerfilPage() {
   const profile = useCurrentProfile();
   const wallet = useWallet();
+  // Link vindo da loja ("Ver no inventário"): /perfil?inv=<slot> ou ?inv=novo.
+  const [invParam, setInvParam] = useState<string | null>(null);
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    setInvParam(new URLSearchParams(window.location.search).get("inv"));
+  }, []);
+  const clearInvParam = useCallback(() => {
+    setInvParam(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete("inv");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+  }, []);
   const rank = useRank();
   const streak = useStreak();
   const [items, setItems] = useState<ShopItem[] | null>(null);
+  const [obtainable, setObtainable] = useState<Set<string> | null>(null);
+  /** Item sendo provado no provador — o cartão do perfil mostra a prévia. */
+  const [tryOn, setTryOn] = useState<{ slot: CosmeticSlot; key: string } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<string | null>(null);
   const [bioDraft, setBioDraft] = useState("");
@@ -412,6 +533,7 @@ function PerfilPage() {
 
   useEffect(() => {
     listCosmeticCatalog().then(setItems);
+    listObtainableCosmeticIds().then(setObtainable);
   }, []);
 
   // Map key → ShopItem for lookups (accent, name, icon, price).
@@ -464,31 +586,60 @@ function PerfilPage() {
     }
   }
 
-  const cosmeticTitle = titleFromEquipped(wallet.equipped);
-  const playerCard = playerCardByKey(wallet.equipped.player_card);
-  const nameplate = equippedItem.nameplate;
-  const decoration = equippedItem.decoration;
-  const badge = equippedItem.badge;
-  const effect = equippedItem.effect;
-  const companion = companionFromEquipped(wallet.equipped);
+  // Visual mostrado no cartão do perfil: o equipado + o item em prova.
+  const look = useMemo<Partial<Record<CosmeticSlot, string>>>(
+    () => (tryOn ? { ...wallet.equipped, [tryOn.slot]: tryOn.key } : wallet.equipped),
+    [wallet.equipped, tryOn],
+  );
+  const lookItem: Partial<Record<CosmeticSlot, ShopItem>> = {};
+  for (const s of SLOT_ORDER) {
+    const key = look[s];
+    if (key) {
+      const it = byKey.get(key);
+      if (it) lookItem[s] = it;
+    }
+  }
+
+  // Slots que aparecem no provador: os que ainda vêm em bundles (ou à venda),
+  // mais qualquer um em que você ainda tenha item.
+  const wardrobeGroups = useMemo(() => {
+    const live = new Set<CosmeticSlot>();
+    if (obtainable && items) {
+      for (const it of items) if (obtainable.has(it.id)) live.add(slotOf(keyOf(it)));
+    }
+    return SLOT_GROUPS.map((g) => ({
+      ...g,
+      slots: g.slots.filter((sl) =>
+        ownedBySlot[sl].length > 0 || (!RETIRED_SLOTS.has(sl) && (!obtainable || !items || live.has(sl))),
+      ),
+    })).filter((g) => g.slots.length > 0);
+  }, [obtainable, items, ownedBySlot]);
+
+  const cosmeticTitle = titleFromEquipped(look);
+  const playerCard = playerCardByKey(look.player_card);
+  const nameplate = lookItem.nameplate;
+  const decoration = lookItem.decoration;
+  const badge = lookItem.badge;
+  const effect = lookItem.effect;
+  const companion = companionFromEquipped(look);
 
   // Curated art for each equipped slot (bundle-specific PNGs override the generic icon).
-  const nameplateArt = getEquippedArt(wallet.equipped.nameplate);
-  const crownArt = getCrownArt(wallet.equipped.nameplate);
-  const crownAccent = getCrownAccent(wallet.equipped.nameplate);
-  const auraProfile = auraProfileByKey(auraKeyFromEquipped(wallet.equipped));
+  const nameplateArt = getEquippedArt(look.nameplate);
+  const crownArt = getCrownArt(look.nameplate);
+  const crownAccent = getCrownAccent(look.nameplate);
+  const auraProfile = auraProfileByKey(auraKeyFromEquipped(look));
   // Aura com arte própria (Admin) desenha a arte no anel; o halo grande é só
   // para as artes curadas antigas (ex.: Natal).
-  const decorationArt = auraProfile?.art ? undefined : getEquippedArt(wallet.equipped.decoration);
-  const badgeArt = getEquippedArt(wallet.equipped.badge);
-  const effectArt = getEquippedArt(wallet.equipped.effect);
-  const veilArt = getEquippedArt(wallet.equipped.veil);
-  const overlayArt = getEquippedArt(wallet.equipped.overlay);
-  const veil = equippedItem.veil;
+  const decorationArt = auraProfile?.art ? undefined : getEquippedArt(look.decoration);
+  const badgeArt = getEquippedArt(look.badge);
+  const effectArt = getEquippedArt(look.effect);
+  const veilArt = getEquippedArt(look.veil);
+  const overlayArt = getEquippedArt(look.overlay);
+  const veil = lookItem.veil;
   // Chuva de Sakura vive no slot "overlay" — cai por cima da capa (effect).
-  const showSakura = wallet.equipped.overlay === "overlay:chuva_sakura";
+  const showSakura = look.overlay === "overlay:chuva_sakura";
   // Rosas do Crepúsculo — mesma mecânica, pétalas rubras (bundle Crepúsculo Carmesim).
-  const showCrimsonPetals = wallet.equipped.overlay === "overlay:rosas_crepusculo";
+  const showCrimsonPetals = look.overlay === "overlay:rosas_crepusculo";
   // A capa (effect) usa a imagem de fundo em cover, sem mix-blend.
   const hasCoverArt = !!effectArt;
 
@@ -633,12 +784,12 @@ function PerfilPage() {
             </>
           )}
           {showSakura && <SakuraPetals density="normal" seed={19} withHalo />}
-          {isChristmasSnow(wallet.equipped.overlay) && <ChristmasSnow />}
-          <EquippedDynamicOverlay walletKey={wallet.equipped.overlay} />
+          {isChristmasSnow(look.overlay) && <ChristmasSnow />}
+          <EquippedDynamicOverlay walletKey={look.overlay} />
           {showCrimsonPetals && (
             <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />
           )}
-          {overlayArt && !getDynamicCosmetic(wallet.equipped.overlay)?.config.overlay && !showSakura && !showCrimsonPetals && (
+          {overlayArt && !getDynamicCosmetic(look.overlay)?.config.overlay && !showSakura && !showCrimsonPetals && (
             <img
               src={overlayArt}
               alt=""
@@ -653,6 +804,13 @@ function PerfilPage() {
                 "linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0.15) 60%, transparent)",
             }}
           />
+
+          {tryOn && (
+            <div className="absolute left-4 top-4 z-10 flex items-center gap-1.5 rounded-md border border-violet-400/40 bg-violet-500/25 px-2.5 py-1 backdrop-blur-md">
+              <span className="h-1.5 w-1.5 rounded-full bg-violet-300" aria-hidden />
+              <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-100">Prévia</span>
+            </div>
+          )}
 
           {/* Status pill flutuante (top-right) */}
            <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-md border border-border bg-profile-base/80 px-2.5 py-1 backdrop-blur-md">
@@ -976,7 +1134,7 @@ function PerfilPage() {
               Meus cosméticos
             </h2>
             <p className="mt-0.5 text-[12px] text-muted-foreground">
-              Um item por slot. Toque num slot para abrir seu inventário e trocar.
+              Toque num item para provar e veja como fica antes de equipar.
             </p>
           </div>
           <Link
@@ -989,8 +1147,8 @@ function PerfilPage() {
           </Link>
         </div>
 
-        <CosmeticInventory
-          slotOrder={SLOT_ORDER}
+        <CosmeticWardrobe
+          groups={wardrobeGroups}
           slotMeta={SLOT_META}
           ownedBySlot={ownedBySlot}
           equippedItem={equippedItem}
@@ -1001,6 +1159,36 @@ function PerfilPage() {
           busy={busy}
           onEquip={handleEquip}
           onUnequip={handleUnequip}
+          tryOnKey={tryOn?.key ?? null}
+          onTryOn={(slot, key) => setTryOn(key ? { slot, key } : null)}
+          preview={
+            <MiniProfilePreview
+              name={profile?.name ?? "…"}
+              initial={initial}
+              avatarUrl={wallet.avatarUrl || undefined}
+              banner={showBanner ? heroPalette.gradient : undefined}
+              effectArt={effectArt}
+              veilArt={veilArt}
+              overlayKey={look.overlay}
+              overlayArt={
+                overlayArt && !getDynamicCosmetic(look.overlay)?.config.overlay && !showSakura && !showCrimsonPetals
+                  ? overlayArt
+                  : undefined
+              }
+              showSakura={showSakura}
+              showCrimsonPetals={showCrimsonPetals}
+              showDecoration={showDecoration}
+              ring={avatarRing}
+              aura={auraProfile}
+              crownArt={crownArt}
+              nameplateArt={nameplateArt}
+              title={cosmeticTitle}
+              playerCard={tryOn?.slot === "player_card" ? playerCard : null}
+            />
+          }
+          profileId={profile?.id ?? null}
+          initialSlot={invParam}
+          onInitialHandled={clearInvParam}
         />
       </section>
 
