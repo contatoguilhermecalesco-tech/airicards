@@ -84,6 +84,20 @@ const AURA_KINDS: { id: AuraKind; label: string }[] = [
   { id: "cosmic", label: "Cósmico" },
 ];
 
+/** Paletas prontas da aura: preenchem cor principal e secundária. */
+const AURA_PALETTES: { label: string; ring: string; secondary: string }[] = [
+  { label: "Algodão-doce", ring: "#ff8fb8", secondary: "#fff0f6" },
+  { label: "Morango", ring: "#ff4d6d", secondary: "#ffd6e0" },
+  { label: "Fogo", ring: "#f97316", secondary: "#fbbf24" },
+  { label: "Gelo", ring: "#93c5fd", secondary: "#e0f2fe" },
+  { label: "Neon", ring: "#f0abfc", secondary: "#22d3ee" },
+  { label: "Dourado", ring: "#fbbf24", secondary: "#fff7d6" },
+  { label: "Esmeralda", ring: "#34d399", secondary: "#a7f3d0" },
+  { label: "Galáxia", ring: "#a78bfa", secondary: "#22d3ee" },
+  { label: "Sangue", ring: "#e11d48", secondary: "#2a0a12" },
+  { label: "Sombra", ring: "#7c3aed", secondary: "#1e1b4b" },
+];
+
 const OVERLAY_KINDS: { id: OverlayKind; label: string }[] = [
   { id: "petals", label: "Pétalas" },
   { id: "paper", label: "Papel" },
@@ -160,6 +174,11 @@ export function CosmeticCreatorModal({
   const [auraSecondary, setAuraSecondary] = useState(c0.aura?.secondary ?? "#f0abfc");
   const [auraKind, setAuraKind] = useState<AuraKind>(c0.aura?.kind ?? "crystal");
   const [auraSpeed, setAuraSpeed] = useState<AuraSpeed>(c0.aura?.speed ?? "normal");
+  const [auraWidth, setAuraWidth] = useState(c0.aura?.width ?? 1);
+  const [auraGlow, setAuraGlow] = useState(c0.aura?.glow ?? 1);
+  const [auraArtMode, setAuraArtMode] = useState<"orbit" | "halo">(c0.aura?.artMode ?? "orbit");
+  const [auraArtCount, setAuraArtCount] = useState(c0.aura?.artCount ?? 4);
+  const [auraArtSize, setAuraArtSize] = useState(c0.aura?.artSize ?? 1);
 
   const [hit, setHit] = useState(c0.table?.hitAccent ?? "#34d399");
   const [miss, setMiss] = useState(c0.table?.missAccent ?? "#f43f5e");
@@ -222,7 +241,8 @@ export function CosmeticCreatorModal({
 
   const needsArt =
     slot === "nameplate" || slot === "table" || slot === "charm" || slot === "player_card";
-  const takesArt = needsArt || slot === "overlay" || slot === "enemy_seal" || slot === "deck_frame";
+  const takesArt =
+    needsArt || slot === "overlay" || slot === "enemy_seal" || slot === "deck_frame" || slot === "decoration";
   const artKind = slot === "table" || slot === "player_card" ? "wallpaper" : "transparent";
 
   async function handleFile(file: File | undefined) {
@@ -271,7 +291,17 @@ export function CosmeticCreatorModal({
       case "decoration":
         return {
           ...base,
-          aura: { ring: accent, secondary: auraSecondary, kind: auraKind, speed: auraSpeed },
+          aura: {
+            ring: accent,
+            secondary: auraSecondary,
+            kind: auraKind,
+            speed: auraSpeed,
+            width: auraWidth,
+            glow: auraGlow,
+            artMode: auraArtMode,
+            artCount: auraArtCount,
+            artSize: auraArtSize,
+          },
         };
       case "table":
         return { ...base, table: { hitAccent: hit, missAccent: miss } };
@@ -509,6 +539,8 @@ export function CosmeticCreatorModal({
                             ? "Opcional: uma partícula em PNG transparente"
                           : slot === "enemy_seal"
                             ? "Opcional: brasão em PNG transparente"
+                          : slot === "decoration"
+                            ? "Opcional: PNG transparente (ex.: coraçãozinho) que gira junto com a aura"
                             : slot === "deck_frame"
                               ? "Opcional: moldura quadrada em PNG, enfeites nos cantos (sem arte = borda na cor)"
                             : slot === "charm"
@@ -584,26 +616,120 @@ export function CosmeticCreatorModal({
                         value={auraSecondary}
                         onChange={setAuraSecondary}
                       />
-                      <label className="block">
+                      <div>
+                        <span className={LBL}>Paletas prontas</span>
+                        <div className="mt-1 flex flex-wrap gap-1.5">
+                          {AURA_PALETTES.map((p) => {
+                            const on = accent === p.ring && auraSecondary === p.secondary;
+                            return (
+                              <button
+                                key={p.label}
+                                type="button"
+                                title={p.label}
+                                aria-pressed={on}
+                                onClick={() => {
+                                  setAccent(p.ring);
+                                  setAuraSecondary(p.secondary);
+                                }}
+                                className={`flex items-center gap-1.5 rounded-full border py-1 pl-1 pr-2.5 text-[11px] transition ${
+                                  on
+                                    ? "border-primary/60 bg-primary/15 text-foreground"
+                                    : "border-white/10 bg-black/30 text-foreground/70 hover:text-foreground"
+                                }`}
+                              >
+                                <span
+                                  className="h-4 w-4 rounded-full"
+                                  style={{ background: `linear-gradient(135deg, ${p.ring} 50%, ${p.secondary} 50%)` }}
+                                />
+                                {p.label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                      <div>
                         <span className={LBL}>Movimento</span>
-                        <select
-                          value={auraKind}
-                          onChange={(e) => setAuraKind(e.target.value as AuraKind)}
-                          className={INPUT}
-                        >
+                        <div className="mt-1 grid grid-cols-3 gap-1.5">
                           {AURA_KINDS.map((k) => (
-                            <option key={k.id} value={k.id}>
+                            <button
+                              key={k.id}
+                              type="button"
+                              aria-pressed={auraKind === k.id}
+                              onClick={() => setAuraKind(k.id)}
+                              className={`flex flex-col items-center gap-1.5 rounded-2xl border px-1 pb-1.5 pt-2.5 text-[11px] transition ${
+                                auraKind === k.id
+                                  ? "border-primary/60 bg-primary/15 text-foreground"
+                                  : "border-white/10 bg-black/30 text-foreground/60 hover:text-foreground"
+                              }`}
+                            >
+                              <AuraRing
+                                size={40}
+                                profile={{ ring: accent, secondary: auraSecondary, kind: k.id, speed: auraSpeed }}
+                              >
+                                <span className="relative block h-[34px] w-[34px] rounded-full bg-gradient-to-br from-[#6d5bd0] to-[#2a2350]" />
+                              </AuraRing>
                               {k.label}
-                            </option>
+                            </button>
                           ))}
-                        </select>
-                      </label>
+                        </div>
+                      </div>
                       <Segmented
                         label="Velocidade"
                         value={auraSpeed}
                         options={SPEEDS}
                         onChange={(v) => setAuraSpeed(v as AuraSpeed)}
                       />
+                      <Slider
+                        label="Espessura do anel"
+                        value={auraWidth}
+                        min={0.5}
+                        max={3}
+                        step={0.1}
+                        onChange={setAuraWidth}
+                        format={(v) => (v === 1 ? "padrão" : `${v.toFixed(1)}×`)}
+                      />
+                      <Slider
+                        label="Brilho"
+                        value={auraGlow}
+                        min={0}
+                        max={2}
+                        step={0.1}
+                        onChange={setAuraGlow}
+                        format={(v) => (v === 0 ? "apagado" : v === 1 ? "padrão" : `${v.toFixed(1)}×`)}
+                      />
+                      {art && (
+                        <>
+                          <Segmented
+                            label="Arte da aura"
+                            value={auraArtMode}
+                            options={[
+                              { id: "orbit", label: "Orbitando o anel" },
+                              { id: "halo", label: "Girando atrás" },
+                            ]}
+                            onChange={(v) => setAuraArtMode(v as "orbit" | "halo")}
+                          />
+                          {auraArtMode === "orbit" && (
+                            <Slider
+                              label="Quantidade"
+                              value={auraArtCount}
+                              min={1}
+                              max={8}
+                              step={1}
+                              onChange={setAuraArtCount}
+                              format={(v) => String(v)}
+                            />
+                          )}
+                          <Slider
+                            label="Tamanho da arte"
+                            value={auraArtSize}
+                            min={0.4}
+                            max={2.5}
+                            step={0.1}
+                            onChange={setAuraArtSize}
+                            format={(v) => `${v.toFixed(1)}×`}
+                          />
+                        </>
+                      )}
                     </>
                   )}
 
@@ -945,8 +1071,8 @@ export function Preview({
   if (slot === "decoration") {
     return (
       <div className={box}>
-        <AuraRing size={120} profile={config.aura ?? null}>
-          <div className="grid h-[100px] w-[100px] place-items-center rounded-full bg-gradient-to-br from-[#6d5bd0] to-[#2a2350] text-3xl font-bold text-white/80">
+        <AuraRing size={120} profile={config.aura ? { ...config.aura, art } : null}>
+          <div className="relative grid h-[100px] w-[100px] place-items-center rounded-full bg-gradient-to-br from-[#6d5bd0] to-[#2a2350] text-3xl font-bold text-white/80">
             A
           </div>
         </AuraRing>

@@ -25,11 +25,25 @@ export type AuraKind =
   | "crystal"
   | "cosmic";
 
+export type AuraArtMode = "orbit" | "halo";
+
 export type AuraProfile = {
   ring: string;
   secondary?: string;
   kind: AuraKind;
   speed?: "slow" | "normal" | "fast";
+  /** Espessura do anel (1 = padrão; 0.5 fino … 3 grosso). */
+  width?: number;
+  /** Intensidade do brilho em volta (1 = padrão; 0 apagado … 2 forte). */
+  glow?: number;
+  /** Arte própria (PNG) desenhada junto com o anel. */
+  art?: string | null;
+  /** "orbit": cópias pequenas girando no anel; "halo": uma arte grande girando atrás. */
+  artMode?: AuraArtMode;
+  /** Quantas cópias orbitam (modo orbit). */
+  artCount?: number;
+  /** Tamanho da arte (1 = padrão). */
+  artSize?: number;
 };
 
 export const AURA_PROFILES: Record<string, AuraProfile> = {
@@ -95,8 +109,9 @@ export function auraProfileByKey(key: string | null | undefined): AuraProfile | 
   if (!key) return null;
   const curated = AURA_PROFILES[key];
   if (curated) return curated;
-  const aura = getDynamicCosmetic(`decoration:${key}`)?.config.aura;
-  return aura ? { ring: aura.ring, secondary: aura.secondary, kind: aura.kind, speed: aura.speed } : null;
+  const dyn = getDynamicCosmetic(`decoration:${key}`);
+  const aura = dyn?.config.aura;
+  return aura ? { ...aura, art: dyn?.artUrl ?? null } : null;
 }
 
 export function auraRingFromEquipped(

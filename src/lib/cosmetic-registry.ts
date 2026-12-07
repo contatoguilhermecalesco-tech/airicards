@@ -49,7 +49,17 @@ export type DynamicCosmeticConfig = {
   mode?: "hat" | "ring";
   hatFit?: HatFit;
   ringScale?: number;
-  aura?: { ring: string; secondary?: string; kind: AuraKind; speed?: AuraSpeed };
+  aura?: {
+    ring: string;
+    secondary?: string;
+    kind: AuraKind;
+    speed?: AuraSpeed;
+    width?: number;
+    glow?: number;
+    artMode?: "orbit" | "halo";
+    artCount?: number;
+    artSize?: number;
+  };
   table?: { hitAccent: string; missAccent: string };
   overlay?: {
     kind: OverlayKind;

@@ -775,7 +775,8 @@ function AuraAvatar({
   const showAura = !!ring;
   const inner = showAura ? size - 6 : size;
   const nameplateArt = getEquippedArt(wallet.equipped.nameplate);
-  const decorationArt = getEquippedArt(wallet.equipped.decoration);
+  // Auras do Admin com arte própria desenham a arte no próprio AuraRing.
+  const decorationArt = profile?.art ? undefined : getEquippedArt(wallet.equipped.decoration);
   const badgeArt = getEquippedArt(wallet.equipped.badge);
   // Adereço de topo (ex.: toquinha de Natal) apoia no arco do avatar; só as
   // molduras circulares ficam centralizadas em volta dele.
