@@ -1,4 +1,6 @@
 import { useMemo, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+import { ArrowRight, ExternalLink } from "lucide-react";
 
 /* ============================================================
    Riot-style patch notes renderer
@@ -10,8 +12,42 @@ import { useMemo, useState } from "react";
    - "=>" ou "->" ou "⇒" → seta entre valor antigo ⇒ novo
    - [NOVO] [REMOVIDO] [BUG] [AJUSTE] → tags coloridas inline
    - "---"              → divisor
+   - [texto](/carteira)  → link para uma aba do app (sozinho na linha vira botão)
    - Primeiro parágrafo antes de qualquer heading → pull-quote em serifa itálica
    ============================================================ */
+
+/** Abas do app que dá para linkar numa patch note. */
+export const APP_DESTINATIONS: Array<{ path: string; label: string }> = [
+  { path: "/carteira", label: "Carteira" },
+  { path: "/shop", label: "Loja" },
+  { path: "/perfil", label: "Meu perfil" },
+  { path: "/perfil?inv=novo", label: "Meus cosméticos" },
+  { path: "/inventory", label: "Power-ups" },
+  { path: "/library", label: "Biblioteca" },
+  { path: "/study", label: "Estudo" },
+  { path: "/review", label: "Revisão" },
+  { path: "/exam", label: "Simulado" },
+  { path: "/rank", label: "Rank" },
+  { path: "/duel", label: "Duelo" },
+  { path: "/desafios", label: "Desafios" },
+  { path: "/conquistas", label: "Conquistas" },
+  { path: "/streak", label: "Streak" },
+  { path: "/social", label: "Social" },
+  { path: "/marketplace", label: "Marketplace" },
+  { path: "/forja", label: "Forja" },
+  { path: "/novidades", label: "Novidades" },
+  { path: "/settings", label: "Configurações" },
+];
+
+/** Só aceita rotas do próprio app ("/algo") ou https — nada de javascript: etc. */
+export function safePatchHref(href: string): string | null {
+  const h = href.trim();
+  if (/^\/(?!\/)\S*$/.test(h)) return h;
+  if (/^https:\/\/\S+$/.test(h)) return h;
+  return null;
+}
+
+const LINK_RE = /\[([^\]\n]+)\]\(([^)\s]+)\)/g;
 
 type Block =
   | { type: "quote"; text: string }
@@ -20,6 +56,7 @@ type Block =
   | { type: "h3"; text: string }
   | { type: "ul"; items: string[] }
   | { type: "hr" }
+  | { type: "cta"; label: string; href: string }
   | { type: "img"; src: string; alt: string };
 
 function parseRiotBody(raw: string): Block[] {
@@ -72,6 +109,13 @@ function parseRiotBody(raw: string): Block[] {
       blocks.push({ type: "h3", text: line.replace(/^###\s+/, "") });
       continue;
     }
+    const cta = line.match(/^\[([^\]\n]+)\]\(([^)\s]+)\)$/);
+    if (cta && safePatchHref(cta[2])) {
+      flushPara();
+      flushList();
+      blocks.push({ type: "cta", label: cta[1], href: cta[2] });
+      continue;
+    }
     const im = line.match(/^!\[([^\]]*)\]\((https?:\/\/[^)\s]+)\)$/);
     if (im) {
       flushPara();
@@ -99,7 +143,70 @@ function parseRiotBody(raw: string): Block[] {
   return blocks;
 }
 
-function InlineRich({ text }: { text: string }) {
+/** Link: rota do app navega sem recarregar; https abre em nova aba. */
+function PatchLink({
+  href,
+  children,
+  className,
+  style,
+}: {
+  href: string;
+  children: React.ReactNode;
+  className?: string;
+  style?: React.CSSProperties;
+}) {
+  const router = useRouter();
+  if (href.startsWith("https://")) {
+    return (
+      <a href={href} target="_blank" rel="noopener noreferrer" className={className} style={style}>
+        {children}
+      </a>
+    );
+  }
+  return (
+    <a
+      href={href}
+      className={className}
+      style={style}
+      onClick={(e) => {
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+        e.preventDefault();
+        void router.navigate({ href });
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+function InlineRich({ text, accent }: { text: string; accent?: string }) {
+  const color = accent ?? "#c4b5fd";
+  const parts: React.ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  LINK_RE.lastIndex = 0;
+  while ((m = LINK_RE.exec(text)) !== null) {
+    const href = safePatchHref(m[2]);
+    if (!href) continue;
+    if (m.index > last) parts.push(<InlineTags key={"t" + last} text={text.slice(last, m.index)} />);
+    parts.push(
+      <PatchLink
+        key={"l" + m.index}
+        href={href}
+        className="font-semibold underline decoration-2 underline-offset-[3px] transition hover:opacity-80"
+        style={{ color, textDecorationColor: color + "66" }}
+      >
+        {m[1]}
+      </PatchLink>,
+    );
+    last = m.index + m[0].length;
+  }
+  if (parts.length === 0) return <InlineTags text={text} />;
+  if (last < text.length) parts.push(<InlineTags key={"t" + last} text={text.slice(last)} />);
+  return <>{parts}</>;
+}
+
+function InlineTags({ text }: { text: string }) {
   const tagRe = /\[(NOVO|REMOVIDO|BUG|NOVIDADE|AJUSTE|CONCEPT|ARTE|MOVIMENTO|SOM|PALETA)\]/gi;
   const parts: Array<{ kind: "text" | "tag"; value: string }> = [];
   let lastIndex = 0;
@@ -224,7 +331,7 @@ export function RiotPatchBody({
                     : "font-serif text-[17px] italic leading-[1.65] text-foreground/85 sm:text-[18.5px]"
                 }
               >
-                <InlineRich text={b.text} />
+                <InlineRich text={b.text} accent={accent} />
               </p>
             </div>
           );
@@ -267,6 +374,31 @@ export function RiotPatchBody({
         if (b.type === "hr") {
           return <hr key={i} className="border-white/10" />;
         }
+        if (b.type === "cta") {
+          const external = b.href.startsWith("https://");
+          const where = external
+            ? b.href.replace(/^https:\/\//, "")
+            : (APP_DESTINATIONS.find((d) => d.path === b.href)?.label ?? b.href);
+          return (
+            <PatchLink
+              key={i}
+              href={b.href}
+              className={"group flex w-full items-center gap-3 rounded-2xl border text-left transition hover:brightness-110 active:scale-[0.99] " + (compact ? "px-3.5 py-2.5" : "px-4 py-3.5 sm:px-5")}
+              style={{ borderColor: accent + "55", background: "linear-gradient(90deg, " + accent + "26, " + accent + "0d)" }}
+            >
+              <span className="min-w-0 flex-1">
+                <span className={"block font-semibold text-foreground " + (compact ? "text-[13px]" : "text-[15px]")}>{b.label}</span>
+                <span className="block truncate text-[11px] text-foreground/50">{where}</span>
+              </span>
+              <span
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full transition group-hover:translate-x-0.5"
+                style={{ background: accent, color: "#0b0b10" }}
+              >
+                {external ? <ExternalLink className="h-4 w-4" strokeWidth={2.5} /> : <ArrowRight className="h-4 w-4" strokeWidth={2.5} />}
+              </span>
+            </PatchLink>
+          );
+        }
         if (b.type === "ul") {
           return (
             <ul key={i} className="space-y-2 pl-1">
@@ -284,7 +416,7 @@ export function RiotPatchBody({
                     className="absolute left-0 top-[0.65em] h-1.5 w-1.5 rounded-full"
                     style={{ backgroundColor: accent }}
                   />
-                  <InlineRich text={item} />
+                  <InlineRich text={item} accent={accent} />
                 </li>
               ))}
             </ul>
@@ -299,7 +431,7 @@ export function RiotPatchBody({
                 : "text-[15px] leading-[1.75] text-foreground/75 sm:text-[16px]"
             }
           >
-            <InlineRich text={b.text} />
+            <InlineRich text={b.text} accent={accent} />
           </p>
         );
       })}
@@ -322,6 +454,10 @@ Um parágrafo curto contextualizando o que vem por aí neste patch.
 ### Duelo
 - [REMOVIDO] Botão "encerrar duelo" aparecia duplicado.
 - [BUG] Placar não atualizava ao vencer por WO.
+
+## Carteira
+Seus Arlys agora ficam na [Carteira](/carteira), com todo o histórico.
+[Abrir minha carteira](/carteira)
 
 ---
 

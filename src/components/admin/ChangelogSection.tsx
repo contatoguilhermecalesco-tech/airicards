@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import { PROFILE_IDS } from "@/lib/profile";
 import type { ProfileId } from "@/lib/social-store";
-import { ImagePlus } from "lucide-react";
+import { ImagePlus, Link2 } from "lucide-react";
 import { uploadConceptImage } from "@/lib/bundle-concepts-upload";
 
 /** Reduz a splash para JPEG ~1600px: carrega rápido e cabe na prévia do WhatsApp. */
@@ -36,7 +36,7 @@ import {
   type ChangelogEntry,
 } from "@/lib/changelog-store";
 import { generateChangelogEntry } from "@/lib/changelog-ai.functions";
-import { RiotPatchBody, RIOT_NOTES_PLACEHOLDER } from "@/lib/patch-notes";
+import { APP_DESTINATIONS, RiotPatchBody, RIOT_NOTES_PLACEHOLDER, safePatchHref } from "@/lib/patch-notes";
 import { NOTIFICATION_ICONS, resolveNotificationIcon, type NotificationIconKey } from "@/lib/notification-icons";
 
 const CHANGELOG_CATEGORIES: {
@@ -91,6 +91,38 @@ export function ChangelogSection() {
       const snippet = `\n\n![${caption.replace(/[\[\]]/g, "")}](${url})\n\n`;
       setNotes((n) => n.slice(0, pos) + snippet + n.slice(pos));
     } catch (e) { setErr((e as Error).message); } finally { setInlineBusy(false); }
+  }
+  // Link para uma aba do app (ex.: "Abrir minha carteira" → /carteira).
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [linkDest, setLinkDest] = useState(APP_DESTINATIONS[0].path);
+  const [linkCustom, setLinkCustom] = useState("");
+  const [linkLabel, setLinkLabel] = useState("");
+  const [linkAsButton, setLinkAsButton] = useState(true);
+  const linkHref = linkDest === "__custom" ? linkCustom.trim() : linkDest;
+  const linkDestLabel = APP_DESTINATIONS.find((d) => d.path === linkDest)?.label ?? "link";
+  const linkValid = !!safePatchHref(linkHref);
+  function insertLink() {
+    if (!linkValid) {
+      setErr("Endereço inválido: use uma aba do app (/carteira) ou um link https://.");
+      return;
+    }
+    const label = (linkLabel.trim() || (linkDest === "__custom" ? "Saiba mais" : "Abrir " + linkDestLabel.toLowerCase())).replace(/[\[\]]/g, "");
+    const md = "[" + label + "](" + linkHref + ")";
+    const el = notesRef.current;
+    const pos = el?.selectionStart ?? notes.length;
+    const before = notes.slice(0, pos);
+    const snippet = linkAsButton
+      ? "\n\n" + md + "\n\n"
+      : (before && !/\s$/.test(before) ? " " : "") + md;
+    setNotes((n) => n.slice(0, pos) + snippet + n.slice(pos));
+    setLinkOpen(false);
+    setLinkLabel("");
+    setErr(null);
+    requestAnimationFrame(() => {
+      el?.focus();
+      const at = pos + snippet.length;
+      el?.setSelectionRange(at, at);
+    });
   }
   async function onCover(f?: File) {
     if (!f) return;
@@ -439,6 +471,10 @@ export function ChangelogSection() {
               <li>
                 <code className="rounded bg-white/[0.06] px-1 py-[1px] text-foreground/80">[NOVO] [REMOVIDO] [BUG] [AJUSTE]</code>
               </li>
+              <li>
+                <code className="rounded bg-white/[0.06] px-1 py-[1px] text-foreground/80">[Abrir carteira](/carteira)</code>{" "}
+                link para uma aba (sozinho na linha vira botão)
+              </li>
             </ul>
           </div>
 
@@ -461,14 +497,91 @@ export function ChangelogSection() {
             <p className="mt-1 text-[10px] text-foreground/40">Ideal 16:9 (ex: 1920×1080). Aparece no topo da nota.</p>
           </div>
 
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="text-[10px] text-foreground/40">Imagens no texto: posicione o cursor e insira.</span>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] text-foreground/40">Imagens e links no texto: posicione o cursor e insira.</span>
+            <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setLinkOpen((v) => !v)}
+              aria-expanded={linkOpen}
+              className={"inline-flex min-h-[40px] items-center gap-2 rounded-xl border px-3 py-2 text-[12px] font-semibold " + (linkOpen ? "border-primary/60 bg-primary/10" : "border-white/10 bg-white/[0.04]")}
+            >
+              <Link2 className="h-4 w-4" />
+              Inserir link
+            </button>
             <button type="button" disabled={inlineBusy} onClick={() => inlineInput.current?.click()} className="inline-flex min-h-[40px] items-center gap-2 rounded-xl border border-white/10 bg-white/[0.04] px-3 py-2 text-[12px] font-semibold disabled:opacity-60">
               {inlineBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImagePlus className="h-4 w-4" />}
               {inlineBusy ? "Enviando…" : "Inserir imagem"}
             </button>
             <input ref={inlineInput} type="file" accept="image/*" hidden onChange={(e) => { onInlineImage(e.target.files?.[0]); e.target.value = ""; }} />
+            </div>
           </div>
+          {linkOpen && (
+            <div className="mb-2 space-y-2.5 rounded-2xl border border-primary/30 bg-primary/[0.06] p-3">
+              <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-foreground/60">Link para uma aba</p>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-[11px] text-foreground/55">Para onde leva</span>
+                  <select
+                    value={linkDest}
+                    onChange={(e) => setLinkDest(e.target.value)}
+                    className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-[13px] outline-none focus:border-primary/60"
+                  >
+                    {APP_DESTINATIONS.map((d) => (
+                      <option key={d.path} value={d.path}>
+                        {d.label} ({d.path})
+                      </option>
+                    ))}
+                    <option value="__custom">Outro endereço…</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-[11px] text-foreground/55">Texto do link</span>
+                  <input
+                    value={linkLabel}
+                    onChange={(e) => setLinkLabel(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        insertLink();
+                      }
+                    }}
+                    placeholder={linkDest === "__custom" ? "Saiba mais" : "Abrir " + linkDestLabel.toLowerCase()}
+                    className="w-full rounded-xl border border-white/10 bg-black/30 px-3 py-2 text-[13px] outline-none focus:border-primary/60"
+                  />
+                </label>
+              </div>
+              {linkDest === "__custom" && (
+                <input
+                  value={linkCustom}
+                  onChange={(e) => setLinkCustom(e.target.value)}
+                  placeholder="/study/reading ou https://..."
+                  className={"w-full rounded-xl border bg-black/30 px-3 py-2 text-[13px] outline-none focus:border-primary/60 " + (linkCustom && !linkValid ? "border-red-400/60" : "border-white/10")}
+                />
+              )}
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex gap-1 rounded-xl border border-white/10 bg-black/25 p-1 text-[12px] font-semibold">
+                  <button type="button" onClick={() => setLinkAsButton(true)} className={"rounded-lg px-3 py-1.5 " + (linkAsButton ? "bg-white/10 text-foreground" : "text-foreground/50")}>
+                    Botão
+                  </button>
+                  <button type="button" onClick={() => setLinkAsButton(false)} className={"rounded-lg px-3 py-1.5 " + (!linkAsButton ? "bg-white/10 text-foreground" : "text-foreground/50")}>
+                    Link no texto
+                  </button>
+                </div>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => setLinkOpen(false)} className="rounded-xl px-3 py-2 text-[12px] font-semibold text-foreground/60">
+                    Cancelar
+                  </button>
+                  <button type="button" onClick={insertLink} className="rounded-xl bg-primary px-4 py-2 text-[12px] font-semibold text-primary-foreground disabled:opacity-50" disabled={!linkValid}>
+                    Inserir
+                  </button>
+                </div>
+              </div>
+              <p className="text-[10px] text-foreground/45">
+                {linkAsButton ? "Vira um botão de destaque na nota, numa linha só." : "Fica no meio da frase, onde o cursor estiver."}
+              </p>
+            </div>
+          )}
           <textarea
             ref={notesRef}
             value={notes}
@@ -499,7 +612,16 @@ export function ChangelogSection() {
                   {activeMeta.label}
                 </span>
               </div>
-              <div className="max-h-[420px] overflow-y-auto px-4 py-4">
+              <div
+                className="max-h-[420px] overflow-y-auto px-4 py-4"
+                title="Na prévia os links não navegam, para não perder o rascunho."
+                onClickCapture={(e) => {
+                  if ((e.target as HTMLElement).closest("a")) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                  }
+                }}
+              >
                 <RiotPatchBody text={notes} accent={activeMeta.color} compact />
               </div>
             </div>
