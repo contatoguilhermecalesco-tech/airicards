@@ -1622,3 +1622,9 @@
 @media (prefers-reduced-motion: reduce) {
   .christmas-snowflake { animation: none; top: calc(var(--snow-left) * .8); }
 }
+
+/* Loja: folha de filtros sobe de baixo (celular) */
+@keyframes sheetUp {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}

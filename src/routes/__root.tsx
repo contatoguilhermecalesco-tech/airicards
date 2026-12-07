@@ -53,6 +53,9 @@ const StreakChangeOverlay = lazy(() =>
 const OnboardingTour = lazy(() =>
   import("../components/OnboardingTour").then((m) => ({ default: m.OnboardingTour })),
 );
+const ShopGiftClaimer = lazy(() =>
+  import("../components/shop/ShopGiftClaimer").then((m) => ({ default: m.ShopGiftClaimer })),
+);
 const GiftReceivedOverlay = lazy(() =>
   import("../components/GiftReceivedOverlay").then((m) => ({ default: m.GiftReceivedOverlay })),
 );
@@ -953,6 +956,7 @@ function RootComponent() {
             <StreakChangeOverlay />
             <OnboardingTour />
             <GiftReceivedOverlay />
+            <ShopGiftClaimer />
             <PokeOverlay />
           </Suspense>
         </div>

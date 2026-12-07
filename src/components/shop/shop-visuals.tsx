@@ -4,6 +4,7 @@ import { auraProfileByKey } from "@/lib/aura";
 import { AuraRing } from "@/components/AuraRing";
 import { useCurrentProfile, useViewerProfile } from "@/lib/profile";
 import { useProfileAvatar } from "@/lib/profile-avatars";
+import { DeckEmblem, PackEmblem, PowerupEmblem, hasPowerupEmblem } from "@/components/shop/ShopEmblems";
 import type { ShopItem } from "@/lib/shop";
 import {
   BookOpen,
@@ -548,14 +549,18 @@ export function PowerupCover({
   icon,
   height = "h-28",
   badge,
+  effect,
 }: {
   accent: string;
   icon: string;
   height?: string;
   badge?: string;
+  /** Efeito do power-up (escolhe o emblema ilustrado). */
+  effect?: string;
 }) {
   const p = powerupPalette(accent);
   const Icon = ICONS[icon] ?? Sparkles;
+  const emblem = hasPowerupEmblem(effect, icon);
   return (
     <div
       aria-hidden
@@ -612,7 +617,12 @@ export function PowerupCover({
         }}
       />
 
-      {/* central icon medallion */}
+      {/* emblema ilustrado (ou o ícone antigo, se não houver emblema) */}
+      {emblem ? (
+        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+          <PowerupEmblem effect={effect} icon={icon} c={{ light: p.spark, mid: p.ring, glow: p.halo }} size={72} />
+        </span>
+      ) : (
       <span
         className="absolute left-1/2 top-1/2 grid -translate-x-1/2 -translate-y-1/2 place-items-center rounded-2xl border text-white backdrop-blur"
         style={{
@@ -625,10 +635,11 @@ export function PowerupCover({
       >
         <Icon className="h-7 w-7" strokeWidth={2.1} style={{ color: p.ring }} />
       </span>
+      )}
 
       {/* accent tag top-left */}
       <span
-        className="absolute left-3 top-3 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur"
+        className="cover-kind-label absolute left-3 top-3 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur"
         style={{
           borderColor: `${p.ring}66`,
           background: "rgba(0,0,0,0.35)",
@@ -729,11 +740,14 @@ export function DeckCover({
   height = "h-28",
   cardCount,
   owner,
+  name,
 }: {
   accent: string;
   height?: string;
   cardCount?: number;
   owner?: string;
+  /** Nome do deck (escolhe o tema do emblema). */
+  name?: string;
 }) {
   const p = collectionPalette(accent);
   return (
@@ -763,34 +777,9 @@ export function DeckCover({
           filter: "blur(8px)",
         }}
       />
-      {[-14, 0, 14].map((rot, i) => (
-        <span
-          key={i}
-          aria-hidden
-          className="absolute left-1/2 top-1/2 rounded-lg border backdrop-blur"
-          style={{
-            width: 46,
-            height: 62,
-            transform: `translate(-50%,-50%) rotate(${rot}deg) translateY(-2px)`,
-            background: i === 1 ? "rgba(255,255,255,0.14)" : "rgba(0,0,0,0.35)",
-            borderColor: `${p.edge}${i === 1 ? "cc" : "55"}`,
-            boxShadow: i === 1 ? `0 6px 22px -4px ${p.glow}` : "none",
-          }}
-        >
-          <span
-            className="absolute left-1.5 right-1.5 top-2 h-[2px] rounded-full"
-            style={{ background: `${p.edge}aa` }}
-          />
-          <span
-            className="absolute left-1.5 top-5 h-[2px] w-6 rounded-full"
-            style={{ background: `${p.edge}66` }}
-          />
-          <span
-            className="absolute left-1.5 top-7 h-[2px] w-4 rounded-full"
-            style={{ background: `${p.edge}55` }}
-          />
-        </span>
-      ))}
+      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+        <DeckEmblem name={name} c={{ light: p.spark, mid: p.edge, glow: p.glow }} size={96} />
+      </span>
       <span
         aria-hidden
         className="cosmetic-shimmer pointer-events-none absolute inset-y-0 -left-1/3 w-1/3"
@@ -800,7 +789,7 @@ export function DeckCover({
         }}
       />
       <span
-        className="absolute left-3 top-3 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur"
+        className="cover-kind-label absolute left-3 top-3 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur"
         style={{ borderColor: `${p.edge}66`, background: "rgba(0,0,0,0.35)" }}
       >
         Deck · {p.tag}
@@ -829,10 +818,15 @@ export function PackCover({
   accent,
   height = "h-28",
   deckCount,
+  theme,
+  icon,
 }: {
   accent: string;
   height?: string;
   deckCount?: number;
+  /** Tema do pack (payload.theme) — escolhe o emblema. */
+  theme?: string;
+  icon?: string;
 }) {
   const p = collectionPalette(accent);
   return (
@@ -862,32 +856,8 @@ export function PackCover({
           filter: "blur(8px)",
         }}
       />
-      <span
-        className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-xl border"
-        style={{
-          width: 84,
-          height: 66,
-          background: "rgba(0,0,0,0.35)",
-          borderColor: `${p.edge}99`,
-          boxShadow: `0 10px 26px -6px ${p.glow}`,
-        }}
-      >
-        <span
-          className="absolute left-0 right-0 top-3 h-3 rounded-sm"
-          style={{ background: `${p.edge}55` }}
-        />
-        <span
-          className="absolute top-0 bottom-0 left-1/2 w-2 -translate-x-1/2"
-          style={{ background: `${p.edge}cc` }}
-        />
-        <span
-          className="absolute left-0 right-0 top-1/2 h-2 -translate-y-1/2"
-          style={{ background: `${p.edge}cc` }}
-        />
-        <span
-          className="absolute left-1/2 top-0 h-3 w-6 -translate-x-1/2 -translate-y-1/2 rounded-full"
-          style={{ background: p.edge, boxShadow: `0 0 10px ${p.glow}` }}
-        />
+      <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+        <PackEmblem theme={theme} icon={icon} c={{ light: p.spark, mid: p.edge, glow: p.glow }} size={100} />
       </span>
       {[0, 1, 2, 3].map((i) => (
         <span
@@ -911,7 +881,7 @@ export function PackCover({
         }}
       />
       <span
-        className="absolute left-3 top-3 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur"
+        className="cover-kind-label absolute left-3 top-3 rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/90 backdrop-blur"
         style={{ borderColor: `${p.edge}66`, background: "rgba(0,0,0,0.35)" }}
       >
         Pack · {p.tag}

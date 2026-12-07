@@ -35,6 +35,10 @@ export type WalletState = {
   activePowerup: string | null;
   bio: string;
   avatarUrl: string;
+  /** IDs de itens da loja marcados na lista de desejos. */
+  wishlist: string[];
+  /** IDs dos packs da loja já liberados (viram decks na biblioteca). */
+  packs: string[];
   loaded: boolean;
 };
 
@@ -47,6 +51,8 @@ const empty = (id = ""): WalletState => ({
   activePowerup: null,
   bio: "",
   avatarUrl: "",
+  wishlist: [],
+  packs: [],
   loaded: false,
 });
 
@@ -94,6 +100,8 @@ type WalletRow = {
     activePowerup?: string | null;
     bio?: string;
     avatarUrl?: string;
+    wishlist?: string[];
+    packs?: string[];
   } | null;
 };
 
@@ -129,6 +137,12 @@ function normalize(row: WalletRow, profileId: string): WalletState {
     activePowerup: typeof inv.activePowerup === "string" ? inv.activePowerup : null,
     bio: typeof inv.bio === "string" ? inv.bio : "",
     avatarUrl: typeof inv.avatarUrl === "string" ? inv.avatarUrl : "",
+    wishlist: Array.isArray(inv.wishlist)
+      ? inv.wishlist.filter((x): x is string => typeof x === "string")
+      : [],
+    packs: Array.isArray(inv.packs)
+      ? inv.packs.filter((x): x is string => typeof x === "string")
+      : [],
     loaded: true,
   };
 }
@@ -189,6 +203,8 @@ async function persist() {
         activePowerup: state.activePowerup,
         bio: state.bio,
         avatarUrl: state.avatarUrl,
+        wishlist: state.wishlist,
+        packs: state.packs,
       },
     })
     .eq("profile_id", currentProfileId);
@@ -197,6 +213,24 @@ async function persist() {
 export async function setBio(bio: string) {
   if (!currentProfileId) return;
   state.bio = bio.slice(0, 180);
+  emit();
+  await persist();
+}
+
+/** Marca/desmarca um item da loja na lista de desejos. */
+export async function toggleWishlist(itemId: string) {
+  if (!currentProfileId) return;
+  state.wishlist = state.wishlist.includes(itemId)
+    ? state.wishlist.filter((x) => x !== itemId)
+    : [...state.wishlist, itemId].slice(-60);
+  emit();
+  await persist();
+}
+
+/** Registra que o pack já foi entregue como deck. */
+export async function markPackOwned(itemId: string) {
+  if (!currentProfileId || state.packs.includes(itemId)) return;
+  state.packs = [...state.packs, itemId];
   emit();
   await persist();
 }
@@ -224,6 +258,14 @@ export async function spend(amount: number): Promise<boolean> {
   emit();
   await persist();
   return true;
+}
+
+/** Devolve Arlys sem disparar o aviso de "ganhou" (ex.: envio que falhou). */
+export async function refundCrystals(amount: number) {
+  if (!currentProfileId || amount <= 0) return;
+  state.crystals += Math.floor(amount);
+  emit();
+  await persist();
 }
 
 export async function grantCosmetic(key: string) {

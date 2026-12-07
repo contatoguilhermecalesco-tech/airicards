@@ -1,6 +1,12 @@
 // Loja airi ✦ — catálogo de decks pagos, packs, cosméticos e power-ups.
 import { supabase } from "@/integrations/supabase/client";
-import { getWallet, spend, grantCosmetic, grantPowerup } from "@/lib/wallet-store";
+import {
+  getWallet,
+  spend,
+  grantCosmetic,
+  grantPowerup,
+  refundCrystals,
+} from "@/lib/wallet-store";
 import { importPublishedDeck, type PublishedDeckRow } from "@/lib/marketplace";
 import { markFirstBundlePurchased } from "@/lib/daily-challenges";
 import { readPromo } from "@/lib/shop-promo";
@@ -33,6 +39,14 @@ export async function listShopItems(): Promise<ShopItem[]> {
     const promo = readPromo(it.price, it.payload);
     return promo ? { ...it, price: promo.price, payload: { ...it.payload, promoResolved: promo } } : it;
   });
+}
+
+/** Itens por id (inclui os inativos — ex.: itens que só existem dentro de bundles). */
+export async function listShopItemsByIds(ids: string[]): Promise<ShopItem[]> {
+  if (ids.length === 0) return [];
+  const { data, error } = await supabase.from("shop_items").select("*").in("id", ids);
+  if (error || !data) return [];
+  return data as unknown as ShopItem[];
 }
 
 // Admin-only: returns every item, active or not.
@@ -101,8 +115,22 @@ async function logPurchase(row: {
   await supabase.from("shop_purchases").insert(row as never);
 }
 
+export { cosmeticKeyOfItem, shortLabel, quoteBundle, type BundleQuote } from "./bundle-quote";
+import { cosmeticKeyOfItem, quoteBundle } from "./bundle-quote";
+import { grantPackDeck, ownsPack, packHasDeck } from "./pack-grant";
+
 export async function buyShopItem(profileId: string, item: ShopItem): Promise<BuyResult> {
   const wallet = getWallet();
+  let price = item.price;
+  let bundleContents: ShopItem[] | null = null;
+  if (item.kind === "bundle") {
+    bundleContents = await getBundleContents(item);
+    const q = quoteBundle(item, bundleContents, (c) =>
+      c.kind === "pack" ? ownsPack(c.id) : wallet.cosmetics.includes(cosmeticKeyOfItem(c)),
+    );
+    if (q.total > 0 && q.missing === 0) return { ok: false, reason: "already_owned" };
+    price = q.price;
+  }
 
   if (item.kind === "cosmetic") {
     const key = String(item.payload.key ?? item.id);
@@ -111,12 +139,22 @@ export async function buyShopItem(profileId: string, item: ShopItem): Promise<Bu
     if (wallet.cosmetics.includes(full)) return { ok: false, reason: "already_owned" };
   }
 
-  if (wallet.crystals < item.price) return { ok: false, reason: "insufficient" };
-  const ok = await spend(item.price);
+  if (item.kind === "pack") {
+    // Pack sem conteúdo nunca é cobrado.
+    if (!packHasDeck(item)) return { ok: false, reason: "error" };
+    if (ownsPack(item.id)) return { ok: false, reason: "already_owned" };
+  }
+
+  if (wallet.crystals < price) return { ok: false, reason: "insufficient" };
+  const ok = await spend(price);
   if (!ok) return { ok: false, reason: "insufficient" };
 
+  let deckId: string | null = null;
   try {
-    if (item.kind === "cosmetic") {
+    if (item.kind === "pack") {
+      deckId = await grantPackDeck(item);
+      if (!deckId) throw new Error("pack_not_granted");
+    } else if (item.kind === "cosmetic") {
       const key = String(item.payload.key ?? item.id);
       const slot = String(item.payload.slot ?? "cosmetic");
       await grantCosmetic(`${slot}:${key}`);
@@ -126,7 +164,7 @@ export async function buyShopItem(profileId: string, item: ShopItem): Promise<Bu
       await grantPowerup(effect, uses);
     } else if (item.kind === "bundle") {
       // Grant every contained item at once — bundle price is charged once above.
-      const contained = await getBundleContents(item);
+      const contained = bundleContents ?? (await getBundleContents(item));
       for (const child of contained) {
         try {
           if (child.kind === "cosmetic") {
@@ -140,6 +178,8 @@ export async function buyShopItem(profileId: string, item: ShopItem): Promise<Bu
             const effect = String(child.payload.effect ?? child.id);
             const uses = Number(child.payload.uses ?? 1) || 1;
             await grantPowerup(effect, uses);
+          } else if (child.kind === "pack") {
+            await grantPackDeck(child);
           }
         } catch {
           // best-effort per child
@@ -152,15 +192,16 @@ export async function buyShopItem(profileId: string, item: ShopItem): Promise<Bu
       buyer_profile_id: profileId,
       item_kind: item.kind,
       item_id: item.id,
-      price_paid: item.price,
+      price_paid: price,
       payload: item.payload,
     });
     return {
       ok: true,
       kind: item.kind,
+      ...(deckId ? { deckId } : {}),
       message:
         item.kind === "pack"
-          ? "Pack liberado — em breve na sua biblioteca."
+          ? "Pack liberado — o deck já está na sua biblioteca."
           : item.kind === "cosmetic"
             ? "Item cosmético desbloqueado."
             : item.kind === "bundle"
@@ -168,6 +209,8 @@ export async function buyShopItem(profileId: string, item: ShopItem): Promise<Bu
               : "Power-up adicionado ao inventário.",
     };
   } catch {
+    // Nada foi entregue: devolve os Arlys cobrados.
+    if (item.kind === "pack" && price > 0) await refundCrystals(price);
     return { ok: false, reason: "error" };
   }
 }

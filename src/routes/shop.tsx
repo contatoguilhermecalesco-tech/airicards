@@ -23,14 +23,27 @@ import {
   Swords,
   Trophy,
   X,
+  Heart,
 } from "lucide-react";
-import { useCurrentProfile } from "@/lib/profile";
+import { PROFILES, useCurrentProfile } from "@/lib/profile";
 import { useWallet, loadWallet, getWallet } from "@/lib/wallet-store";
+import { useFriendInventories } from "@/lib/friend-inventory";
+import { WishlistButton } from "@/components/shop/WishlistButton";
+import { FriendsWearing } from "@/components/shop/FriendsWearing";
+import { ShopGiftDialog } from "@/components/shop/ShopGiftDialog";
+import { ShopCard } from "@/components/shop/ShopCard";
+import { ShopFilterSheet, ShopToolbar } from "@/components/shop/ShopToolbar";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
 import {
   buyPublishedDeck,
   buyShopItem,
   listShopItems,
+  listShopItemsByIds,
   isChromaItem,
+  bundleItemIds,
+  cosmeticKeyOfItem,
+  quoteBundle,
+  shortLabel,
   type ShopItem,
 } from "@/lib/shop";
 import { listPublishedDecks, type PublishedDeckRow } from "@/lib/marketplace";
@@ -138,6 +151,10 @@ type UnifiedItem = {
   createdAt: number;
   raw: ShopItem | PublishedDeckRow;
   promo?: ShopPromo | null;
+  /** Preço cheio quando o bundle sai mais barato por já ter parte dos itens. */
+  fullPrice?: number;
+  /** Itens do bundle que a pessoa já tem. */
+  ownedInBundle?: number;
   bundleItems?: string[]; // for future bundle payloads
   owner?: string; // decks
   isBundled?: boolean; // Se pertence a algum bundle e deve ser omitido da listagem geral
@@ -146,11 +163,16 @@ type UnifiedItem = {
 const CATEGORIES: { id: Category; label: string; icon: React.ComponentType<{ className?: string; strokeWidth?: number }> }[] = [
   { id: "all", label: "Todos", icon: Sparkles },
   { id: "decks", label: "Decks", icon: BookOpen },
-  { id: "pack", label: "Packs", icon: Package },
   { id: "cosmetic", label: "Cosméticos", icon: Palette },
   { id: "powerup", label: "Power-ups", icon: Shield },
   { id: "bundle", label: "Bundles", icon: Crown },
 ];
+
+/** Packs temáticos viram decks na biblioteca, então ficam na aba Decks. */
+function inCategory(u: { kind: string }, c: Category): boolean {
+  if (c === "decks") return u.kind === "decks" || u.kind === "pack";
+  return u.kind === c;
+}
 
 const SORTS: { id: SortMode; label: string }[] = [
   { id: "featured", label: "Destaques" },
@@ -168,6 +190,9 @@ function ShopPage() {
   const router = useRouter();
 
   const [items, setItems] = useState<ShopItem[] | null>(null);
+  // Itens que só existem dentro de bundles costumam estar inativos e não vêm
+  // em listShopItems — sem eles a loja não sabe o que você já tem do bundle.
+  const [bundleKids, setBundleKids] = useState<ShopItem[]>([]);
   const [decks, setDecks] = useState<PublishedDeckRow[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ kind: "ok" | "err"; msg: string } | null>(null);
@@ -184,8 +209,24 @@ function ShopPage() {
   const [rarityFilter, setRarityFilter] = useState<Rarity | "all">("all");
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<SortMode>("featured");
-  const [view, setView] = useState<ViewMode>("vitrine");
+  const [view, setViewState] = useState<ViewMode>(() => {
+    if (typeof window === "undefined") return "grid";
+    const saved = localStorage.getItem("airi.shop.view");
+    return saved === "grid" || saved === "list" || saved === "vitrine" ? saved : "grid";
+  });
+  const setView = (v: ViewMode) => {
+    setViewState(v);
+    try {
+      localStorage.setItem("airi.shop.view", v);
+    } catch {
+      /* ignore */
+    }
+  };
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [affordableOnly, setAffordableOnly] = useState(false);
+  const [wishOnly, setWishOnly] = useState(false);
+  const [giftItem, setGiftItem] = useState<ShopItem | null>(null);
+  const friendInvs = useFriendInventories(profile?.id);
 
   useEffect(() => {
     if (profile) void loadWallet(profile.id);
@@ -196,6 +237,22 @@ function ShopPage() {
     listPublishedDecks().then(setDecks);
     listActiveFeaturedSlots().then(setFeaturedSlots).catch(() => setFeaturedSlots([]));
   }, []);
+
+  useEffect(() => {
+    if (!items) return;
+    const have = new Set(items.map((it) => it.id));
+    const missing = [
+      ...new Set(items.filter((it) => it.kind === "bundle").flatMap((it) => bundleItemIds(it))),
+    ].filter((id) => !have.has(id));
+    let alive = true;
+    void listShopItemsByIds(missing).then((r) => alive && setBundleKids(r));
+    return () => {
+      alive = false;
+    };
+  }, [items]);
+
+  /** Todos os itens conhecidos (ativos + itens internos de bundles). */
+  const allItems = useMemo(() => [...(items ?? []), ...bundleKids], [items, bundleKids]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -230,9 +287,28 @@ function ShopPage() {
       if (Array.isArray(arr)) arr.forEach((x) => typeof x === "string" && bundledIds.add(x));
     });
 
+    const byId = new Map(allItems.map((it) => [it.id, it]));
+    const ownsKey = new Set(wallet.cosmetics);
     const list: UnifiedItem[] = [];
     (items ?? []).forEach((it) => {
       const kind = (it.kind as UnifiedItem["kind"]) ?? "pack";
+      // Bundle: paga só pelos itens que ainda faltam.
+      let price = it.price;
+      let fullPrice: number | undefined;
+      let ownedInBundle: number | undefined;
+      if (it.kind === "bundle") {
+        const children = bundleItemIds(it)
+          .map((id) => byId.get(id))
+          .filter((x): x is ShopItem => Boolean(x));
+        const q = quoteBundle(it, children, (c) =>
+          c.kind === "pack" ? wallet.packs.includes(c.id) : ownsKey.has(cosmeticKeyOfItem(c)),
+        );
+        if (q.owned > 0 && q.missing > 0) {
+          price = q.price;
+          fullPrice = q.full;
+          ownedInBundle = q.owned;
+        }
+      }
       if (it.active === false) return; // bundles ocultos vêm só para o filtro acima
       // Cromas aparecem só dentro da prévia do item original.
       if (isChromaItem(it)) return;
@@ -245,7 +321,9 @@ function ShopPage() {
         kind,
         name: it.name,
         description: it.description,
-        price: it.price,
+        price,
+        fullPrice,
+        ownedInBundle,
         accent: it.accent,
         icon: it.icon,
         rarity: rarityOfItem(it),
@@ -276,7 +354,7 @@ function ShopPage() {
         });
       });
     return list;
-  }, [items, decks]);
+  }, [items, decks, wallet.cosmetics, wallet.packs, allItems]);
 
   /* ---------------------- Filter + sort ---------------------- */
 
@@ -285,9 +363,10 @@ function ShopPage() {
     let list = unified.filter((u) => {
       // Itens que pertencem a bundles não aparecem soltos na loja, a menos que
       // o usuário esteja filtrando especificamente por essa categoria ou pesquisando.
-      if (!needle && category === "all" && u.isBundled) return false;
+      if (!needle && category === "all" && u.isBundled && !wishOnly) return false;
+      if (wishOnly && !wallet.wishlist.includes(u.id)) return false;
 
-      if (category !== "all" && u.kind !== category) return false;
+      if (category !== "all" && !inCategory(u, category)) return false;
       // Raridade só se aplica a cosméticos e bundles.
       if (
         rarityFilter !== "all" &&
@@ -323,7 +402,23 @@ function ShopPage() {
         });
     }
     return list;
-  }, [unified, category, rarityFilter, affordableOnly, q, sort, wallet.crystals]);
+  }, [unified, category, rarityFilter, affordableOnly, wishOnly, q, sort, wallet.crystals, wallet.wishlist]);
+
+  /** Abas com a quantidade de itens de cada categoria. */
+  const categoryTabs = useMemo(
+    () =>
+      CATEGORIES.map((c) => ({
+        ...c,
+        count:
+          c.id === "all"
+            ? 0
+            : unified.filter((u) => inCategory(u, c.id) && (!u.isBundled || c.id === "bundle")).length,
+      })).filter((c) => c.id === "all" || c.count > 0 || c.id === category),
+    [unified, category],
+  );
+
+  const activeFilterCount =
+    (rarityFilter !== "all" ? 1 : 0) + (affordableOnly ? 1 : 0) + (sort !== "featured" ? 1 : 0);
 
   /* ---------------------- Featured for hero ---------------------- */
 
@@ -409,13 +504,46 @@ function ShopPage() {
 
   const ownedIds = useMemo(() => {
     const s = new Set<string>();
-    for (const it of items ?? []) {
+    for (const it of allItems) {
+      if (it.kind === "pack") {
+        if (wallet.packs.includes(it.id)) s.add(it.id);
+        continue;
+      }
       if (it.kind !== "cosmetic") continue;
       const key = `${String(it.payload.slot ?? "cosmetic")}:${String(it.payload.key ?? it.id)}`;
       if (wallet.cosmetics.includes(key)) s.add(it.id);
     }
     return s;
-  }, [items, wallet.cosmetics]);
+  }, [allItems, wallet.cosmetics, wallet.packs]);
+
+  /* ---------------------- Amigos + lista de desejos ---------------------- */
+
+  /** Quem (dos amigos) está usando cada item da loja agora. */
+  const wornBy = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const it of allItems) {
+      if (it.kind !== "cosmetic") continue;
+      const key = cosmeticKeyOfItem(it);
+      const ids = Object.entries(friendInvs)
+        .filter(([, inv]) => Object.values(inv.equipped).includes(key))
+        .map(([id]) => id);
+      if (ids.length) m.set(it.id, ids);
+    }
+    return m;
+  }, [allItems, friendInvs]);
+
+  /** Itens da lista de desejos que já cabem no saldo. */
+  const wishReady = useMemo(
+    () =>
+      unified.filter(
+        (u) =>
+          wallet.wishlist.includes(u.id) &&
+          !ownedIds.has(u.id) &&
+          u.price > 0 &&
+          u.price <= wallet.crystals,
+      ),
+    [unified, wallet.wishlist, wallet.crystals, ownedIds],
+  );
 
   /* ---------------------- Handlers ---------------------- */
 
@@ -435,9 +563,7 @@ function ShopPage() {
             ? "Cosmético"
             : u.kind === "powerup"
               ? "Power-up"
-              : u.kind === "decks"
-                ? "Deck"
-                : "Pack",
+              : "Deck",
       price: u.price,
       balance: Math.max(0, getWallet().crystals),
       art: override?.art ?? null,
@@ -474,6 +600,11 @@ function ShopPage() {
       celebrate(u, r.message);
       // Recarregar carteira para atualizar visualmente
       void loadWallet(profile.id);
+      // Pack vira deck: leva direto para ele na biblioteca.
+      if (r.deckId) {
+        const id = r.deckId;
+        setTimeout(() => router.navigate({ to: `/library/${id}` }), 700);
+      }
     } else {
       toast(
         "err",
@@ -486,25 +617,30 @@ function ShopPage() {
     }
   }
 
+  /** Item interno de bundle (não listado sozinho) no formato da loja. */
+  function toUnified(item: ShopItem): UnifiedItem {
+    return {
+      id: item.id,
+      kind: (item.kind as UnifiedItem["kind"]) ?? "cosmetic",
+      name: item.name,
+      description: item.description,
+      price: item.price,
+      accent: item.accent,
+      icon: item.icon,
+      rarity: rarityOfItem(item),
+      createdAt: 0,
+      raw: item,
+      isBundled: true,
+    };
+  }
+
   async function handleBuyItemFromBundle(item: ShopItem) {
     if (!profile || busy) return;
     setBusy(item.id);
     const r = await buyShopItem(profile.id, item);
     setBusy(null);
     if (r.ok) {
-      const u: UnifiedItem = {
-        id: item.id,
-        kind: (item.kind as UnifiedItem["kind"]) ?? "cosmetic",
-        name: item.name,
-        description: item.description,
-        price: item.price,
-        accent: item.accent,
-        icon: item.icon,
-        rarity: rarityOfItem(item),
-        createdAt: 0,
-        raw: item,
-        isBundled: true,
-      };
+      const u = toUnified(item);
       celebrate(u, r.message);
       void loadWallet(profile.id);
     } else {
@@ -594,25 +730,22 @@ function ShopPage() {
         <AiriShopMascot balance={wallet.crystals} blackFriday={resolveShopMascotVariant(appSettings.shop_mascot, unified.some((u) => u.promo?.type === "black")) === "black"} />
       )}
 
-      {/* Category tabs — estilo cliente de jogo */}
-      <nav className="mb-4 flex gap-0.5 overflow-x-auto border-b border-shop-gold/20">
-        {CATEGORIES.map((c) => {
-          const active = category === c.id;
-          return (
-            <button
-              key={c.id}
-              onClick={() => setCategory(c.id)}
-              className={`shop-title relative shrink-0 px-3 py-2.5 text-[12px] font-bold uppercase transition ${
-                active
-                  ? "shop-tab-active text-shop-parchment"
-                  : "text-shop-parchment/50 hover:text-shop-parchment/85"
-              }`}
-            >
-              {c.label}
-            </button>
-          );
-        })}
-      </nav>
+      {/* Navegação fixa: abas + busca + desejos + filtros */}
+      <ShopToolbar
+        categories={categoryTabs}
+        category={category}
+        onCategory={(c) => {
+          setCategory(c);
+          if (c !== "all" && c !== "cosmetic" && c !== "bundle") setRarityFilter("all");
+        }}
+        q={q}
+        onQ={setQ}
+        wishOnly={wishOnly}
+        onWishOnly={setWishOnly}
+        wishCount={wallet.wishlist.length}
+        activeFilters={activeFilterCount}
+        onOpenFilters={() => setFiltersOpen(true)}
+      />
 
       {/* Vitrine hero */}
       {!loading && featured.length > 0 && category === "all" && (
@@ -625,79 +758,64 @@ function ShopPage() {
         />
       )}
 
-      {/* Search + sort + view */}
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <label className="relative flex min-w-0 flex-1 items-center">
-          <Search
-            className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground"
-            strokeWidth={2.25}
-          />
-          <input
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder="Buscar por nome, descrição ou criador…"
-            className="w-full rounded-full border border-white/10 bg-white/[0.04] py-2.5 pl-10 pr-4 text-sm outline-none transition placeholder:text-muted-foreground/70 focus:border-primary/40 focus:bg-white/[0.06]"
-          />
-        </label>
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value as SortMode)}
-          className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-2 text-xs font-semibold outline-none transition hover:bg-white/[0.06]"
-        >
-          {SORTS.map((s) => (
-            <option key={s.id} value={s.id} className="bg-[oklch(0.14_0.02_285)]">
-              {s.label}
-            </option>
-          ))}
-        </select>
-        <div className="inline-flex rounded-full border border-white/10 bg-white/[0.04] p-0.5 text-xs font-medium">
-          {(
-            [
-              { id: "vitrine" as const, icon: Sparkles, label: "Vitrine" },
-              { id: "grid" as const, icon: LayoutGrid, label: "Grid" },
-              { id: "list" as const, icon: List, label: "Lista" },
-            ]
-          ).map((v) => {
-            const Icon = v.icon;
-            const active = view === v.id;
-            return (
-              <button
-                key={v.id}
-                onClick={() => setView(v.id)}
-                aria-label={v.label}
-                title={v.label}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 transition ${
-                  active
-                    ? "bg-primary text-primary-foreground"
-                    : "text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <Icon className="h-3.5 w-3.5" strokeWidth={2.5} />
-                <span className="hidden sm:inline">{v.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
+      {/* Abaixo da vitrine: o que os amigos estão usando */}
+      {!loading && category === "all" && items && (
+        <FriendsWearing
+          items={allItems}
+          invs={friendInvs}
+          onOpen={(it) => handlePreview(unified.find((x) => x.id === it.id) ?? toUnified(it))}
+        />
+      )}
 
-      {/* Rarity chips + affordable */}
-      <div className="mb-5 flex flex-wrap items-center gap-2">
-        {(category === "all" || category === "cosmetic" || category === "bundle") && (
-          <RarityFilter value={rarityFilter} onChange={setRarityFilter} />
-        )}
-        <button
-          type="button"
-          onClick={() => setAffordableOnly((v) => !v)}
-          className={`ml-auto inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition ${
-            affordableOnly
-              ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-200"
-              : "border-white/10 bg-white/[0.04] text-muted-foreground hover:text-foreground"
-          }`}
+      {/* Resumo: quantos itens + filtros ativos (toque para limpar) */}
+      {!loading && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5">
+          <p className="mr-1 text-[12px] font-medium text-muted-foreground">
+            {filtered.length} {filtered.length === 1 ? "item" : "itens"}
+          </p>
+          {wishOnly && (
+            <FilterTag onClear={() => setWishOnly(false)}>Lista de desejos</FilterTag>
+          )}
+          {rarityFilter !== "all" && (
+            <FilterTag onClear={() => setRarityFilter("all")}>{RARITY_META[rarityFilter].label}</FilterTag>
+          )}
+          {affordableOnly && (
+            <FilterTag onClear={() => setAffordableOnly(false)}>Posso comprar</FilterTag>
+          )}
+          {sort !== "featured" && (
+            <FilterTag onClear={() => setSort("featured")}>
+              {SORTS.find((x) => x.id === sort)?.label}
+            </FilterTag>
+          )}
+          {q && <FilterTag onClear={() => setQ("")}>“{q}”</FilterTag>}
+        </div>
+      )}
+
+      {wishReady.length > 0 && !wishOnly && (
+        <div
+          role="status"
+          className="mb-5 flex flex-wrap items-center gap-3 rounded-md border border-rose-400/25 bg-rose-500/[0.08] px-4 py-3"
         >
-          <ArlysIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
-          Só o que posso comprar
-        </button>
-      </div>
+          <Heart className="h-4 w-4 shrink-0 text-rose-300" strokeWidth={2.5} fill="currentColor" />
+          <p className="min-w-0 flex-1 text-[13px] text-rose-100">
+            Já dá pra comprar da sua lista:{" "}
+            <span className="font-semibold">
+              {wishReady
+                .slice(0, 3)
+                .map((u) => u.name)
+                .join(", ")}
+              {wishReady.length > 3 ? ` e mais ${wishReady.length - 3}` : ""}
+            </span>
+          </p>
+          <button
+            type="button"
+            onClick={() => setWishOnly(true)}
+            className="shrink-0 rounded-full border border-rose-300/40 bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-100 transition hover:bg-rose-500/30"
+          >
+            Ver lista
+          </button>
+        </div>
+      )}
 
       <PurchaseSuccessOverlay data={celebration} onClose={() => setCelebration(null)} />
 
@@ -724,12 +842,14 @@ function ShopPage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             title={
-              q ? "Nada encontrado" : "Nenhum item por aqui"
+              wishOnly ? "Sua lista de desejos está vazia" : q ? "Nada encontrado" : "Nenhum item por aqui"
             }
             hint={
-              q
-                ? "Tente ajustar a busca, categoria ou raridade."
-                : "Volte em breve — a loja é atualizada com frequência."
+              wishOnly
+                ? "Toque no coração de um item para guardar aqui."
+                : q
+                  ? "Tente ajustar a busca, categoria ou raridade."
+                  : "Volte em breve — a loja é atualizada com frequência."
             }
           />
         ) : view === "list" ? (
@@ -740,6 +860,7 @@ function ShopPage() {
                 item={u}
                 owned={ownedIds.has(u.id)}
                 canAfford={wallet.crystals >= u.price}
+                shortBy={Math.max(0, u.price - wallet.crystals)}
                 busy={busy === u.id}
                 onBuy={() => handleBuyUnified(u)}
                 onPreview={
@@ -753,7 +874,7 @@ function ShopPage() {
             className={
               view === "vitrine"
                 ? "grid items-start gap-4 sm:grid-cols-2"
-                : "grid gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                : "grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4"
             }
           >
             {filtered.map((u) => {
@@ -766,6 +887,37 @@ function ShopPage() {
                 u.kind === "bundle"
                   ? resolveArt(u.id, u.raw, slot)
                   : null;
+              const stack =
+                u.kind === "powerup"
+                  ? (wallet.powerups[String((u.raw as ShopItem).payload.effect ?? u.id)] ?? 0)
+                  : 0;
+              const isMineDeck =
+                u.kind === "decks" && profile?.id === (u.raw as PublishedDeckRow).owner_profile_id;
+              if (view === "grid") {
+                return (
+                  <ShopCard
+                    key={`${u.kind}-${u.id}`}
+                    item={u}
+                    owned={ownedIds.has(u.id)}
+                    stack={stack}
+                    isMineDeck={isMineDeck}
+                    canAfford={wallet.crystals >= u.price}
+                    shortBy={Math.max(0, u.price - wallet.crystals)}
+                    wornBy={wornBy.get(u.id)}
+                    busy={busy === u.id}
+                    splashUrl={splashUrl}
+                    artUrl={artUrl}
+                    onOpen={
+                      u.kind === "cosmetic"
+                        ? () => handlePreview(u)
+                        : u.kind === "bundle"
+                          ? () => setBundleOpen(u.raw as ShopItem)
+                          : undefined
+                    }
+                    onBuy={() => handleBuyUnified(u)}
+                  />
+                );
+              }
               return (
                 <UnifiedCard
                   key={`${u.kind}-${u.id}`}
@@ -781,6 +933,8 @@ function ShopPage() {
                     u.kind === "decks" && profile?.id === (u.raw as PublishedDeckRow).owner_profile_id
                   }
                   canAfford={wallet.crystals >= u.price}
+                  shortBy={Math.max(0, u.price - wallet.crystals)}
+                  wornBy={wornBy.get(u.id)}
                   busy={busy === u.id}
                   onBuy={() => handleBuyUnified(u)}
                   onPreview={
@@ -800,11 +954,34 @@ function ShopPage() {
       </p>
 
       {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
+      <ShopFilterSheet
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        sorts={SORTS}
+        sort={sort}
+        onSort={setSort}
+        rarity={rarityFilter}
+        onRarity={setRarityFilter}
+        showRarity={category === "all" || category === "cosmetic" || category === "bundle"}
+        view={view}
+        onView={setView}
+        affordableOnly={affordableOnly}
+        onAffordableOnly={setAffordableOnly}
+        resultCount={filtered.length}
+        onClear={() => {
+          setRarityFilter("all");
+          setAffordableOnly(false);
+          setSort("featured");
+          setWishOnly(false);
+        }}
+      />
       {preview && (
         <ItemPreviewModal
           item={preview.raw as ShopItem}
           owned={ownedIds.has(preview.id)}
           canAfford={wallet.crystals >= preview.price}
+          wishlistId={preview.id}
+          onGift={() => setGiftItem(preview.raw as ShopItem)}
           busy={busy === preview.id}
           onBuy={() => {
             const target = preview;
@@ -823,13 +1000,24 @@ function ShopPage() {
           busy={busy === bundleOpen.id}
           onClose={() => setBundleOpen(null)}
           onBuy={() => void confirmBuyBundle(bundleOpen)}
+          onGift={() => setGiftItem(bundleOpen)}
           onPreview={(it) => setTryOn({ root: bundleOpen, focusId: it?.id ?? null })}
           splashUrl={resolveSplash(bundleOpen.id, bundleOpen, featuredSlots.find((s) => s.item_id === bundleOpen.id))}
           artUrl={resolveArt(bundleOpen.id, bundleOpen, featuredSlots.find((s) => s.item_id === bundleOpen.id))}
           onBuyItem={async (it) => {
             const u = unified.find((x) => x.id === it.id);
             if (u) await handleBuyUnified(u);
+            else await handleBuyItemFromBundle(it);
           }}
+        />
+      )}
+
+      {giftItem && profile && (
+        <ShopGiftDialog
+          item={giftItem}
+          meId={profile.id}
+          onClose={() => setGiftItem(null)}
+          onSent={(name) => toast("ok", `Presente enviado para ${name}! 🎁`)}
         />
       )}
 
@@ -838,7 +1026,10 @@ function ShopPage() {
           item={tryOn.root}
           initialItemId={tryOn.focusId}
           owned={ownedIds.has(tryOn.root.id)}
-          canAfford={wallet.crystals >= tryOn.root.price}
+          canAfford={wallet.crystals >= (unified.find((x) => x.id === tryOn.root.id)?.price ?? tryOn.root.price)}
+          priceValue={unified.find((x) => x.id === tryOn.root.id)?.price}
+          wishlistId={tryOn.root.id}
+          onGift={() => setGiftItem(tryOn.root)}
           busy={busy === tryOn.root.id}
           onBuy={() => {
             const root = tryOn.root;
@@ -850,6 +1041,21 @@ function ShopPage() {
       )}
 
     </main>
+  );
+}
+
+/* ---------------------- Filtro ativo (removível) ---------------------- */
+
+function FilterTag({ children, onClear }: { children: React.ReactNode; onClear: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClear}
+      className="inline-flex min-h-8 items-center gap-1 rounded-full border border-shop-gold/40 bg-shop-gold/10 py-1 pl-2.5 pr-2 text-[11.5px] font-semibold text-shop-parchment transition hover:bg-shop-gold/20"
+    >
+      {children}
+      <X className="h-3 w-3 opacity-70" strokeWidth={2.75} />
+    </button>
   );
 }
 
@@ -902,6 +1108,8 @@ function UnifiedCard({
   stack,
   isMineDeck,
   canAfford,
+  shortBy,
+  wornBy,
   busy,
   onBuy,
   onPreview,
@@ -914,6 +1122,10 @@ function UnifiedCard({
   stack: number;
   isMineDeck: boolean;
   canAfford: boolean;
+  /** Quantos Arlys faltam para comprar. */
+  shortBy: number;
+  /** Amigos que estão usando este item. */
+  wornBy?: string[];
   busy: boolean;
   onBuy: () => void;
   onPreview?: () => void;
@@ -948,6 +1160,7 @@ function UnifiedCard({
             icon={item.icon}
             height={isVitrine ? "h-32" : "h-28"}
             badge={puBadge}
+            effect={String(((item.raw as ShopItem).payload ?? {}).effect ?? "")}
           />
           {owned && (
             <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full border border-emerald-400/30 bg-emerald-500/20 px-2.5 py-1 text-[10px] font-semibold text-emerald-200 backdrop-blur">
@@ -968,6 +1181,7 @@ function UnifiedCard({
             height={isVitrine ? "h-32" : "h-28"}
             cardCount={(item.raw as PublishedDeckRow).card_count}
             owner={item.owner}
+            name={item.name}
           />
           {owned && (
             <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/40 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
@@ -982,6 +1196,8 @@ function UnifiedCard({
             accent={item.accent}
             height={isVitrine ? "h-32" : "h-28"}
             deckCount={item.bundleItems?.length}
+            theme={String(((item.raw as ShopItem).payload ?? {}).theme ?? "")}
+            icon={item.icon}
           />
           {owned && (
             <span className="absolute right-3 bottom-3 inline-flex items-center gap-1 rounded-full border border-white/25 bg-black/40 px-2.5 py-1 text-[10px] font-semibold text-white backdrop-blur">
@@ -1122,7 +1338,34 @@ function UnifiedCard({
               {item.name}
             </h3>
           </div>
+          {(item.kind === "cosmetic" || item.kind === "bundle") && (
+            <WishlistButton itemId={item.id} />
+          )}
         </div>
+
+        {wornBy && wornBy.length > 0 && (
+          <p className="mt-1.5 flex items-center gap-1.5 text-[11px] text-muted-foreground">
+            <span className="flex -space-x-1.5">
+              {wornBy.map((id) => {
+                const p = PROFILES.find((x) => x.id === id);
+                return p ? (
+                  <ProfileAvatar
+                    key={id}
+                    profileId={id}
+                    initial={p.initial}
+                    gradient={p.gradient}
+                    size={18}
+                    ring="rgba(0,0,0,0.6)"
+                  />
+                ) : null;
+              })}
+            </span>
+            {wornBy
+              .map((id) => PROFILES.find((x) => x.id === id)?.name ?? id)
+              .join(" e ")}{" "}
+            {wornBy.length > 1 ? "estão usando" : "está usando"}
+          </p>
+        )}
 
         {item.kind === "bundle" && item.bundleItems && item.bundleItems.length > 0 && (
           <p className="mt-1 text-[11px] font-medium text-muted-foreground">
@@ -1138,6 +1381,11 @@ function UnifiedCard({
           <span className="inline-flex items-center gap-1 text-sm font-semibold">
             <ArlysIcon className="h-3.5 w-3.5 text-violet-300" strokeWidth={2.5} />
             {item.promo && <PromoStrike promo={item.promo} />}
+            {item.fullPrice !== undefined && (
+              <span className="text-[11px] font-medium text-muted-foreground line-through tabular-nums">
+                {item.fullPrice}
+              </span>
+            )}
             {item.price}
             <span className="text-[10px] font-medium text-muted-foreground">✦</span>
             {item.promo && <PromoBadge promo={item.promo} />}
@@ -1176,7 +1424,7 @@ function UnifiedCard({
               ) : canAfford ? (
                 "Comprar"
               ) : (
-                "Sem Arlys"
+                shortLabel(shortBy)
               )}
             </button>
           </div>
@@ -1192,6 +1440,7 @@ function ListRow({
   item,
   owned,
   canAfford,
+  shortBy,
   busy,
   onBuy,
   onPreview,
@@ -1199,6 +1448,7 @@ function ListRow({
   item: UnifiedItem;
   owned: boolean;
   canAfford: boolean;
+  shortBy: number;
   busy: boolean;
   onBuy: () => void;
   onPreview?: () => void;
@@ -1260,6 +1510,11 @@ function ListRow({
       <div className="hidden shrink-0 items-center gap-1 text-sm font-semibold sm:inline-flex">
         <ArlysIcon className="h-3.5 w-3.5 text-violet-300" strokeWidth={2.5} />
         {item.promo && <PromoStrike promo={item.promo} />}
+        {item.fullPrice !== undefined && (
+          <span className="text-[11px] font-medium text-muted-foreground line-through tabular-nums">
+            {item.fullPrice}
+          </span>
+        )}
         {item.price}
         {item.promo && <PromoBadge promo={item.promo} />}
       </div>
@@ -1271,12 +1526,13 @@ function ListRow({
           <Eye className="h-3 w-3" strokeWidth={2.5} />
         </button>
       )}
+      {(item.kind === "cosmetic" || item.kind === "bundle") && <WishlistButton itemId={item.id} />}
       <button
         onClick={onBuy}
         disabled={busy || owned || !canAfford}
         className="shrink-0 rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:opacity-95 disabled:opacity-40"
       >
-        {busy ? "…" : owned ? "Adquirido" : canAfford ? `${item.price} ✦` : "Sem Arlys"}
+        {busy ? "…" : owned ? "Adquirido" : canAfford ? `${item.price} ✦` : shortLabel(shortBy)}
       </button>
     </li>
   );

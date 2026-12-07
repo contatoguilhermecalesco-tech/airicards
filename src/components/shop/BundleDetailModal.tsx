@@ -3,7 +3,8 @@
 import type { ShopPromo } from "@/lib/shop-promo";
 import { PromoBadge, PromoStrike } from "@/components/shop/PromoBadge";
 import { useEffect, useState } from "react";
-import { Check, Eye, Loader2, Share2, Sparkles, X } from "lucide-react";
+import { Check, Eye, Gift, Loader2, Share2, Sparkles, X } from "lucide-react";
+import { WishlistButton } from "@/components/shop/WishlistButton";
 import { ArlysIcon } from "@/components/StatChip";
 import { AiriShopFundsNotice } from "@/components/shop/AiriShopMascot";
 import { SakuraPetals } from "@/components/SakuraPetals";
@@ -14,7 +15,7 @@ import {
   RarityChip,
   rarityOfItem,
 } from "@/components/shop/shop-visuals";
-import { getBundleContents, type ShopItem } from "@/lib/shop";
+import { getBundleContents, quoteBundle, shortLabel, type ShopItem } from "@/lib/shop";
 import { getShopAssetOverride } from "@/lib/shop-asset-overrides";
 import { DynamicThumb, hasDynamicThumb } from "@/components/cosmetics/DynamicThumb";
 import { getDynamicCosmeticById } from "@/lib/cosmetic-registry";
@@ -36,6 +37,7 @@ export function BundleDetailModal({
   artUrl,
   onPreview,
   onBuyItem,
+  onGift,
 }: {
   bundle: ShopItem;
   wallet: number;
@@ -48,6 +50,8 @@ export function BundleDetailModal({
   /** Abre o provador (prévia contextual) — sem item, prova o bundle inteiro. */
   onPreview?: (item?: ShopItem) => void;
   onBuyItem?: (item: ShopItem) => void;
+  /** Abre o "Presentear" deste bundle. */
+  onGift?: () => void;
 }) {
   const [contents, setContents] = useState<ShopItem[] | null>(null);
   const [enabled, setEnabled] = useState<Record<string, boolean>>({});
@@ -98,8 +102,16 @@ export function BundleDetailModal({
   const toggleItem = (id: string) =>
     setEnabled((prev) => ({ ...prev, [id]: !prev[id] }));
 
-  const separately = (contents ?? []).reduce((sum, c) => sum + (c.price ?? 0), 0);
-  const savings = Math.max(0, separately - bundle.price);
+  const quote = contents
+    ? quoteBundle(bundle, contents, (c) => ownedIds.has(c.id))
+    : { price: bundle.price, full: bundle.price, owned: 0, missing: 0, total: 0 };
+  const price = quote.price;
+  const partial = quote.owned > 0 && quote.missing > 0;
+  // Valor avulso só do que ainda falta (o que já tem não entra na conta).
+  const separately = (contents ?? [])
+    .filter((c) => !(c.kind === "cosmetic" && ownedIds.has(c.id)))
+    .reduce((sum, c) => sum + (c.price ?? 0), 0);
+  const savings = Math.max(0, separately - price);
   const savingsPct = separately > 0 ? Math.round((savings / separately) * 100) : 0;
   const allOwned =
     contents !== null &&
@@ -109,7 +121,7 @@ export function BundleDetailModal({
         c.kind !== "cosmetic" || // powerups always "buyable"
         ownedIds.has(c.id),
     );
-  const canAfford = wallet >= bundle.price;
+  const canAfford = wallet >= price;
 
   return (
     <div
@@ -148,6 +160,11 @@ export function BundleDetailModal({
             {bundle.id === "bundle.florescer_celestial" && (
               <SakuraPetals density="epic" seed={11} withHalo />
             )}
+            <WishlistButton
+              itemId={bundle.id}
+              size="md"
+              className="absolute right-[3.75rem] top-3.5 z-10 backdrop-blur"
+            />
             <button
               onClick={onClose}
               className="absolute right-3 top-3 z-10 grid h-11 w-11 place-items-center rounded-full border border-white/20 bg-black/40 text-white/90 backdrop-blur transition hover:bg-black/60"
@@ -261,7 +278,7 @@ export function BundleDetailModal({
 
 
           {/* Footer — pricing + buy */}
-          {!allOwned && !canAfford && <AiriShopFundsNotice balance={wallet} price={bundle.price} />}
+          {!allOwned && !canAfford && <AiriShopFundsNotice balance={wallet} price={price} />}
           <div className="border-t border-white/[0.06] bg-black/25 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
               <div className="min-w-0">
@@ -271,6 +288,11 @@ export function BundleDetailModal({
                     <PromoStrike promo={(bundle.payload as { promoResolved: ShopPromo }).promoResolved} />
                   </div>
                 )}
+                {partial && (
+                  <p className="text-[11px] font-medium text-violet-200/90">
+                    Você já tem {quote.owned} de {quote.total} itens — paga só pelo que falta.
+                  </p>
+                )}
                 {separately > 0 && savings > 0 && (
                   <p className="text-[11px] font-medium uppercase tracking-wider text-emerald-300/90">
                     Economize {savings} ✦ ({savingsPct}%)
@@ -279,10 +301,14 @@ export function BundleDetailModal({
                 <div className="mt-1 flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <span className="inline-flex items-center gap-1.5 text-2xl font-bold text-foreground">
                     <ArlysIcon className="h-5 w-5 text-violet-300" strokeWidth={2.5} />
-                    <span className="tabular-nums">{bundle.price}</span>
+                    <span className="tabular-nums">{price}</span>
                     <span className="text-sm font-medium text-muted-foreground">✦</span>
                   </span>
-                  {separately > 0 && separately !== bundle.price && (
+                  {partial ? (
+                    <span className="text-[12px] font-medium text-muted-foreground line-through tabular-nums">
+                      {bundle.price} ✦
+                    </span>
+                  ) : separately > 0 && separately !== price && (
                     <span className="text-[12px] font-medium text-muted-foreground line-through tabular-nums">
                       {separately} ✦
                     </span>
@@ -317,6 +343,17 @@ export function BundleDetailModal({
                     </>
                   )}
                 </button>
+                {onGift && (
+                  <button
+                    onClick={onGift}
+                    title="Presentear um amigo"
+                    aria-label="Presentear um amigo"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-rose-300/30 bg-rose-500/15 px-3 py-2.5 text-sm font-semibold text-rose-100 transition hover:bg-rose-500/25"
+                  >
+                    <Gift className="h-4 w-4" strokeWidth={2.5} />
+                    <span className="hidden sm:inline">Presentear</span>
+                  </button>
+                )}
                 <button
                   onClick={onShareWhatsApp}
                   title="Enviar pelo WhatsApp"
@@ -344,7 +381,7 @@ export function BundleDetailModal({
                       <span className="truncate">Tudo adquirido</span>
                     </>
                   ) : !canAfford ? (
-                    <span className="truncate">Arlys insuficientes</span>
+                    <span className="truncate">{shortLabel(price - wallet)}</span>
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4 shrink-0" strokeWidth={2.5} />
@@ -454,7 +491,13 @@ function BundleItemRow({
             disabled={busy || !canAfford}
             className="rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-bold text-primary transition hover:bg-primary/20 disabled:opacity-30"
           >
-            {busy ? <Loader2 className="h-3 w-3 animate-spin" /> : <>Comprar</>}
+            {busy ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : canAfford ? (
+              <>Comprar</>
+            ) : (
+              <>{shortLabel(item.price - (wallet ?? 0))}</>
+            )}
           </button>
         )}
         <button

@@ -39,6 +39,8 @@ function normalizeWallet(row: {
     activePowerup: typeof inv.activePowerup === "string" ? inv.activePowerup : null,
     bio: typeof inv.bio === "string" ? inv.bio : "",
     avatarUrl: typeof inv.avatarUrl === "string" ? inv.avatarUrl : "",
+    wishlist: [],
+    packs: [],
     loaded: true,
   };
 }

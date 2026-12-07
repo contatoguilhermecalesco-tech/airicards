@@ -17,11 +17,13 @@ import {
   Gem,
   ChevronLeft,
   ChevronRight,
+  Gift,
 } from "lucide-react";
+import { WishlistButton } from "@/components/shop/WishlistButton";
 import type { LucideProps } from "lucide-react";
 
 
-import { buyShopItem, getBundleContents, listChromas, type ShopItem } from "@/lib/shop";
+import { buyShopItem, getBundleContents, listChromas, shortLabel, type ShopItem } from "@/lib/shop";
 import { useCurrentProfile, useViewerProfile } from "@/lib/profile";
 import { loadWallet } from "@/lib/wallet-store";
 import { ArlysIcon } from "@/components/StatChip";
@@ -129,6 +131,8 @@ export function ItemPreviewModal({
   priceLabel,
   priceValue,
   blockedLabel,
+  wishlistId,
+  onGift,
 }: {
   item: ShopItem;
   owned: boolean;
@@ -147,6 +151,10 @@ export function ItemPreviewModal({
   priceValue?: number;
   /** Texto quando não há Arlys suficientes. */
   blockedLabel?: string;
+  /** Mostra o coração da lista de desejos para este item. */
+  wishlistId?: string;
+  /** Mostra o botão "Presentear". */
+  onGift?: () => void;
 }) {
 
   const wallet = useWallet();
@@ -619,6 +627,20 @@ export function ItemPreviewModal({
               {priceLabel ?? "Arlys ✦"}
             </span>
           </span>
+          <div className="flex items-center gap-2">
+          {wishlistId && <WishlistButton itemId={wishlistId} size="md" />}
+          {onGift && (
+            <button
+              type="button"
+              onClick={onGift}
+              aria-label="Presentear um amigo"
+              title="Presentear um amigo"
+              className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.06] px-3 text-[13px] font-semibold text-white/85 transition hover:bg-white/[0.1]"
+            >
+              <Gift className="h-4 w-4" strokeWidth={2.5} />
+              <span className="hidden sm:inline">Presentear</span>
+            </button>
+          )}
           <button
             onClick={owned ? onClose : onBuy}
             disabled={busy || (!owned && !canAfford)}
@@ -640,9 +662,11 @@ export function ItemPreviewModal({
             ) : canAfford ? (
               (actionLabel ?? "Comprar agora")
             ) : (
-              (blockedLabel ?? "Arlys insuficiente")
+              (blockedLabel ??
+                shortLabel(Math.max(0, (priceValue ?? item.price) - wallet.crystals)))
             )}
           </button>
+          </div>
         </div>
 
       </div>
