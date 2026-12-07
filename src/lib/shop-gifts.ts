@@ -30,6 +30,10 @@ export type ShopGift = {
   itemKind: string;
   price: number;
   note: string | null;
+  /** Item entregue (para mostrar arte e levar ao inventário). */
+  item?: ShopItem | null;
+  /** Itens de dentro do bundle, quando for um. */
+  contents?: ShopItem[];
 };
 
 const nameOf = (id: string) => PROFILES.find((p) => p.id === id)?.name ?? id;
@@ -84,9 +88,9 @@ export async function sendShopGift(input: {
 }
 
 /** Coloca o item do presente na carteira de quem recebeu. */
-async function grantGiftItem(itemId: string) {
+async function grantGiftItem(itemId: string): Promise<{ item: ShopItem | null; contents: ShopItem[] }> {
   const { data } = await supabase.from("shop_items").select("*").eq("id", itemId).maybeSingle();
-  if (!data) return;
+  if (!data) return { item: null, contents: [] };
   const item = data as unknown as ShopItem;
   const give = async (it: ShopItem) => {
     if (it.kind === "cosmetic") {
@@ -100,16 +104,18 @@ async function grantGiftItem(itemId: string) {
     }
   };
   if (item.kind === "bundle") {
-    for (const child of await getBundleContents(item)) {
+    const contents = await getBundleContents(item);
+    for (const child of contents) {
       try {
         await give(child);
       } catch {
         /* segue com os outros itens */
       }
     }
-  } else {
-    await give(item);
+    return { item, contents };
   }
+  await give(item);
+  return { item, contents: [] };
 }
 
 let claiming = false;
@@ -139,7 +145,7 @@ export async function claimShopGifts(meId: string): Promise<ShopGift[]> {
         .eq("status", "pending")
         .select("id");
       if (!won || won.length === 0) continue;
-      await grantGiftItem(String(r.item_id));
+      const granted = await grantGiftItem(String(r.item_id));
       claimed.push({
         id: String(r.id),
         fromProfile: String(r.from_profile),
@@ -149,6 +155,8 @@ export async function claimShopGifts(meId: string): Promise<ShopGift[]> {
         itemKind: String(r.item_kind ?? "cosmetic"),
         price: Number(r.price ?? 0),
         note: (r.note as string | null) ?? null,
+        item: granted.item,
+        contents: granted.contents,
       });
     }
     return claimed;

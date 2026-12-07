@@ -17,7 +17,7 @@ import {
  * "shimmer" superior. Respeita a preferência de som e o modo silencioso.
  */
 let __audioCtx: AudioContext | null = null;
-function playGiftChime() {
+export function playGiftChime() {
   if (typeof window === "undefined") return;
   try {
     const prefs = getPrefs();

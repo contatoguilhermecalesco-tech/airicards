@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
+import { Gift,
   ArrowLeft,
   Bell as BellIcon,
   ChevronRight,
@@ -74,6 +74,7 @@ import { ShopMascotAdminSection } from "@/components/admin/ShopMascotAdminSectio
 
 import { ShopItemsSection } from "@/components/admin/ShopItemsSection";
 import { RefundsAdminSection } from "@/components/admin/RefundsAdminSection";
+import { GiftsAdminSection } from "@/components/admin/GiftsAdminSection";
 import { BundleBuilderSection } from "@/components/admin/BundleBuilderSection";
 import { BundleConceptsSection } from "@/components/admin/BundleConceptsSection";
 import { initBundleConcepts } from "@/lib/bundle-concepts-store";
@@ -117,6 +118,7 @@ function AdminGate() {
 
 type PanelKey =
   | "players"
+  | "gifts"
   | "sessions"
   | "rank-self"
   | "rank-all"
@@ -164,6 +166,7 @@ const RECENT_KEY = "airi.admin.recent";
 
 const ADMIN_PANELS: PanelDef[] = [
   { key: "players", label: "Ficha do jogador", hint: "Tudo de um perfil numa tela: Arlys, rank, streak e cosméticos", Icon: IdCard, color: "#a78bfa", wide: true, group: "jogadores", keywords: "perfil carteira inventario cosmeticos itens saldo historico" },
+  { key: "gifts", label: "Presentear", hint: "Dar um item para alguém, com aviso de quem mandou", Icon: Gift, color: "#e879f9", wide: true, group: "jogadores", keywords: "presente dar cosmetico bundle item enviar gift" },
   { key: "arlys", label: "Arlys ✦", hint: "Conceder / ajustar saldo", Icon: Coins, color: "#e879f9", group: "jogadores", keywords: "saldo moeda cristais carteira" },
   { key: "rank-all", label: "Ranks", hint: "Ver e definir o elo de cada perfil", Icon: Trophy, color: "#fb923c", group: "jogadores", keywords: "elo lp tier" },
   { key: "rank-self", label: "Meu rank", hint: "Ver / zerar o seu progresso", Icon: Crown, color: "#f5b301", group: "jogadores", keywords: "temporada simular" },
@@ -243,6 +246,7 @@ function AdminPage() {
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [openPanel, setOpenPanelState] = useState<PanelKey | null>(null);
+  const [giftTarget, setGiftTarget] = useState<string | undefined>(undefined);
   const [query, setQuery] = useState("");
   const [recent, setRecent] = useState<PanelKey[]>([]);
   const searchRef = useRef<HTMLInputElement>(null);
@@ -455,7 +459,15 @@ function AdminPage() {
               </DialogHeader>
 
               <div className="flex-1 overflow-y-auto px-5 pb-5">
-                {openPanel === "players" && <PlayerSheetSection onOpenPanel={(k) => setOpenPanel(k)} />}
+                {openPanel === "players" && (
+                  <PlayerSheetSection
+                    onOpenPanel={(k, profileId) => {
+                      setGiftTarget(k === "gifts" ? profileId : undefined);
+                      setOpenPanel(k);
+                    }}
+                  />
+                )}
+                {openPanel === "gifts" && <GiftsAdminSection key={giftTarget ?? "none"} initialTo={giftTarget} />}
                 {openPanel === "sessions" && (
                   <SessionsPanel
                     merged={merged}

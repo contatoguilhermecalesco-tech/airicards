@@ -2,7 +2,7 @@
 // rank, streak, sessões e cosméticos — com as ações mais comuns ali mesmo.
 // Os ajustes finos continuam nos painéis próprios (atalhos no rodapé).
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Crown, Flame, Gem, KeyRound, Loader2, Minus, Plus, RefreshCw, Search, Sparkles, Trash2, Trophy, Users } from "lucide-react";
+import { Crown, Flame, Gem, Gift, KeyRound, Loader2, Minus, Plus, RefreshCw, Search, Sparkles, Trash2, Trophy, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
@@ -31,7 +31,7 @@ type WalletRow = {
   inventory: { cosmetics?: string[]; equipped?: Record<string, string>; ledger?: LedgerEntry[] } | null;
 };
 
-export type SheetPanelLink = "arlys" | "streak" | "rank-all" | "pin" | "sessions" | "refunds";
+export type SheetPanelLink = "arlys" | "streak" | "rank-all" | "pin" | "sessions" | "refunds" | "gifts";
 
 function keyOf(item: ShopItem) {
   return `${String(item.payload.slot ?? "cosmetic")}:${String(item.payload.key ?? item.id)}`;
@@ -41,7 +41,7 @@ function errMsg(e: unknown, fallback: string) {
   return e instanceof Error && e.message ? e.message : fallback;
 }
 
-export function PlayerSheetSection({ onOpenPanel }: { onOpenPanel?: (key: SheetPanelLink) => void }) {
+export function PlayerSheetSection({ onOpenPanel }: { onOpenPanel?: (key: SheetPanelLink, profileId?: string) => void }) {
   const [profileId, setProfileId] = useState(PROFILES[0]?.id ?? "");
   const [wallet, setWallet] = useState<WalletRow | null>(null);
   const [catalog, setCatalog] = useState<ShopItem[]>([]);
@@ -269,13 +269,24 @@ export function PlayerSheetSection({ onOpenPanel }: { onOpenPanel?: (key: SheetP
             </button>
           }
         >
+          {onOpenPanel && (
+            <button
+              type="button"
+              onClick={() => onOpenPanel("gifts", profileId)}
+              className="mb-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-fuchsia-500 to-violet-500 px-3 py-2.5 text-[12.5px] font-semibold text-white shadow-md shadow-fuchsia-500/15 transition hover:brightness-110"
+            >
+              <Gift className="h-4 w-4" />
+              Presentear {profile?.name}
+            </button>
+          )}
+          <p className="mb-1 text-[10.5px] text-muted-foreground">Ou entregar direto, sem aviso:</p>
           <div className="flex gap-2">
             <select
               value={addKey}
               onChange={(e) => setAddKey(e.target.value)}
               className="min-w-0 flex-1 rounded-xl border border-border bg-background/40 px-2.5 py-2 text-[12.5px] outline-none focus:border-primary/60"
             >
-              <option value="">Dar um cosmético…</option>
+              <option value="">Escolher cosmético…</option>
               {grantable.map((r) => (
                 <option key={r.key} value={r.key}>
                   {r.slot} · {r.name}
@@ -288,7 +299,7 @@ export function PlayerSheetSection({ onOpenPanel }: { onOpenPanel?: (key: SheetP
               onClick={() => void editCosmetics([addKey], [], `${byKey.get(addKey)?.name ?? "Item"} entregue para ${profile?.name}`).then(() => setAddKey(""))}
               className="rounded-xl bg-primary px-3.5 py-2 text-[12px] font-semibold text-primary-foreground disabled:opacity-50"
             >
-              Dar
+              Entregar
             </button>
           </div>
           {owned.length > 6 && (
