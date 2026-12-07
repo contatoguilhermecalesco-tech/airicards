@@ -1,6 +1,7 @@
 // Admin — Criador de Cosmético (sem código).
 // Cria um item da loja com arte enviada e parâmetros visuais salvos no banco.
 // O app desenha o item pelo slot (ver lib/cosmetic-registry.ts).
+import { COSMETIC_PRICES } from "@/lib/shop-pricing";
 import { useEffect, useRef, useState } from "react";
 import {
   Crown,
@@ -143,7 +144,7 @@ export function CosmeticCreatorModal({
   const [rarity, setRarity] = useState<Rarity>(
     RARITY_ORDER.includes(init.rarity as Rarity) ? (init.rarity as Rarity) : "epic",
   );
-  const [price, setPrice] = useState(initial ? String(initial.price ?? 0) : "400");
+  const [price, setPrice] = useState(initial ? String(initial.price ?? 0) : String(COSMETIC_PRICES.epic));
 
   const [art, setArt] = useState<string | null>(init.dyn?.artUrl ?? null);
   const [uploads, setUploads] = useState<string[]>([]);
@@ -449,7 +450,12 @@ export function CosmeticCreatorModal({
                 <span className={LBL}>Raridade</span>
                 <select
                   value={rarity}
-                  onChange={(e) => setRarity(e.target.value as Rarity)}
+                  onChange={(e) => {
+                    const r = e.target.value as Rarity;
+                    setRarity(r);
+                    // Item novo: o preço acompanha a tabela padrão da raridade.
+                    if (!initial) setPrice(String(COSMETIC_PRICES[r]));
+                  }}
                   className={INPUT}
                 >
                   {RARITY_ORDER.map((r) => (
@@ -468,6 +474,15 @@ export function CosmeticCreatorModal({
                   onChange={(e) => setPrice(e.target.value)}
                   className={INPUT}
                 />
+                {Number(price) !== COSMETIC_PRICES[rarity] && (
+                  <button
+                    type="button"
+                    onClick={() => setPrice(String(COSMETIC_PRICES[rarity]))}
+                    className="mt-1 text-[11px] text-primary underline-offset-2 hover:underline"
+                  >
+                    Usar preço padrão ({COSMETIC_PRICES[rarity]} ✦)
+                  </button>
+                )}
               </label>
             </section>
 

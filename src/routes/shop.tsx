@@ -32,6 +32,7 @@ import { WishlistButton } from "@/components/shop/WishlistButton";
 import { FriendsWearing } from "@/components/shop/FriendsWearing";
 import { ShopGiftDialog } from "@/components/shop/ShopGiftDialog";
 import { ShopCard } from "@/components/shop/ShopCard";
+import { ShopHelpDialog } from "@/components/shop/ShopHelpDialog";
 import { ShopFilterSheet, ShopToolbar } from "@/components/shop/ShopToolbar";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import {
@@ -958,7 +959,7 @@ function ShopPage() {
         Como ganhar Arlys? Streak diário, subir de rank, vencer duelos, tirar boas notas na prova mensal.
       </p>
 
-      {helpOpen && <HelpDialog onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <ShopHelpDialog onClose={() => setHelpOpen(false)} />}
       <ShopFilterSheet
         open={filtersOpen}
         onClose={() => setFiltersOpen(false)}
@@ -1595,162 +1596,4 @@ function kindLabelBR(k: UnifiedItem["kind"]) {
     case "bundle":
       return "Bundle";
   }
-}
-
-/* ---------------------- Help dialog ---------------------- */
-
-function HelpDialog({ onClose }: { onClose: () => void }) {
-  return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
-      onClick={onClose}
-    >
-      <div
-        onClick={(e) => e.stopPropagation()}
-        className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-white/10 bg-[oklch(0.14_0.02_285)] shadow-2xl"
-      >
-        <div className="relative overflow-hidden bg-gradient-to-br from-violet-500/25 via-fuchsia-500/15 to-indigo-500/25 px-6 pt-6 pb-5">
-          <button
-            onClick={onClose}
-            className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full text-foreground/70 hover:bg-white/10 hover:text-foreground"
-            aria-label="Fechar"
-          >
-            <X className="h-4 w-4" />
-          </button>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.24em] text-violet-200">
-            <ArlysIcon className="h-3.5 w-3.5" strokeWidth={2.5} />
-            Arlys ✦
-          </p>
-          <h2 className="mt-1 text-2xl font-semibold tracking-tight">Como funciona a Loja</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Sua consistência em inglês vira Arlys. Gaste em decks, cosméticos, packs e bundles.
-          </p>
-        </div>
-
-        <div className="max-h-[65vh] space-y-5 overflow-y-auto px-6 py-5">
-          <Section title="1 · Como ganhar Arlys" tone="violet">
-            <RewardRow icon={<Flame className="h-4 w-4" strokeWidth={2.5} />} label="Streak diário" value="+20 base + 5 por dia" accent="amber" />
-            <RewardRow icon={<Trophy className="h-4 w-4" strokeWidth={2.5} />} label="Subir divisão" value="+60 ✦" accent="sky" />
-            <RewardRow icon={<Crown className="h-4 w-4" strokeWidth={2.5} />} label="Subir de tier" value="+200 ✦" accent="violet" />
-            <RewardRow icon={<Swords className="h-4 w-4" strokeWidth={2.5} />} label="Vitória em duelo" value="+40 ✦" accent="pink" />
-            <RewardRow icon={<Star className="h-4 w-4" strokeWidth={2.5} />} label="Prova mensal" value="+120 a +160 ✦" accent="emerald" />
-          </Section>
-
-          <Section title="2 · Raridades" tone="pink">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-              {RARITY_ORDER.map((r) => {
-                const meta = RARITY_META[r];
-                return (
-                  <div
-                    key={r}
-                    className="relative overflow-hidden rounded-2xl border border-white/10 p-3"
-                    style={{ background: meta.gradient }}
-                  >
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-white">
-                      {meta.label}
-                    </p>
-                    <p className="mt-0.5 text-[10px] text-white/80">
-                      {r === "common" && "0–100 ✦"}
-                      {r === "rare" && "101–200 ✦"}
-                      {r === "epic" && "201–350 ✦"}
-                      {r === "legendary" && "351–500 ✦"}
-                      {r === "mythic" && "501+ ✦"}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </Section>
-
-          <Section title="3 · O que existe na loja" tone="emerald">
-            <Tile icon={<BookOpen className="h-4 w-4" strokeWidth={2.5} />} title="Decks premium" text="Decks curados por outros perfis, prontos pra estudar." />
-            <Tile icon={<Package className="h-4 w-4" strokeWidth={2.5} />} title="Packs temáticos" text="Coleções por tema: viagem, negócios, tech, gírias, etc." />
-            <Tile icon={<Palette className="h-4 w-4" strokeWidth={2.5} />} title="Cosméticos" text="Nameplates, auras, badges — puro estilo, sem afetar aprendizado." />
-            <Tile icon={<Shield className="h-4 w-4" strokeWidth={2.5} />} title="Power-ups" text="Escudo de streak, dobrador de LP, revisão extra e mais." />
-            <Tile icon={<Crown className="h-4 w-4" strokeWidth={2.5} />} title="Bundles" text="Pacotes especiais com várias coisas juntas — estilo skin bundle da Riot." />
-          </Section>
-        </div>
-
-        <div className="border-t border-white/10 bg-black/20 px-6 py-4">
-          <button
-            onClick={onClose}
-            className="w-full rounded-full bg-primary py-2.5 text-sm font-semibold text-primary-foreground shadow-glow transition hover:opacity-95"
-          >
-            Entendi, bora comprar
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function Section({
-  title,
-  tone,
-  children,
-}: {
-  title: string;
-  tone: "violet" | "pink" | "emerald";
-  children: React.ReactNode;
-}) {
-  const dot =
-    tone === "violet" ? "bg-violet-400" : tone === "pink" ? "bg-pink-400" : "bg-emerald-400";
-  return (
-    <div>
-      <h3 className="mb-2 inline-flex items-center gap-2 text-[13px] font-semibold text-foreground">
-        <span className={`h-1.5 w-1.5 rounded-full ${dot}`} />
-        {title}
-      </h3>
-      <div className="space-y-1.5">{children}</div>
-    </div>
-  );
-}
-
-function RewardRow({
-  icon,
-  label,
-  value,
-  accent,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  value: string;
-  accent: keyof typeof ACCENTS;
-}) {
-  const acc = ACCENTS[accent] ?? ACCENTS.lavender;
-  return (
-    <div
-      className={`flex items-start justify-between gap-3 rounded-2xl border bg-gradient-to-br p-3 ${acc}`}
-    >
-      <div className="flex items-start gap-2.5">
-        <div className="grid h-8 w-8 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10">
-          {icon}
-        </div>
-        <p className="text-sm font-semibold text-foreground">{label}</p>
-      </div>
-      <span className="shrink-0 text-sm font-semibold tabular-nums">{value}</span>
-    </div>
-  );
-}
-
-function Tile({
-  icon,
-  title,
-  text,
-}: {
-  icon: React.ReactNode;
-  title: string;
-  text: string;
-}) {
-  return (
-    <div className="flex items-start gap-2.5 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-      <div className="grid h-8 w-8 shrink-0 place-items-center rounded-xl bg-white/10 ring-1 ring-white/10">
-        {icon}
-      </div>
-      <div>
-        <p className="text-sm font-semibold">{title}</p>
-        <p className="text-[12px] text-muted-foreground">{text}</p>
-      </div>
-    </div>
-  );
 }

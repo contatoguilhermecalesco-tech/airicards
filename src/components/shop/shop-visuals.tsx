@@ -1,5 +1,6 @@
 // Shared visual system for the airi Shop.
 // Rarity tiers, accents, iconography, Discord-style profile preview helpers.
+import { normalizeRarity, rarityForPrice } from "@/lib/shop-pricing";
 import { auraProfileByKey } from "@/lib/aura";
 import { AuraRing } from "@/components/AuraRing";
 import { useCurrentProfile, useViewerProfile } from "@/lib/profile";
@@ -102,11 +103,7 @@ export const RARITY_META: Record<
 };
 
 export function rarityFor(price: number): Rarity {
-  if (price >= 1000) return "mythic";
-  if (price >= 600) return "legendary";
-  if (price >= 300) return "epic";
-  if (price >= 120) return "rare";
-  return "common";
+  return rarityForPrice(price);
 }
 
 export const RARITY_ORDER: Rarity[] = [
@@ -125,11 +122,8 @@ export function rarityOfItem(item: {
   price: number;
   payload?: Record<string, unknown> | null;
 }): Rarity {
-  const raw = item.payload?.rarity;
-  if (typeof raw === "string" && (RARITY_ORDER as string[]).includes(raw)) {
-    return raw as Rarity;
-  }
-  return rarityFor(item.price);
+  // Aceita também nomes em português gravados pelo Admin ("mitico", "lendario"…).
+  return normalizeRarity(item.payload?.rarity) ?? rarityFor(item.price);
 }
 
 
