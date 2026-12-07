@@ -262,14 +262,19 @@ function ShopPage() {
     }
   }, []);
 
-  // Deep-link: /shop?b=<bundleId> — auto-open the bundle modal once items load.
+  // Deep-link: /shop?b=<itemId> — abre o bundle (ou a prévia do item) quando os itens carregam.
   const search = Route.useSearch();
   useEffect(() => {
     if (!search.b || !items) return;
-    const target = items.find((it) => it.id === search.b && it.kind === "bundle");
-    if (target) setBundleOpen(target);
+    const target = items.find((it) => it.id === search.b);
+    if (target?.kind === "bundle") setBundleOpen(target);
+    else if (target) {
+      const u = unified.find((x) => x.id === target.id);
+      if (u) setPreview(u);
+    }
     // Clear the query param so refresh/close doesn't re-open.
     router.navigate({ to: "/shop", search: (prev: any) => ({ ...prev, b: undefined }), replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search.b, items, router]);
 
   const handlePreview = (u: UnifiedItem) => setPreview(u);

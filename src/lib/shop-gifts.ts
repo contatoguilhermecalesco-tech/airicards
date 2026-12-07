@@ -47,7 +47,7 @@ export async function sendShopGift(input: {
   note?: string;
 }): Promise<SendShopGiftResult> {
   if (input.from === input.to) return { ok: false, reason: "error" };
-  const paid = await spend(input.price);
+  const paid = await spend(input.price, `Presente: ${input.item.name}`);
   if (!paid) return { ok: false, reason: "insufficient" };
 
   const { error } = await (supabase as any).from("shop_gifts").insert({

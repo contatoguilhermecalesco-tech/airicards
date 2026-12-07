@@ -97,7 +97,7 @@ export function DuelBetCard({ meId }: { meId: ProfileId }) {
   async function place() {
     if (!open || !isValidBet(amount, wallet.crystals)) return toast.error(`Aposte entre ${BET_MIN} e ${BET_MAX} ✦ dentro do seu saldo.`);
     setBusy(true);
-    const ok = await spend(amount);
+    const ok = await spend(amount, "Aposta no duelo");
     if (!ok) { setBusy(false); return toast.error("Saldo insuficiente."); }
     const { error } = await sb.from("duel_bets").insert({ duel_id: open.id, profile_id: meId, amount });
     if (error) { await earn(amount, "Aposta devolvida"); toast.error("Não deu pra registrar a aposta."); }

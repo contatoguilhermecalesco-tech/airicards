@@ -12,7 +12,7 @@ import {
 import { useEffect, useState, useRef, Suspense, lazy, type ReactNode } from "react";
 import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
 import { createPortal } from "react-dom";
-import { Home, Library, LogOut, Shield, GraduationCap, Settings2, Swords, Target, Trophy, Users2, MoreHorizontal, Sparkles, X, ChevronRight, ChevronDown, ShoppingBag, UserRound, Package } from "lucide-react";
+import { Home, Library, LogOut, Shield, GraduationCap, Settings2, Swords, Target, Trophy, Users2, MoreHorizontal, Sparkles, X, ChevronRight, ChevronDown, ShoppingBag, UserRound, Package, Wallet } from "lucide-react";
 import { useChangelogUnread, initChangelog } from "../lib/changelog-store";
 
 import appCss from "../styles.css?url";
@@ -285,6 +285,14 @@ const MORE_ITEMS = [
     icon: UserRound,
     color: "#a78bfa",
     matcher: (p: string) => p.startsWith("/perfil"),
+  },
+  {
+    to: "/carteira",
+    label: "Carteira",
+    description: "Saldo e extrato dos seus Arlys ✦",
+    icon: Wallet,
+    color: "#c4b5fd",
+    matcher: (p: string) => p.startsWith("/carteira"),
   },
   {
     to: "/shop",

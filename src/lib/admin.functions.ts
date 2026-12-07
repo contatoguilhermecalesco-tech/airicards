@@ -5,6 +5,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { logAdminLedger } from "@/lib/admin-ledger";
 
 async function assertAdmin(supabaseClient: unknown) {
   const client = supabaseClient as {
@@ -68,6 +69,7 @@ export const adminGrantArlysFn = createServerFn({ method: "POST" })
       .from("wallets")
       .update({ crystals: next })
       .eq("profile_id", data.profileId);
+    await logAdminLedger(supabaseAdmin, data.profileId, next - current, next);
     return { crystals: next };
   });
 
@@ -96,11 +98,13 @@ export const adminSetArlysFn = createServerFn({ method: "POST" })
         inventory: { cosmetics: [], powerups: {} },
       });
     }
+    const before = (existing as { crystals: number } | null)?.crystals ?? 0;
     const next = Math.max(0, Math.floor(data.amount));
     await supabaseAdmin
       .from("wallets")
       .update({ crystals: next })
       .eq("profile_id", data.profileId);
+    await logAdminLedger(supabaseAdmin, data.profileId, next - before, next);
     return { crystals: next };
   });
 

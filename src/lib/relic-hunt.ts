@@ -507,7 +507,7 @@ export async function forgeShard(key: string): Promise<ForgeResult> {
   if (!stack.ready) return { ok: false, error: "incomplete" };
   if (getWallet().crystals < FORGE_ARLYS_COST) return { ok: false, error: "insufficient" };
 
-  const paid = await spend(FORGE_ARLYS_COST);
+  const paid = await spend(FORGE_ARLYS_COST, "Forja");
   if (!paid) return { ok: false, error: "insufficient" };
 
   await grantCosmetic(key);

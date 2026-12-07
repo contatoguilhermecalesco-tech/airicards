@@ -1628,3 +1628,13 @@
   from { transform: translateY(24px); opacity: 0; }
   to { transform: none; opacity: 1; }
 }
+
+/* Carteira: brilho do cartão de saldo e barras crescendo. */
+@keyframes walletShine {
+  0%, 60% { background-position: 150% 0; }
+  100% { background-position: -50% 0; }
+}
+@keyframes walletBar {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}

@@ -41,6 +41,7 @@ function normalizeWallet(row: {
     avatarUrl: typeof inv.avatarUrl === "string" ? inv.avatarUrl : "",
     wishlist: [],
     packs: [],
+    ledger: [],
     loaded: true,
   };
 }

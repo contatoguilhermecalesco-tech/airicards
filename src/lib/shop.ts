@@ -146,7 +146,7 @@ export async function buyShopItem(profileId: string, item: ShopItem): Promise<Bu
   }
 
   if (wallet.crystals < price) return { ok: false, reason: "insufficient" };
-  const ok = await spend(price);
+  const ok = await spend(price, `Loja: ${item.name}`);
   if (!ok) return { ok: false, reason: "insufficient" };
 
   let deckId: string | null = null;
@@ -410,7 +410,7 @@ export async function buyPublishedDeck(
   const wallet = getWallet();
   if (deck.price > 0) {
     if (wallet.crystals < deck.price) return { ok: false, reason: "insufficient" };
-    const ok = await spend(deck.price);
+    const ok = await spend(deck.price, `Deck: ${deck.name}`);
     if (!ok) return { ok: false, reason: "insufficient" };
   }
   try {

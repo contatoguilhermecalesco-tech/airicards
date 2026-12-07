@@ -4,6 +4,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { logAdminLedger } from "@/lib/admin-ledger";
 
 async function assertAdmin(supabaseClient: unknown) {
   const client = supabaseClient as {
@@ -188,6 +189,24 @@ export const adminRefundPurchaseFn = createServerFn({ method: "POST" })
         })
         .eq("profile_id", row.buyer_profile_id);
       if (wErr) throw wErr;
+      if (refunded > 0) {
+        let name = row.item_id ?? "compra";
+        if (row.item_id) {
+          const { data: it } = await supabaseAdmin
+            .from("shop_items")
+            .select("name")
+            .eq("id", row.item_id)
+            .maybeSingle();
+          if (it) name = (it as { name: string }).name;
+        }
+        await logAdminLedger(
+          supabaseAdmin,
+          row.buyer_profile_id,
+          refunded,
+          current + refunded,
+          `Reembolso: ${name}`,
+        );
+      }
 
       const { error: dErr } = await supabaseAdmin
         .from("shop_purchases")

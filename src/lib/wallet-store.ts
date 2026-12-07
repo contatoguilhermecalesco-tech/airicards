@@ -39,8 +39,32 @@ export type WalletState = {
   wishlist: string[];
   /** IDs dos packs da loja já liberados (viram decks na biblioteca). */
   packs: string[];
+  /** Extrato: últimos ganhos (+) e gastos (−) de Arlys, mais recente primeiro. */
+  ledger: LedgerEntry[];
   loaded: boolean;
 };
+
+export type LedgerEntry = { at: number; amount: number; reason: string; balance: number };
+const LEDGER_MAX = 150;
+
+function cleanLedger(raw: unknown): LedgerEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter(
+      (e): e is LedgerEntry =>
+        !!e &&
+        typeof e === "object" &&
+        typeof (e as LedgerEntry).at === "number" &&
+        typeof (e as LedgerEntry).amount === "number",
+    )
+    .map((e) => ({
+      at: e.at,
+      amount: e.amount,
+      reason: typeof e.reason === "string" ? e.reason : "",
+      balance: typeof e.balance === "number" ? e.balance : 0,
+    }))
+    .slice(0, LEDGER_MAX);
+}
 
 const empty = (id = ""): WalletState => ({
   profileId: id,
@@ -53,6 +77,7 @@ const empty = (id = ""): WalletState => ({
   avatarUrl: "",
   wishlist: [],
   packs: [],
+  ledger: [],
   loaded: false,
 });
 
@@ -102,6 +127,7 @@ type WalletRow = {
     avatarUrl?: string;
     wishlist?: string[];
     packs?: string[];
+    ledger?: unknown;
   } | null;
 };
 
@@ -143,6 +169,7 @@ function normalize(row: WalletRow, profileId: string): WalletState {
     packs: Array.isArray(inv.packs)
       ? inv.packs.filter((x): x is string => typeof x === "string")
       : [],
+    ledger: cleanLedger(inv.ledger),
     loaded: true,
   };
 }
@@ -205,6 +232,7 @@ async function persist() {
         avatarUrl: state.avatarUrl,
         wishlist: state.wishlist,
         packs: state.packs,
+        ledger: state.ledger,
       },
     })
     .eq("profile_id", currentProfileId);
@@ -243,27 +271,45 @@ export async function setAvatarUrl(dataUrl: string) {
 }
 
 
+function record(amount: number, reason: string) {
+  state.ledger = [
+    { at: Date.now(), amount, reason, balance: state.crystals },
+    ...state.ledger,
+  ].slice(0, LEDGER_MAX);
+  // Extrato no banco (vale entre aparelhos). Falha silenciosa se a tabela
+  // ainda não existir — a cópia local acima continua valendo.
+  if (currentProfileId) {
+    void supabase
+      .from("arlys_ledger" as never)
+      .insert({ profile_id: currentProfileId, amount, reason, balance: state.crystals } as never)
+      .then(() => undefined, () => undefined);
+  }
+}
+
 export async function earn(amount: number, reason: string) {
   if (!currentProfileId || amount <= 0) return;
   state.crystals += Math.floor(amount);
+  record(Math.floor(amount), reason);
   emit();
   emitEarnedEvent({ amount: Math.floor(amount), reason, at: Date.now() });
   await persist();
 }
 
-export async function spend(amount: number): Promise<boolean> {
+export async function spend(amount: number, reason = "Gasto"): Promise<boolean> {
   if (!currentProfileId) return false;
   if (state.crystals < amount) return false;
   state.crystals -= Math.floor(amount);
+  if (amount > 0) record(-Math.floor(amount), reason);
   emit();
   await persist();
   return true;
 }
 
 /** Devolve Arlys sem disparar o aviso de "ganhou" (ex.: envio que falhou). */
-export async function refundCrystals(amount: number) {
+export async function refundCrystals(amount: number, reason = "Reembolso") {
   if (!currentProfileId || amount <= 0) return;
   state.crystals += Math.floor(amount);
+  record(Math.floor(amount), reason);
   emit();
   await persist();
 }

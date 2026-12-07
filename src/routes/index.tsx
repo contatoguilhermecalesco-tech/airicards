@@ -135,7 +135,7 @@ function Home() {
           <Link to="/rank"><span className="w-8 shrink-0"><RankEmblem tier={rank.tier} division={rank.division} size={32} /></span><span className="min-w-0 text-left"><span className="block truncate text-xs font-semibold">{TIER_LABEL[rank.tier]} {!isElite(rank.tier) && DIVISION_ROMAN[rank.division as 1 | 2 | 3 | 4]}</span><span className="block text-[11px] font-normal text-muted-foreground">Seu rank</span></span></Link>
         </Button>
         <Button asChild variant="ghost" className="h-auto min-h-12 justify-start gap-2 px-2 sm:px-3">
-          <Link to="/shop" search={{ b: undefined }}><Gem className="text-primary" /><span className="min-w-0 text-left"><span className="block text-sm font-semibold tabular-nums">{wallet.loaded ? wallet.crystals.toLocaleString("pt-BR") : "—"}</span><span className="block text-[11px] font-normal text-muted-foreground">Arlys</span></span></Link>
+          <Link to="/carteira"><Gem className="text-primary" /><span className="min-w-0 text-left"><span className="block text-sm font-semibold tabular-nums">{wallet.loaded ? wallet.crystals.toLocaleString("pt-BR") : "—"}</span><span className="block text-[11px] font-normal text-muted-foreground">Arlys</span></span></Link>
         </Button>
       </nav>
 
