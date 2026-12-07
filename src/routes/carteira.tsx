@@ -27,6 +27,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { ArlysIcon } from "@/components/StatChip";
+import { BuyArlysButton } from "@/components/wallet/BuyArlys";
 import { supabase } from "@/integrations/supabase/client";
 import { useAppSettings } from "@/lib/app-settings";
 import { CHEST_REWARD, dailyMissionsTotals, useDailyMissions } from "@/lib/daily-missions";
@@ -374,6 +375,9 @@ function BalanceCard({ wallet, rows }: { wallet: WalletState; rows: LedgerRow[] 
               {num(bump)}
             </span>
           )}
+          <span className="ml-auto">
+            <BuyArlysButton />
+          </span>
         </div>
 
         <div className="mt-5 grid grid-cols-2 gap-2.5">
