@@ -25,7 +25,7 @@ import { RARITY_META, RARITY_ORDER } from "@/components/shop/shop-visuals";
 import { CHEST_REWARD } from "@/lib/daily-missions";
 import { GRADE_TABLE } from "@/lib/lightning-challenge";
 import {
-  BUNDLE_DISCOUNT,
+  BUNDLE_PRICES,
   CHROMA_PRICE,
   COSMETIC_PRICES,
   DECK_MIN_PRICE,
@@ -219,9 +219,22 @@ export function ShopHelpDialog({ onClose }: { onClose: () => void }) {
                 </div>
               </PriceBlock>
 
-              <PriceBlock icon={Crown} title="Bundles" note="Vários itens de uma coleção juntos.">
+              <PriceBlock icon={Crown} title="Bundles" note="A coleção inteira, pela raridade.">
+                <div className="mb-2 grid grid-cols-5 gap-1.5">
+                  {RARITY_ORDER.map((r) => (
+                    <div
+                      key={r}
+                      className="rounded-xl border border-white/10 bg-white/[0.03] px-1 py-2 text-center"
+                    >
+                      <p className="truncate text-[9.5px] font-bold uppercase tracking-wide" style={{ color: RARITY_META[r].ring }}>
+                        {RARITY_META[r].label}
+                      </p>
+                      <p className="mt-0.5 text-[14px] font-bold tabular-nums text-foreground">{BUNDLE_PRICES[r]}</p>
+                    </div>
+                  ))}
+                </div>
                 <div className="rounded-2xl border border-amber-300/20 bg-amber-300/[0.05] px-3 py-2.5 text-[12.5px] text-muted-foreground">
-                  <b className="text-amber-200">{Math.round(BUNDLE_DISCOUNT * 100)}% de desconto</b> sobre a soma dos itens. Já
+                  Sai <b className="text-amber-200">bem mais barato</b> que comprar os itens um a um. Já
                   tem alguns? <b className="text-foreground">Você paga só pelo que falta.</b>
                 </div>
               </PriceBlock>

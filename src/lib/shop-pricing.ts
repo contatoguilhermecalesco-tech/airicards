@@ -3,17 +3,17 @@
 
 export type PriceRarity = "common" | "rare" | "epic" | "legendary" | "mythic";
 
-/** Cosméticos por raridade. */
+/** Cosméticos por raridade (base: itens da CRIADORA MÍTICA). */
 export const COSMETIC_PRICES: Record<PriceRarity, number> = {
-  common: 50,
-  rare: 100,
-  epic: 180,
-  legendary: 260,
-  mythic: 350,
+  common: 30,
+  rare: 50,
+  epic: 70,
+  legendary: 100,
+  mythic: 120,
 };
 
 /** Croma (variação de cor) de um cosmético. */
-export const CHROMA_PRICE = 60;
+export const CHROMA_PRICE = 40;
 
 /** Power-ups por efeito. */
 export const POWERUP_PRICES: Record<string, number> = {
@@ -30,8 +30,14 @@ export const POWERUP_DEFAULT_PRICE = 100;
 export const PRICE_PER_CARD = 2;
 export const DECK_MIN_PRICE = 40;
 
-/** Bundles: desconto sobre a soma dos itens. */
-export const BUNDLE_DISCOUNT = 0.4;
+/** Bundles: preço fixo pela raridade do bundle (base: mítico = 750). */
+export const BUNDLE_PRICES: Record<PriceRarity, number> = {
+  common: 150,
+  rare: 250,
+  epic: 400,
+  legendary: 550,
+  mythic: 750,
+};
 
 const ALIASES: Record<string, PriceRarity> = {
   common: "common",
@@ -61,9 +67,8 @@ export function deckPrice(cards: number): number {
   return Math.max(DECK_MIN_PRICE, round10(cards * PRICE_PER_CARD));
 }
 
-export function bundlePrice(childPrices: number[]): number {
-  const sum = childPrices.reduce((s, p) => s + Math.max(0, p), 0);
-  return round10(sum * (1 - BUNDLE_DISCOUNT));
+export function bundlePrice(rarity: PriceRarity): number {
+  return BUNDLE_PRICES[rarity];
 }
 
 type PricedItem = { kind: string; price: number; payload?: Record<string, unknown> | null };

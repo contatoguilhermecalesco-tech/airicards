@@ -15,22 +15,22 @@ describe("shop pricing", () => {
     expect(deckPrice(45)).toBe(90);
     expect(deckPrice(5)).toBe(40);
   });
-  it("bundle com 40% de desconto arredondado", () => {
-    expect(bundlePrice([350, 350, 180])).toBe(530);
-    expect(bundlePrice([])).toBe(0);
+  it("bundle com preço fixo pela raridade", () => {
+    expect(bundlePrice("mythic")).toBe(750);
+    expect(bundlePrice("rare")).toBe(250);
   });
   it("preço padrão por tipo", () => {
-    expect(standardPrice({ kind: "cosmetic", price: 400, payload: {} }, "mythic")).toBe(350);
-    expect(standardPrice({ kind: "cosmetic", price: 150, payload: { chroma_of: "x" } }, "mythic")).toBe(60);
+    expect(standardPrice({ kind: "cosmetic", price: 400, payload: {} }, "mythic")).toBe(120);
+    expect(standardPrice({ kind: "cosmetic", price: 150, payload: { chroma_of: "x" } }, "mythic")).toBe(40);
     expect(standardPrice({ kind: "cosmetic", price: 0, payload: {} }, "mythic")).toBe(0);
     expect(standardPrice({ kind: "powerup", price: 260, payload: { effect: "double_arlys" } }, "rare")).toBe(120);
     expect(standardPrice({ kind: "pack", price: 210, payload: { cards: 45 } }, "rare")).toBe(90);
   });
   it("raridade pelo preço segue a tabela", () => {
     expect(rarityForPrice(40)).toBe("common");
-    expect(rarityForPrice(100)).toBe("rare");
-    expect(rarityForPrice(180)).toBe("epic");
-    expect(rarityForPrice(260)).toBe("legendary");
-    expect(rarityForPrice(350)).toBe("mythic");
+    expect(rarityForPrice(50)).toBe("rare");
+    expect(rarityForPrice(70)).toBe("epic");
+    expect(rarityForPrice(100)).toBe("legendary");
+    expect(rarityForPrice(150)).toBe("mythic");
   });
 });
