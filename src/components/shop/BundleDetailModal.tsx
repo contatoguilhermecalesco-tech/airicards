@@ -25,6 +25,8 @@ import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useViewerProfile } from "@/lib/profile";
+import { AuraRing } from "@/components/AuraRing";
+import type { AuraProfile } from "@/lib/aura";
 
 export function BundleDetailModal({
   bundle,
@@ -587,7 +589,13 @@ function BundlePreview({
 
   const effectArt = artOf("effect");
   const overlayArt = bySlot.get("overlay")?.payload.dynamic === true ? null : artOf("overlay");
-  const auraArt = artOf("decoration");
+  // Aura do Admin: anel de verdade (movimento, espessura, brilho e arte orbitando).
+  const auraItem = bySlot.get("decoration");
+  const auraDyn = auraItem ? getDynamicCosmeticById(auraItem.id) : null;
+  const dynAura: AuraProfile | null = auraDyn?.config.aura
+    ? { ...auraDyn.config.aura, art: auraDyn.artUrl }
+    : null;
+  const auraArt = dynAura ? null : artOf("decoration");
   const frameArt = artOf("nameplate");
   const crown = getCrownArt(`nameplate:${String(bySlot.get("nameplate")?.payload.key ?? "")}`);
   const snow = isChristmasSnow(`overlay:${String(bySlot.get("overlay")?.payload.key ?? "")}`);
@@ -652,6 +660,13 @@ function BundlePreview({
                   style={{ animation: "spin 24s linear infinite" }}
                 />
               </>
+            )}
+            {dynAura && (
+              <span className="absolute" style={{ left: -6, top: -6 }}>
+                <AuraRing size={92} profile={dynAura}>
+                  <span className="block h-[80px] w-[80px]" />
+                </AuraRing>
+              </span>
             )}
             {/* Avatar */}
             <div className="relative mx-auto grid h-full w-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center overflow-hidden rounded-full border-2 border-white/25 shadow-xl">

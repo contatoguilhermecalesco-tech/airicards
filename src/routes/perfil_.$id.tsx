@@ -34,6 +34,8 @@ import { RankEmblem } from "@/components/RankBadge";
 import { ProfileActivityFeed } from "@/components/ProfileActivityFeed";
 import { formatPresence } from "@/lib/presence";
 import { getEquippedArt } from "@/lib/shop-asset-overrides";
+import { auraKeyFromEquipped, auraProfileByKey } from "@/lib/aura";
+import { AuraRing } from "@/components/AuraRing";
 import { AvatarCrown, NameplateTopCrown, getCrownArt, getCrownAccent } from "@/components/profile/AvatarCrown";
 import { companionFromEquipped } from "@/lib/companion-assets";
 import { CompanionRender } from "@/components/CompanionRender";
@@ -139,7 +141,10 @@ function PerfilViewer() {
   const crownArt = getCrownArt(equipped.nameplate);
   // Anel/blur do avatar sempre na cor da coroa equipada.
   const avatarRing = getCrownAccent(equipped.nameplate) ?? decorationPalette.ring;
-  const decorationArt = getEquippedArt(equipped.decoration);
+  const auraProfile = showDecoration ? auraProfileByKey(auraKeyFromEquipped(equipped)) : null;
+  // Aura com arte própria (Admin) desenha a arte no anel; o halo grande é só
+  // para as artes curadas antigas (ex.: Natal).
+  const decorationArt = auraProfile?.art ? undefined : getEquippedArt(equipped.decoration);
   const badgeArt = getEquippedArt(equipped.badge);
   const effectArt = getEquippedArt(equipped.effect);
   const veilArt = getEquippedArt(equipped.veil);
@@ -237,7 +242,14 @@ function PerfilViewer() {
                   style={{ animation: "spin 24s linear infinite" }}
                 />
               )}
-              {showDecoration && !decorationArt && (
+              {auraProfile && !decorationArt && (
+                <span className="absolute inset-0">
+                  <AuraRing size={88} profile={auraProfile}>
+                    <span className="block h-[78px] w-[78px]" />
+                  </AuraRing>
+                </span>
+              )}
+              {showDecoration && !decorationArt && !auraProfile && (
                 <>
                   <span
                     className="cosmetic-ring-spin absolute inset-0 rounded-full"

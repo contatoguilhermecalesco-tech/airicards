@@ -60,6 +60,8 @@ import { SakuraPetals } from "@/components/SakuraPetals";
 import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { getEquippedArt } from "@/lib/shop-asset-overrides";
+import { auraKeyFromEquipped, auraProfileByKey, type AuraProfile } from "@/lib/aura";
+import { AuraRing } from "@/components/AuraRing";
 import { AvatarCrown, NameplateTopCrown, getCrownArt, getCrownAccent } from "@/components/profile/AvatarCrown";
 import { tableSkinByKey } from "@/lib/table-skins";
 import { titleFromEquipped } from "@/lib/eclipse-cosmetics";
@@ -275,17 +277,20 @@ function DiscordAvatar({
   showDecoration,
   initial = "G",
   avatarUrl,
+  aura,
 }: {
   size: number;
   ring: string;
   showDecoration: boolean;
   initial?: string;
   avatarUrl?: string;
+  /** Aura equipada: desenhada pelo AuraRing (movimento, espessura, brilho e arte). */
+  aura?: AuraProfile | null;
 }) {
   const inner = size - (showDecoration ? 10 : 0);
-  return (
+  const body = (
     <div className="relative grid place-items-center" style={{ width: size, height: size }}>
-      {showDecoration && (
+      {showDecoration && !aura && (
         <>
           <span
             className="cosmetic-ring-spin absolute inset-0 rounded-full"
@@ -337,6 +342,13 @@ function DiscordAvatar({
         }}
       />
     </div>
+  );
+  return showDecoration && aura ? (
+    <AuraRing size={size} profile={aura}>
+      {body}
+    </AuraRing>
+  ) : (
+    body
   );
 }
 
@@ -464,7 +476,10 @@ function PerfilPage() {
   const nameplateArt = getEquippedArt(wallet.equipped.nameplate);
   const crownArt = getCrownArt(wallet.equipped.nameplate);
   const crownAccent = getCrownAccent(wallet.equipped.nameplate);
-  const decorationArt = getEquippedArt(wallet.equipped.decoration);
+  const auraProfile = auraProfileByKey(auraKeyFromEquipped(wallet.equipped));
+  // Aura com arte própria (Admin) desenha a arte no anel; o halo grande é só
+  // para as artes curadas antigas (ex.: Natal).
+  const decorationArt = auraProfile?.art ? undefined : getEquippedArt(wallet.equipped.decoration);
   const badgeArt = getEquippedArt(wallet.equipped.badge);
   const effectArt = getEquippedArt(wallet.equipped.effect);
   const veilArt = getEquippedArt(wallet.equipped.veil);
@@ -682,6 +697,7 @@ function PerfilPage() {
               showDecoration={showDecoration}
               initial={initial}
               avatarUrl={wallet.avatarUrl || undefined}
+              aura={auraProfile}
             />
             <button
               type="button"

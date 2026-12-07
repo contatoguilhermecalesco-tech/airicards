@@ -763,7 +763,9 @@ function ProfileStage({
   const bannerArt = slot === "effect" ? art : null;
   const veilArt = slot === "veil" ? art : null;
   const overlayArt = slot === "overlay" && !getDynamicCosmetic(`overlay:${itemKey}`)?.config.overlay ? art : null;
-  const auraArt = slot === "decoration" ? art : null;
+  // Aura do Admin com arte própria já desenha a arte no anel (AuraRing).
+  const auraArt =
+    slot === "decoration" && !getDynamicCosmetic(`decoration:${itemKey}`)?.config.aura ? art : null;
 
   return (
     <div className="overflow-hidden rounded-2xl border border-black/40" style={{ background: "#232428" }}>
