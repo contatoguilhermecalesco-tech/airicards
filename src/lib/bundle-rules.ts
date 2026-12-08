@@ -1,5 +1,7 @@
 // Régua oficial de bundles do airi (hierarquia estilo Riot).
-// Cada raridade tem composição fixa de slots, quantidade exata e faixa de preço.
+// Cada raridade tem um MÍNIMO de slots e de itens, e uma faixa de preço.
+// Itens a mais são bônus; quando o bundle já sustenta uma raridade maior,
+// o editor sugere subir.
 // Variações de cor (chromas) podem acompanhar o item base e não contam na régua.
 import type { ShopItem } from "@/lib/shop";
 
@@ -11,6 +13,7 @@ type SlotReq = { label: string; slots: string[] };
 
 export type BundleRule = {
   label: string;
+  /** quantidade mínima de itens */
   count: number;
   min: number;
   max: number;
@@ -88,7 +91,16 @@ export function isChromaItem(item: Pick<ShopItem, "payload">): boolean {
   return typeof item.payload?.chroma_of === "string" && item.payload.chroma_of !== "";
 }
 
-export type RuleCheck = { label: string; ok: boolean; detail?: string };
+export type RuleCheck = { label: string; ok: boolean; detail?: string; bonus?: boolean };
+
+/** Sugestão de subir a raridade quando o bundle já tem conteúdo para isso. */
+export type TierUpgrade = {
+  tier: BundleTier;
+  /** true = já cumpre o mínimo da raridade maior */
+  ready: boolean;
+  /** o que falta para virar essa raridade (quando ainda não está pronto) */
+  missing: string[];
+};
 
 export type BundleCheck = {
   ok: boolean;
@@ -96,13 +108,41 @@ export type BundleCheck = {
   checks: RuleCheck[];
   /** Frases curtas do que falta corrigir. */
   problems: string[];
-  /** Ids que não pertencem à régua (extras ou duplicados). */
+  /** Ids com problema (variação de cor sem o item base). */
   offenders: Set<string>;
+  /** Itens além do mínimo: contam como bônus, nunca como problema. */
+  extras: number;
   chromas: number;
+  upgrade: TierUpgrade | null;
 };
 
+function missingReqs(tier: BundleTier, slots: Set<string>): string[] {
+  return BUNDLE_RULES[tier].reqs.filter((r) => !r.slots.some((x) => slots.has(x))).map((r) => r.label);
+}
+
 /**
- * Confere um bundle contra a régua.
+ * Raridade maior que o conteúdo já sustenta. Prefere a mais alta que já
+ * cumpre o mínimo; senão, a maior cujo tamanho o bundle já alcançou,
+ * dizendo o que falta.
+ */
+function suggestUpgrade(tier: BundleTier, counted: ShopItem[]): TierUpgrade | null {
+  const slots = new Set(counted.map(slotOfItem).filter((x): x is string => Boolean(x)));
+  const above = BUNDLE_TIERS.slice(BUNDLE_TIERS.indexOf(tier) + 1).reverse();
+  for (const t of above) {
+    if (counted.length >= BUNDLE_RULES[t].count && missingReqs(t, slots).length === 0) {
+      return { tier: t, ready: true, missing: [] };
+    }
+  }
+  for (const t of above) {
+    if (counted.length >= BUNDLE_RULES[t].count) return { tier: t, ready: false, missing: missingReqs(t, slots) };
+  }
+  return null;
+}
+
+/**
+ * Confere um bundle contra a régua. A régua é um MÍNIMO: cada raridade exige
+ * certos tipos de item e uma quantidade mínima. Itens a mais (repetidos ou de
+ * outros tipos) são bônus e nunca bloqueiam.
  * `items` são os itens resolvidos (existentes); `missingIds` conta itens apagados.
  */
 export function checkBundle(
@@ -117,7 +157,9 @@ export function checkBundle(
       checks: [{ label: "Raridade definida", ok: false, detail: "Escolha Raro, Épico, Lendário ou Mítico" }],
       problems: ["Escolha a raridade do bundle (Raro, Épico, Lendário ou Mítico)."],
       offenders: new Set(),
+      extras: 0,
       chromas: 0,
+      upgrade: null,
     };
   }
   const rule = BUNDLE_RULES[tier];
@@ -138,28 +180,23 @@ export function checkBundle(
       checks.push({ label: req.label, ok: false, detail: "falta" });
       problems.push(`Falta: ${req.label}.`);
     } else {
+      // O primeiro cumpre o mínimo; os outros viram bônus.
       used.add(matches[0].id);
-      if (matches.length > 1) {
-        // Só um item por slot exigido; o resto fica sobrando.
-        const extra = matches.slice(1);
-        extra.forEach((x) => offenders.add(x.id));
-        checks.push({ label: req.label, ok: false, detail: `${matches.length} itens — só 1 permitido` });
-        problems.push(`${req.label}: tem ${matches.length}, a régua pede 1.`);
-      } else {
-        checks.push({ label: req.label, ok: true, detail: matches[0].name });
-      }
+      checks.push({
+        label: req.label,
+        ok: true,
+        detail: matches.length > 1 ? `${matches.length} itens` : matches[0].name,
+      });
     }
   }
 
-  const leftovers = counted.filter((it) => !used.has(it.id) && !offenders.has(it.id));
-  for (const it of leftovers) offenders.add(it.id);
-  if (leftovers.length > 0) {
-    const names = leftovers.map((it) => {
+  const extras = counted.filter((it) => !used.has(it.id));
+  if (extras.length > 0) {
+    const names = extras.map((it) => {
       const s = slotOfItem(it);
-      return s ? `${it.name} (${SLOT_LABELS[s] ?? s})` : `${it.name} (${it.kind})`;
+      return s ? `${it.name} (${SLOT_LABELS[s] ?? s})` : it.name;
     });
-    checks.push({ label: "Sem itens fora da régua", ok: false, detail: names.join(", ") });
-    problems.push(`Fora da régua ${rule.label}: ${names.join(", ")}.`);
+    checks.push({ label: `Bônus: ${extras.length} item(ns) extra`, ok: true, bonus: true, detail: names.join(", ") });
   }
 
   // Chroma só acompanha o item base que está no bundle.
@@ -176,12 +213,13 @@ export function checkBundle(
     problems.push(`${missingIds} item(ns) do bundle foram apagados da loja: remova da lista.`);
   }
 
-  const countOk = counted.length === rule.count && offenders.size === 0;
+  const countOk = counted.length >= rule.count;
   checks.push({
-    label: `${rule.count} itens`,
+    label: `Mínimo ${rule.count} itens`,
     ok: countOk,
-    detail: `${counted.length} na régua${chromaItems.length ? ` + ${chromaItems.length} variação(ões) de cor` : ""}`,
+    detail: `${counted.length} no bundle${chromaItems.length ? ` + ${chromaItems.length} variação(ões) de cor` : ""}`,
   });
+  if (!countOk) problems.push(`O ${rule.label} pede pelo menos ${rule.count} itens (tem ${counted.length}).`);
 
   const priceOk = price >= rule.min && price <= rule.max;
   checks.push({
@@ -191,5 +229,13 @@ export function checkBundle(
   });
   if (!priceOk) problems.push(`Preço fora da faixa ${rule.label}: use entre ${rule.min} e ${rule.max} ✦.`);
 
-  return { ok: problems.length === 0, checks, problems, offenders, chromas: chromaItems.length };
+  return {
+    ok: problems.length === 0,
+    checks,
+    problems,
+    offenders,
+    extras: extras.length,
+    chromas: chromaItems.length,
+    upgrade: suggestUpgrade(tier, counted),
+  };
 }

@@ -753,12 +753,21 @@ function BundleEditor({
     if (isChromaItem(c)) {
       return picked.includes(String(c.payload?.chroma_of)) ? null : "Variação de cor: adicione o item base antes";
     }
-    if (!sl) return `Não entra na régua (${c.kind})`;
-    const req = rule.reqs.find((r) => r.slots.includes(sl));
-    if (!req) return `${SLOT_LABELS[sl] ?? sl} não faz parte do ${rule.label}`;
-    const taken = req.slots.reduce((n, x) => n + (filledSlots.get(x) ?? 0), 0);
-    if (taken >= 1) return `Já tem ${req.label.toLowerCase()}`;
     return null;
+  }
+  /** Dica (não bloqueia): o item cumpre um mínimo que falta ou entra como bônus. */
+  function candidateHint(c: ShopItem): string | null {
+    if (!rule || isChromaItem(c)) return null;
+    const sl = slotOfItem(c);
+    const req = sl ? rule.reqs.find((r) => r.slots.includes(sl)) : undefined;
+    if (req && !req.slots.some((x) => (filledSlots.get(x) ?? 0) > 0)) return `completa: ${req.label.toLowerCase()}`;
+    return "bônus";
+  }
+  function chooseTier(t: BundleTier) {
+    const r = BUNDLE_RULES[t];
+    setRarity(t);
+    // Preço fora da nova faixa: leva para o meio da faixa.
+    if (priceN < r.min || priceN > r.max) setPrice(String(Math.round((r.min + r.max) / 2 / 10) * 10));
   }
 
   function toggle(id: string) {
@@ -938,11 +947,7 @@ function BundleEditor({
                         <button
                           key={t}
                           type="button"
-                          onClick={() => {
-                            setRarity(t);
-                            // Preço fora da nova faixa: leva para o meio da faixa.
-                            if (priceN < r.min || priceN > r.max) setPrice(String(Math.round((r.min + r.max) / 2 / 10) * 10));
-                          }}
+                          onClick={() => chooseTier(t)}
                           className={`rounded-2xl border p-2.5 text-left transition ${
                             on ? RARITY_META[t].chip : "border-white/10 bg-white/[0.03] text-foreground/60 hover:border-white/20"
                           }`}
@@ -966,7 +971,7 @@ function BundleEditor({
                     </p>
                   )}
                 </div>
-                {tier && <RulePanel check={check} tier={tier} />}
+                {tier && <RulePanel check={check} tier={tier} onUpgrade={chooseTier} />}
 
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <label className="block">
@@ -1045,7 +1050,7 @@ function BundleEditor({
             {tab === "items" && (
               <div className="space-y-2">
                 {tier ? (
-                  <RulePanel check={check} tier={tier} compact />
+                  <RulePanel check={check} tier={tier} compact onUpgrade={chooseTier} />
                 ) : (
                   <p className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] px-3 py-2 text-[11.5px] text-amber-200">
                     Escolha a raridade na aba Detalhes: ela define quais itens entram.
@@ -1092,6 +1097,7 @@ function BundleEditor({
                           .sort((a, b) => Number(Boolean(candidateBlock(a))) - Number(Boolean(candidateBlock(b))))
                           .map((c) => {
                           const block = candidateBlock(c);
+                          const hint = block ? null : candidateHint(c);
                           const sl = slotOfItem(c);
                           return (
                           <li key={c.id}>
@@ -1110,6 +1116,9 @@ function BundleEditor({
                                 </div>
                                 <p className="mt-0.5 text-[10.5px] text-foreground/50">
                                   {c.price} ✦{block ? ` · ${block}` : ""}
+                                  {hint && (
+                                    <span className={hint === "bônus" ? "text-sky-300/80" : "text-emerald-300/90"}> · {hint}</span>
+                                  )}
                                 </p>
                               </div>
                               {!block && <Plus className="h-4 w-4 shrink-0 text-primary" strokeWidth={3} />}
@@ -1124,7 +1133,7 @@ function BundleEditor({
 
                 {pickedItems.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-white/10 py-8 text-center text-[11.5px] text-foreground/40">
-                    {rule ? `Nenhum item ainda — o ${rule.label} pede ${rule.count}.` : "Nenhum item ainda."}
+                    {rule ? `Nenhum item ainda — o ${rule.label} pede pelo menos ${rule.count}.` : "Nenhum item ainda."}
                   </p>
                 ) : (
                   <ul className="space-y-1.5">
@@ -1941,7 +1950,17 @@ function SlotBadge({ slot, chroma }: { slot: string; chroma?: boolean }) {
   );
 }
 
-function RulePanel({ check, tier, compact }: { check: BundleCheck; tier: BundleTier; compact?: boolean }) {
+function RulePanel({
+  check,
+  tier,
+  compact,
+  onUpgrade,
+}: {
+  check: BundleCheck;
+  tier: BundleTier;
+  compact?: boolean;
+  onUpgrade?: (t: BundleTier) => void;
+}) {
   const rule = BUNDLE_RULES[tier];
   return (
     <div
@@ -1951,7 +1970,7 @@ function RulePanel({ check, tier, compact }: { check: BundleCheck; tier: BundleT
     >
       <div className="flex items-center justify-between gap-2">
         <p className="text-[12px] font-semibold">
-          Régua {rule.label} · {rule.count} itens · {rule.min}–{rule.max} ✦
+          Régua {rule.label} · mín. {rule.count} itens · {rule.min}–{rule.max} ✦
         </p>
         <span className={`text-[11px] font-semibold ${check.ok ? "text-emerald-300" : "text-amber-300"}`}>
           {check.ok ? "✓ OK" : `${check.problems.length} pendência(s)`}
@@ -1961,9 +1980,11 @@ function RulePanel({ check, tier, compact }: { check: BundleCheck; tier: BundleT
       <ul className={`mt-2 grid gap-1 ${compact ? "sm:grid-cols-2" : ""}`}>
         {check.checks.map((c) => (
           <li key={c.label} className="flex items-start gap-1.5 text-[11px]">
-            <span className={c.ok ? "text-emerald-300" : "text-red-300"}>{c.ok ? "✓" : "✕"}</span>
+            <span className={c.bonus ? "text-sky-300" : c.ok ? "text-emerald-300" : "text-red-300"}>
+              {c.bonus ? "+" : c.ok ? "✓" : "✕"}
+            </span>
             <span className="min-w-0">
-              <span className={c.ok ? "text-foreground/80" : "text-foreground"}>{c.label}</span>
+              <span className={c.bonus ? "text-sky-200" : c.ok ? "text-foreground/80" : "text-foreground"}>{c.label}</span>
               {c.detail && <span className="text-foreground/45"> · {c.detail}</span>}
             </span>
           </li>
@@ -1971,6 +1992,35 @@ function RulePanel({ check, tier, compact }: { check: BundleCheck; tier: BundleT
       </ul>
       {check.chromas > 0 && (
         <p className="mt-1.5 text-[10.5px] text-foreground/45">Variações de cor acompanham o item base e não contam.</p>
+      )}
+      {check.upgrade && (
+        <div
+          className={`mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-[11px] ${
+            check.upgrade.ready ? "border-amber-300/40 bg-amber-400/[0.08]" : "border-white/10 bg-white/[0.03]"
+          }`}
+        >
+          <span className="min-w-0 text-foreground/80">
+            {check.upgrade.ready ? (
+              <>
+                ⬆ Esse bundle já tem conteúdo de <b>{BUNDLE_RULES[check.upgrade.tier].label}</b>.
+              </>
+            ) : (
+              <>
+                Com esse tamanho, ele já chega perto de <b>{BUNDLE_RULES[check.upgrade.tier].label}</b> · falta{" "}
+                {check.upgrade.missing.join(", ").toLowerCase()}.
+              </>
+            )}
+          </span>
+          {check.upgrade.ready && onUpgrade && (
+            <button
+              type="button"
+              onClick={() => onUpgrade(check.upgrade!.tier)}
+              className="shrink-0 rounded-full bg-amber-300 px-2.5 py-1 text-[11px] font-semibold text-black transition hover:bg-amber-200"
+            >
+              Subir para {BUNDLE_RULES[check.upgrade.tier].label}
+            </button>
+          )}
+        </div>
       )}
     </div>
   );
