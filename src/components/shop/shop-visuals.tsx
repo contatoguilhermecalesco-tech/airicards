@@ -473,6 +473,31 @@ export function RarityChip({
   );
 }
 
+/**
+ * Selo de raridade discreto (o mesmo das patch notes): retângulo pequeno em
+ * degradê, escuro o bastante para o texto branco. Usado na vitrine e no
+ * bundle aberto, para o jogador associar cor ⇒ raridade.
+ */
+const RARITY_TAG_BG: Record<Rarity, string> = {
+  common: "linear-gradient(135deg,#71717a,#3f3f46)",
+  rare: "linear-gradient(135deg,#0ea5e9,#0369a1)",
+  epic: "linear-gradient(135deg,#8b5cf6,#5b21b6)",
+  legendary: "linear-gradient(135deg,#f59e0b,#b45309)",
+  mythic: "linear-gradient(135deg,#d946ef,#7e22ce)",
+};
+
+export function RarityTag({ rarity, className = "" }: { rarity: Rarity; className?: string }) {
+  const r = RARITY_META[rarity];
+  return (
+    <span
+      className={`inline-flex items-center rounded-[3px] px-1.5 py-[1px] align-middle text-[9.5px] font-black uppercase leading-[1.5] tracking-[0.14em] text-white ${className}`}
+      style={{ background: RARITY_TAG_BG[rarity], boxShadow: `0 0 10px ${r.glow}`, textShadow: "0 1px 2px rgba(0,0,0,.45)" }}
+    >
+      {r.label}
+    </span>
+  );
+}
+
 /* ---------------------- Power-up cover ---------------------- */
 
 // Per-accent palette for power-up covers. Each entry paints a layered

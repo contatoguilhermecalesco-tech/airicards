@@ -472,6 +472,10 @@ export function ChangelogSection() {
                 <code className="rounded bg-white/[0.06] px-1 py-[1px] text-foreground/80">[NOVO] [REMOVIDO] [BUG] [AJUSTE]</code>
               </li>
               <li>
+                <code className="rounded bg-white/[0.06] px-1 py-[1px] text-foreground/80">[RARO] [ÉPICO] [LENDÁRIO] [MÍTICO]</code>{" "}
+                selos de raridade
+              </li>
+              <li>
                 <code className="rounded bg-white/[0.06] px-1 py-[1px] text-foreground/80">[Abrir carteira](/carteira)</code>{" "}
                 link para uma aba (sozinho na linha vira botão)
               </li>

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
 import { ArlysIcon } from "@/components/StatChip";
-import { RARITY_META, RarityChip, type Rarity } from "@/components/shop/shop-visuals";
+import { RARITY_META, RarityTag, type Rarity } from "@/components/shop/shop-visuals";
 import type { ShopItem } from "@/lib/shop";
 import type { PublishedDeckRow } from "@/lib/marketplace";
 import type { ShopPromo } from "@/lib/shop-promo";
@@ -173,7 +173,7 @@ export function ShopHero({
                 Em destaque
               </span>
               {promo && <PromoBadge promo={promo} />}
-              <RarityChip rarity={item.rarity} />
+              <RarityTag rarity={item.rarity} />
               <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-shop-parchment/70">
                 {kindLabel(item.kind)}
               </span>

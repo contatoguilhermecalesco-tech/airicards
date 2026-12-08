@@ -13,6 +13,7 @@ import {
   MiniProfileCard,
   RARITY_META,
   RarityChip,
+  RarityTag,
   rarityOfItem,
 } from "@/components/shop/shop-visuals";
 import { getBundleContents, quoteBundle, shortLabel, type ShopItem } from "@/lib/shop";
@@ -182,7 +183,7 @@ export function BundleDetailModal({
             >
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <RarityChip rarity={rarityOfItem(bundle)} size="md" />
+                  <RarityTag rarity={rarityOfItem(bundle)} />
                   <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/30 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-white/90 backdrop-blur">
                     Bundle · {contents?.length ?? "…"} itens
                   </span>

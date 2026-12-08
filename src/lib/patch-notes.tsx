@@ -1,6 +1,16 @@
 import { useMemo, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { ArrowRight, ExternalLink } from "lucide-react";
+import { RarityTag } from "@/components/shop/shop-visuals";
+
+/** Tags de raridade: mesmas cores dos selos da loja. Aceita com ou sem acento. */
+const RARITY_TAGS: Record<string, "rare" | "epic" | "legendary" | "mythic"> = {
+  RARO: "rare",
+  EPICO: "epic",
+  LENDARIO: "legendary",
+  MITICO: "mythic",
+};
+const stripAccents = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 
 /* ============================================================
    Riot-style patch notes renderer
@@ -11,6 +21,7 @@ import { ArrowRight, ExternalLink } from "lucide-react";
    - **negrito**        → rótulo/negrito
    - "=>" ou "->" ou "⇒" → seta entre valor antigo ⇒ novo
    - [NOVO] [REMOVIDO] [BUG] [AJUSTE] → tags coloridas inline
+   - [RARO] [ÉPICO] [LENDÁRIO] [MÍTICO] → selos de raridade (cores da loja)
    - "---"              → divisor
    - [texto](/carteira)  → link para uma aba do app (sozinho na linha vira botão)
    - Primeiro parágrafo antes de qualquer heading → pull-quote em serifa itálica
@@ -207,7 +218,8 @@ function InlineRich({ text, accent }: { text: string; accent?: string }) {
 }
 
 function InlineTags({ text }: { text: string }) {
-  const tagRe = /\[(NOVO|REMOVIDO|BUG|NOVIDADE|AJUSTE|CONCEPT|ARTE|MOVIMENTO|SOM|PALETA)\]/gi;
+  const tagRe =
+    /\[(NOVO|REMOVIDO|BUG|NOVIDADE|AJUSTE|CONCEPT|ARTE|MOVIMENTO|SOM|PALETA|RARO|[ÉE]PICO|LEND[ÁA]RIO|M[ÍI]TICO)\]/gi;
   const parts: Array<{ kind: "text" | "tag"; value: string }> = [];
   let lastIndex = 0;
   let m: RegExpExecArray | null;
@@ -262,6 +274,8 @@ function InlineTags({ text }: { text: string }) {
     <>
       {parts.map((p, i) => {
         if (p.kind === "text") return renderText(p.value, `t${i}`);
+        const tier = RARITY_TAGS[stripAccents(p.value)];
+        if (tier) return <RarityTag key={`tag${i}`} rarity={tier} className="mr-1.5" />;
         const styles: Record<string, string> = {
           NOVO: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
           NOVIDADE: "bg-emerald-500/15 text-emerald-300 border-emerald-400/30",
@@ -364,7 +378,7 @@ export function RiotPatchBody({
               key={i}
               className={compact ? "pt-1 text-[12.5px] font-bold text-foreground" : "pt-2 text-[15px] font-bold text-foreground"}
             >
-              {b.text}
+              <InlineTags text={b.text} />
             </h3>
           );
         }
