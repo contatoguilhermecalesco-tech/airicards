@@ -193,6 +193,42 @@ export type Database = {
         }
         Relationships: []
       }
+      arlys_ledger: {
+        Row: {
+          amount: number
+          balance: number | null
+          created_at: string
+          id: string
+          profile_id: string
+          reason: string
+        }
+        ComputedFields: never
+        Insert: {
+          amount: number
+          balance?: number | null
+          created_at?: string
+          id?: string
+          profile_id: string
+          reason?: string
+        }
+        Update: {
+          amount?: number
+          balance?: number | null
+          created_at?: string
+          id?: string
+          profile_id?: string
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "arlys_ledger_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "app_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bundle_concepts: {
         Row: {
           concept: string
@@ -936,6 +972,64 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      shop_gifts: {
+        Row: {
+          created_at: string
+          from_profile: string
+          id: string
+          item_id: string
+          item_kind: string
+          item_name: string
+          note: string | null
+          price: number
+          responded_at: string | null
+          status: string
+          to_profile: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          from_profile: string
+          id?: string
+          item_id: string
+          item_kind?: string
+          item_name: string
+          note?: string | null
+          price?: number
+          responded_at?: string | null
+          status?: string
+          to_profile: string
+        }
+        Update: {
+          created_at?: string
+          from_profile?: string
+          id?: string
+          item_id?: string
+          item_kind?: string
+          item_name?: string
+          note?: string | null
+          price?: number
+          responded_at?: string | null
+          status?: string
+          to_profile?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shop_gifts_from_profile_fkey"
+            columns: ["from_profile"]
+            isOneToOne: false
+            referencedRelation: "app_profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shop_gifts_to_profile_fkey"
+            columns: ["to_profile"]
+            isOneToOne: false
+            referencedRelation: "app_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       shop_items: {
         Row: {
