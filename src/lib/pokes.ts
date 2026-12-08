@@ -111,7 +111,7 @@ export async function sendPoke(
     return { ok: false, error: "unknown" };
   }
   const fromName = PROFILES.find((p) => p.id === from)?.name ?? from;
-  notifyPhones({ to: [to], title: `${fromName} te cutucou! ${emoji}`, body: "Abre o airi pra revidar.", url: "/" });
+  notifyPhones({ to: [to], title: `${fromName} te cutucou! ${emoji}`, body: "Abre o airi pra revidar.", url: "/", kind: "poke_push" });
   await fetchPokes();
   return { ok: true };
 }

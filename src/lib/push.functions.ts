@@ -9,6 +9,8 @@ const Input = z.object({
   body: z.string().max(400).default(""),
   url: z.string().startsWith("/").max(200).default("/"),
   badge: z.number().int().min(0).max(999).optional(),
+  /** Push automático: respeita o liga/desliga do admin (notification_automations). */
+  kind: z.enum(["poke_push", "player_gift_push"]).optional(),
 });
 
 /** Sends a phone notification to the given profiles. Caller must be signed in. */
@@ -20,6 +22,15 @@ export const sendPush = createServerFn({ method: "POST" })
     if (!privateKey) return { sent: 0 };
     const { buildPushPayload } = await import("@block65/webcrypto-web-push");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.kind) {
+      const { data: row, error } = await (supabaseAdmin as any)
+        .from("notification_automations")
+        .select("enabled")
+        .eq("key", data.kind)
+        .maybeSingle();
+      // Sem a tabela (migração não aplicada) segue ligado, como antes.
+      if (!error && row && row.enabled === false) return { sent: 0, disabled: true };
+    }
     const { data: subs } = await supabaseAdmin
       .from("push_subscriptions")
       .select("id, endpoint, p256dh, auth")

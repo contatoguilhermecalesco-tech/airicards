@@ -1,33 +1,39 @@
 import { notifyPhones } from "@/lib/push";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
+  Bookmark,
+  Check,
   ChevronDown,
   Copy,
   Loader2,
   MousePointerClick,
   Palette,
+  Plus,
   RotateCcw,
   Send,
   Smartphone,
   Sparkles,
   Trash2,
   Type,
+  UserRound,
   Wand2,
+  X,
 } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   createNotification,
+  createTag,
   deleteNotification,
   useNotifications,
   type Notification,
 } from "@/lib/notifications-store";
 import { generateNotification } from "@/lib/notifications-ai.functions";
-import { signOutProfile } from "@/lib/profile";
+import { signOutProfile, useCurrentProfile } from "@/lib/profile";
 import { PROFILES, PROFILE_IDS } from "@/lib/profile";
 import type { ProfileId } from "@/lib/social-store";
 import { NOTIFICATION_ICONS, resolveNotificationIcon, type NotificationIconKey } from "@/lib/notification-icons";
-import { NotificationRow, timeAgo } from "@/lib/notification-ui";
+import { NotificationRow, personalize, timeAgo } from "@/lib/notification-ui";
 
 export const NOTIFICATION_ROUTES: { path: string; label: string }[] = [
   { path: "/", label: "Início" },
@@ -68,6 +74,47 @@ const BODY_SOFT_MAX = 180;
 
 type Field = "title" | "body";
 
+const NAME_TOKEN = "{nome}";
+const DRAFT_KEY = "airi:admin:notif-draft";
+const TEMPLATES_KEY = "airi:admin:notif-templates";
+const TAG_COLORS = ["#a78bfa", "#60a5fa", "#34d399", "#f472b6", "#fbbf24", "#fb7185", "#22d3ee", "#c084fc"];
+
+type Draft = {
+  title: string;
+  body: string;
+  idea: string;
+  tagId: string;
+  iconKey: NotificationIconKey | "";
+  actionLabel: string;
+  actionRoute: string;
+  to: "both" | ProfileId;
+};
+
+type SavedTemplate = { id: string; label: string; title: string; body: string; route: string };
+
+function readJson<T>(key: string, fallback: T): T {
+  if (typeof window === "undefined") return fallback;
+  try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function writeJson(key: string, value: unknown) {
+  try {
+    if (value == null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    /* armazenamento cheio ou bloqueado: ignora */
+  }
+}
+
+function profileName(id: ProfileId) {
+  return PROFILES.find((p) => p.id === id)?.name ?? id;
+}
+
 export function NotificationsSection() {
   const { notifications, tags } = useNotifications();
   const generate = useServerFn(generateNotification);
@@ -87,6 +134,43 @@ export function NotificationsSection() {
   const [to, setTo] = useState<"both" | ProfileId>("both");
   const [iconsOpen, setIconsOpen] = useState(false);
   const [showAllHistory, setShowAllHistory] = useState(false);
+  const [draftLoaded, setDraftLoaded] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
+  const [saved, setSaved] = useState<SavedTemplate[]>([]);
+  const [tagFormOpen, setTagFormOpen] = useState(false);
+  const [newTagName, setNewTagName] = useState("");
+  const [newTagColor, setNewTagColor] = useState(TAG_COLORS[0]);
+  const [tagBusy, setTagBusy] = useState(false);
+  const [testBusy, setTestBusy] = useState(false);
+  const me = useCurrentProfile();
+
+  // Rascunho e modelos ficam no aparelho (localStorage); carrega depois de montar
+  // para não divergir da renderização do servidor.
+  useEffect(() => {
+    const d = readJson<Partial<Draft> | null>(DRAFT_KEY, null);
+    if (d) {
+      setTitle(d.title ?? "");
+      setBody(d.body ?? "");
+      setIdea(d.idea ?? "");
+      setTagId(d.tagId ?? "");
+      setIconKey(d.iconKey ?? "");
+      setActionLabel(d.actionLabel ?? "");
+      setActionRoute(d.actionRoute ?? "");
+      if (d.to) setTo(d.to);
+      if (d.title || d.body) setDraftRestored(true);
+    }
+    setSaved(readJson<SavedTemplate[]>(TEMPLATES_KEY, []));
+    setDraftLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    if (!draftLoaded) return;
+    const t = window.setTimeout(() => {
+      const empty = !title && !body && !idea && !tagId && !iconKey && !actionLabel && !actionRoute && to === "both";
+      writeJson(DRAFT_KEY, empty ? null : ({ title, body, idea, tagId, iconKey, actionLabel, actionRoute, to } satisfies Draft));
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [draftLoaded, title, body, idea, tagId, iconKey, actionLabel, actionRoute, to]);
 
   const titleRef = useRef<HTMLInputElement>(null);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
@@ -100,7 +184,9 @@ export function NotificationsSection() {
   const routeLabel = NOTIFICATION_ROUTES.find((r) => r.path === actionRoute)?.label;
   const hasDraft = !!(title || body || idea || iconKey || actionLabel || actionRoute || tagId);
   const canSend = !sendBusy && !!title.trim() && !!body.trim();
-  const audienceLabel = to === "both" ? "todos" : PROFILES.find((p) => p.id === to)?.name ?? to;
+  const audienceLabel = to === "both" ? "todos" : profileName(to);
+  const usesName = `${title} ${body}`.toLowerCase().includes(NAME_TOKEN);
+  const previewName = to === "both" ? me?.name : profileName(to);
 
   const previewNotification: Notification = {
     id: "preview",
@@ -180,14 +266,72 @@ export function NotificationsSection() {
         action_label: actionLabel || null,
         action_route: actionRoute || null,
       });
-      notifyPhones({ to: to === "both" ? (PROFILE_IDS as ProfileId[]) : [to], title: title.trim(), body: body.trim(), url: actionRoute?.startsWith("/") ? actionRoute : "/notificacoes" });
+      sendPush(to === "both" ? (PROFILE_IDS as ProfileId[]) : [to]);
       resetDraft();
+      setDraftRestored(false);
       setOk("Notificação enviada para os perfis.");
       setTimeout(() => setOk(null), 2000);
     } catch (e) {
       setErr((e as Error).message);
     } finally {
       setSendBusy(false);
+    }
+  }
+
+  /** Push no celular. Com {nome}, cada pessoa recebe o próprio nome no texto. */
+  function sendPush(recipients: ProfileId[]) {
+    const url = actionRoute?.startsWith("/") ? actionRoute : "/notificacoes";
+    if (!usesName) {
+      notifyPhones({ to: recipients, title: title.trim(), body: body.trim(), url });
+      return;
+    }
+    for (const id of recipients) {
+      const name = profileName(id);
+      notifyPhones({ to: [id], title: personalize(title.trim(), name), body: personalize(body.trim(), name), url });
+    }
+  }
+
+  function handleTestPush() {
+    if (!me || !title.trim() || !body.trim()) return;
+    setTestBusy(true);
+    setErr(null);
+    sendPush([me.id as ProfileId]);
+    setOk(`Push de teste enviado para o celular de ${me.name}.`);
+    window.setTimeout(() => {
+      setOk(null);
+      setTestBusy(false);
+    }, 2500);
+  }
+
+  function saveTemplate() {
+    if (!title.trim() || !body.trim()) return;
+    const label = title.trim().length > 22 ? `${title.trim().slice(0, 21)}…` : title.trim();
+    const next = [{ id: crypto.randomUUID(), label, title: title.trim(), body: body.trim(), route: actionRoute }, ...saved].slice(0, 20);
+    setSaved(next);
+    writeJson(TEMPLATES_KEY, next);
+    setOk("Modelo salvo neste aparelho.");
+    window.setTimeout(() => setOk(null), 2000);
+  }
+
+  function removeTemplate(id: string) {
+    const next = saved.filter((t) => t.id !== id);
+    setSaved(next);
+    writeJson(TEMPLATES_KEY, next.length ? next : null);
+  }
+
+  async function handleCreateTag() {
+    if (!newTagName.trim()) return;
+    setTagBusy(true);
+    setErr(null);
+    try {
+      const tag = await createTag(newTagName, newTagColor);
+      setTagId(tag.id);
+      setNewTagName("");
+      setTagFormOpen(false);
+    } catch (e) {
+      showAdminActionError(e);
+    } finally {
+      setTagBusy(false);
     }
   }
 
@@ -245,6 +389,7 @@ export function NotificationsSection() {
             onClick={() => {
               resetDraft();
               setTagId("");
+              setDraftRestored(false);
             }}
             className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground transition hover:text-foreground"
           >
@@ -257,7 +402,71 @@ export function NotificationsSection() {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         {/* ===== Editor ===== */}
         <div className="space-y-3">
-          <Step n={1} icon={Wand2} title="Começar com">
+          {draftRestored && (
+            <div className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-primary">
+              <RotateCcw className="h-3.5 w-3.5 shrink-0" strokeWidth={2.5} />
+              <span className="flex-1">Rascunho recuperado de onde você parou.</span>
+              <button
+                type="button"
+                onClick={() => setDraftRestored(false)}
+                className="rounded-full p-0.5 transition hover:bg-primary/10"
+                aria-label="Fechar aviso"
+              >
+                <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+              </button>
+            </div>
+          )}
+          <Step
+            n={1}
+            icon={Wand2}
+            title="Começar com"
+            action={
+              title.trim() &&
+              body.trim() && (
+                <button
+                  type="button"
+                  onClick={saveTemplate}
+                  className="inline-flex items-center gap-1 text-[11px] text-muted-foreground transition hover:text-foreground"
+                  title="Guarda o texto atual nos seus modelos (neste aparelho)"
+                >
+                  <Bookmark className="h-3 w-3" strokeWidth={2.5} />
+                  Salvar como modelo
+                </button>
+              )
+            }
+          >
+            {saved.length > 0 && (
+              <div className="mb-1.5 flex flex-wrap gap-1.5">
+                {saved.map((t) => (
+                  <span
+                    key={t.id}
+                    className="inline-flex items-center rounded-full border border-primary/30 bg-primary/10 text-xs text-primary"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTitle(t.title);
+                        setBody(t.body);
+                        setActionRoute(t.route);
+                      }}
+                      className="inline-flex items-center gap-1 py-1 pl-2.5 pr-1"
+                      title={`${t.title}\n${t.body}`}
+                    >
+                      <Bookmark className="h-3 w-3" strokeWidth={2.5} />
+                      {t.label}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => removeTemplate(t.id)}
+                      className="mr-1 rounded-full p-0.5 opacity-60 transition hover:bg-primary/20 hover:opacity-100"
+                      aria-label={`Apagar modelo ${t.label}`}
+                    >
+                      <X className="h-3 w-3" strokeWidth={2.5} />
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
             <div className="flex flex-wrap gap-1.5">
               {PUSH_TEMPLATES.map((t) => (
                 <button
@@ -328,7 +537,17 @@ export function NotificationsSection() {
                 />
                 <Counter value={body.length} soft={BODY_SOFT_MAX} className="absolute bottom-2 right-3" />
               </div>
-              <div className="flex flex-wrap gap-1">
+              <div className="flex flex-wrap items-center gap-1">
+                <button
+                  type="button"
+                  onMouseDown={(ev) => ev.preventDefault()}
+                  onClick={() => insertEmoji(NAME_TOKEN)}
+                  className="mr-1 inline-flex h-7 items-center gap-1 rounded-lg border border-primary/30 bg-primary/10 px-2 text-[11px] font-medium text-primary transition hover:bg-primary/20"
+                  title="Cada pessoa vê o próprio nome no lugar de {nome}"
+                >
+                  <UserRound className="h-3 w-3" strokeWidth={2.5} />
+                  {NAME_TOKEN}
+                </button>
                 {EMOJIS.map((e) => (
                   <button
                     key={e}
@@ -373,7 +592,66 @@ export function NotificationsSection() {
                   {t.name}
                 </button>
               ))}
+              {!tagFormOpen && (
+                <button
+                  type="button"
+                  onClick={() => setTagFormOpen(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-dashed border-border px-2.5 py-1 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                >
+                  <Plus className="h-3 w-3" strokeWidth={2.5} />
+                  Nova tag
+                </button>
+              )}
             </div>
+            {tagFormOpen && (
+              <div className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-white/5 bg-white/[0.02] p-2">
+                <input
+                  autoFocus
+                  value={newTagName}
+                  onChange={(e) => setNewTagName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      void handleCreateTag();
+                    } else if (e.key === "Escape") {
+                      setTagFormOpen(false);
+                    }
+                  }}
+                  placeholder="Nome da tag"
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs outline-none focus:border-primary/60"
+                  style={newTagName ? { color: newTagColor } : undefined}
+                />
+                <div className="flex gap-1">
+                  {TAG_COLORS.map((c) => (
+                    <button
+                      key={c}
+                      type="button"
+                      onClick={() => setNewTagColor(c)}
+                      className={`h-5 w-5 rounded-full transition ${newTagColor === c ? "ring-2 ring-white/70 ring-offset-1 ring-offset-transparent" : "opacity-70 hover:opacity-100"}`}
+                      style={{ backgroundColor: c }}
+                      aria-label={`Cor ${c}`}
+                    />
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleCreateTag()}
+                  disabled={tagBusy || !newTagName.trim()}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-primary text-primary-foreground transition disabled:opacity-50"
+                  aria-label="Criar tag"
+                >
+                  {tagBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Check className="h-3.5 w-3.5" strokeWidth={2.5} />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTagFormOpen(false)}
+                  className="inline-flex h-7 w-7 items-center justify-center rounded-full text-muted-foreground transition hover:bg-white/[0.06]"
+                  aria-label="Cancelar"
+                >
+                  <X className="h-3.5 w-3.5" strokeWidth={2.5} />
+                </button>
+              </div>
+            )}
 
             <button
               type="button"
@@ -521,7 +799,7 @@ export function NotificationsSection() {
               <Smartphone className="h-3 w-3" strokeWidth={2.5} />
               No iPhone
             </p>
-            <PushBubble title={title} body={body} />
+            <PushBubble title={personalize(title, previewName)} body={personalize(body, previewName)} />
           </div>
 
           <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3">
@@ -553,9 +831,21 @@ export function NotificationsSection() {
               )}
               Enviar
             </button>
+            {me && (
+              <button
+                type="button"
+                onClick={handleTestPush}
+                disabled={testBusy || !title.trim() || !body.trim()}
+                className="mt-2 inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+                title="Só o push, só para você. Não cria a notificação no app."
+              >
+                <Smartphone className="h-3.5 w-3.5" strokeWidth={2.5} />
+                {testBusy ? "Teste enviado" : "Testar no meu celular"}
+              </button>
+            )}
             <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
               {title.trim() && body.trim()
-                ? `Push para ${audienceLabel}${routeLabel ? ` · abre ${routeLabel}` : ""} · Ctrl+Enter`
+                ? `Push para ${audienceLabel}${routeLabel ? ` · abre ${routeLabel}` : ""}${usesName ? " · com nome de cada um" : ""} · Ctrl+Enter`
                 : "Preencha título e mensagem para enviar"}
             </p>
             {err && (

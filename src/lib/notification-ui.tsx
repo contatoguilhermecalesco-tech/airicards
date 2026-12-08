@@ -187,6 +187,11 @@ function extractTier(text: string): { tier?: string; division?: number } | null 
   return { tier: tierMatch[1].toLowerCase(), division: divMatch ? roman[divMatch[1].toLowerCase()] : undefined };
 }
 
+/** Troca {nome} pelo nome de quem está lendo (notificações escritas pelo admin). */
+export function personalize(text: string, name: string | null | undefined): string {
+  return text.replace(/{nome}/gi, name?.trim() || "você");
+}
+
 export function NotificationVisual({
   n,
   tag,
@@ -400,6 +405,7 @@ export function NotificationRow({
   const kind = inferKind(n);
   const accent = tag?.color ?? "hsl(var(--primary))";
   const route = parseRoute(n.action_route);
+  const me = useCurrentProfile();
 
   const body = (
     <div
@@ -424,7 +430,7 @@ export function NotificationRow({
               isRead ? "text-foreground/80" : "text-foreground"
             }`}
           >
-            {n.title}
+            {personalize(n.title, me?.name)}
           </p>
           <span className="shrink-0 text-[11px] font-medium tabular-nums text-foreground/50">
             {timeAgo(n.created_at)}
@@ -433,7 +439,7 @@ export function NotificationRow({
         <p
           className={`mt-0.5 line-clamp-2 ${compact ? "text-[11.5px]" : "text-[12.5px]"} leading-relaxed text-foreground/70`}
         >
-          {n.body}
+          {personalize(n.body, me?.name)}
         </p>
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {tag && (

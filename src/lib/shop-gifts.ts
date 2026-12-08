@@ -83,6 +83,7 @@ export async function sendShopGift(input: {
     title: `${nameOf(input.from)} te deu um presente! 🎁`,
     body: `${input.item.name} — já está no seu inventário.`,
     url: "/perfil",
+    kind: "player_gift_push",
   });
   return { ok: true };
 }

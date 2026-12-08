@@ -1057,13 +1057,7 @@ async function resolveExpiredDuel(d: Duel, results: DuelResult[]): Promise<void>
     ? `${profileMeta(winner).name} venceu — ${profileMeta(forfeit!).name} não jogou a tempo (−1 no placar).`
     : `Ninguém jogou o duelo desta semana. ${profileMeta(forfeit!).name} leva −1 por abrir e não terminar.`;
 
-  await anySb.from("notifications").insert({
-    title,
-    body,
-    icon: "swords",
-    action_label: "Ver duelo",
-    action_route: "/duel",
-  });
+  await postDuelNotification("duel_ended", d.id, title, body, "Ver duelo");
 
   if (winner) {
     await emitActivity(winner, "duel_won", {
@@ -1073,6 +1067,41 @@ async function resolveExpiredDuel(d: Duel, results: DuelResult[]): Promise<void>
       opponent: forfeit,
     });
   }
+}
+
+/**
+ * Aviso automático de duelo. Usa a função do banco (respeita o liga/desliga do
+ * admin, não duplica e funciona para qualquer jogador). Sem a migração, cai no
+ * insert direto de antes.
+ */
+async function postDuelNotification(
+  kind: "duel_reminder" | "duel_ended",
+  duelId: string,
+  title: string,
+  body: string,
+  actionLabel: string,
+): Promise<void> {
+  const anySb = supabase as any;
+  const { error } = await anySb.rpc("post_duel_notification", {
+    p_kind: kind,
+    p_duel_id: duelId,
+    p_title: title,
+    p_body: body,
+    p_action_label: actionLabel,
+  });
+  if (!error) return;
+  const missingFn = error.code === "PGRST202" || error.code === "42883" || /post_duel_notification/.test(error.message ?? "");
+  if (!missingFn) {
+    console.warn("duel notification", error);
+    return;
+  }
+  await anySb.from("notifications").insert({
+    title,
+    body,
+    icon: "swords",
+    action_label: actionLabel,
+    action_route: "/duel",
+  });
 }
 
 async function sendDuelReminder(d: Duel, results: DuelResult[]): Promise<void> {
@@ -1087,13 +1116,13 @@ async function sendDuelReminder(d: Duel, results: DuelResult[]): Promise<void> {
   const hoursLeft = Math.max(1, Math.round((new Date(d.expiresAt).getTime() - Date.now()) / 3600_000));
   const names = missing.map((p) => profileMeta(p).name).join(" e ");
 
-  await anySb.from("notifications").insert({
-    title: `⚔️ Duelo termina em ${hoursLeft}h`,
-    body: `${names} ${missing.length === 1 ? "ainda não jogou" : "ainda não jogaram"} o duelo ${profileMeta(d.createdBy).name} × ${profileMeta(d.opponent).name} desta semana. Jogue agora ou perde por WO.`,
-    icon: "swords",
-    action_label: "Jogar agora",
-    action_route: "/duel",
-  });
+  await postDuelNotification(
+    "duel_reminder",
+    d.id,
+    `⚔️ Duelo termina em ${hoursLeft}h`,
+    `${names} ${missing.length === 1 ? "ainda não jogou" : "ainda não jogaram"} o duelo ${profileMeta(d.createdBy).name} × ${profileMeta(d.opponent).name} desta semana. Jogue agora ou perde por WO.`,
+    "Jogar agora",
+  );
 
   await anySb
     .from("duels")

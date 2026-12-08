@@ -70,7 +70,7 @@ export async function disablePush(): Promise<PushState> {
 }
 
 /** Fire-and-forget phone notification. Never throws. */
-export function notifyPhones(input: { to: ProfileId[]; title: string; body?: string; url?: string }) {
+export function notifyPhones(input: { to: ProfileId[]; title: string; body?: string; url?: string; kind?: "poke_push" | "player_gift_push" }) {
   void sendPush({ data: { body: "", url: "/", ...input } }).catch((e) => console.warn("push", e));
 }
 

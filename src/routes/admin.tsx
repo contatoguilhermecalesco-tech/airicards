@@ -63,6 +63,7 @@ import { DuelsAdminSection } from "@/components/admin/DuelsAdminSection";
 import { PinAdminSection } from "@/components/admin/PinAdminSection";
 import { TagsSection } from "@/components/admin/TagsSection";
 import { NotificationsSection } from "@/components/admin/NotificationsSection";
+import { AutomationsSection } from "@/components/admin/AutomationsSection";
 import { SystemUpdatesSection } from "@/components/admin/SystemUpdatesSection";
 import { initSystemUpdates } from "@/lib/system-updates-store";
 import { ChangelogSection } from "@/components/admin/ChangelogSection";
@@ -486,7 +487,7 @@ function AdminPage() {
                 {openPanel === "duels" && <DuelsAdminSection />}
                 {openPanel === "pin" && <PinAdminSection />}
                 {openPanel === "tags" && <TagsSection />}
-                {openPanel === "notifications" && <NotificationsSection />}
+                {openPanel === "notifications" && (<><AutomationsSection /><NotificationsSection /></>)}
                 {openPanel === "system-updates" && <SystemUpdatesSection />}
                 {openPanel === "changelog" && <ChangelogSection />}
                 {openPanel === "backup" && <BackupSection />}
