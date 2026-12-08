@@ -22,3 +22,6 @@
 - Seasonal falling snow uses one shared ChristmasSnow renderer in shop previews and both profile views so equipped effects match the store.
 
 - Dynamic cover particles share DynamicOverlay across Admin, shop and profiles; load Three.js only inside the effect and retain CSS fallback so SSR and devices without WebGL remain usable.
+- Catalog read policies require a linked application profile; retain inactive cosmetic/bundle reads for owned inventory and shared cosmetic rendering.
+- Non-admin featured-slot reads enforce active state and the configured schedule in the database, not only the UI.
+- Public patch-note reads enforce the publication timestamp; keep anonymous reads for stable shared links and admin access for future entries.

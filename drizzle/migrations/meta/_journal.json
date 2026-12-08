@@ -64,6 +64,20 @@
       "when": 1796702998858,
       "tag": "0008_arlys_ledger",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796703292780,
+      "tag": "0009_restrict_selected_catalog_read_policies",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796703349962,
+      "tag": "0010_allow_published_patch_notes_public_read",
+      "breakpoints": true
     }
   ]
 }
