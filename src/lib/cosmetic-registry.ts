@@ -37,7 +37,7 @@ export const DYNAMIC_SLOTS = [
 ] as const;
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 
-export type OverlayKind = "snow" | "petals" | "paper" | "embers" | "fog";
+export type OverlayKind = "snow" | "petals" | "paper" | "embers" | "fog" | "bounce";
 export type AuraSpeed = "slow" | "normal" | "fast";
 
 export type DynamicCosmeticConfig = {

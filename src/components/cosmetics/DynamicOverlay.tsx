@@ -27,6 +27,7 @@ const COUNT: Record<OverlayKind, number> = {
   snow: 34,
   embers: 26,
   fog: 5,
+  bounce: 8,
 };
 
 // Pseudoaleatório estável (mesma posição a cada render).
@@ -77,6 +78,40 @@ const CSS = `
 @keyframes dynoPulse { 0%,100% { transform: scale(1); opacity: 1 } 50% { transform: scale(.55); opacity: .55 } }
 @keyframes dynoFog { 0%,100% { transform: translate3d(-8%,0,0) scale(1); opacity: .35 } 50% { transform: translate3d(8%,-4%,0) scale(1.12); opacity: .65 } }
 @keyframes dynoHalo { 0%,100% { opacity: .4; transform: scale(1) } 50% { opacity: .8; transform: scale(1.08) } }
+@keyframes dynoBounce {
+  0%   { transform: translate3d(0,-20%,0); opacity: 0; animation-timing-function: cubic-bezier(.5,0,1,.6) }
+  4%   { opacity: 1 }
+  30%  { transform: translate3d(0,calc(100% - var(--s)),0); animation-timing-function: cubic-bezier(0,.45,.45,1) }
+  40%  { transform: translate3d(calc(var(--dx) * .25),calc(100% - var(--s) - 26%),0); animation-timing-function: cubic-bezier(.55,0,1,.55) }
+  50%  { transform: translate3d(calc(var(--dx) * .5),calc(100% - var(--s)),0); animation-timing-function: cubic-bezier(0,.45,.45,1) }
+  56%  { transform: translate3d(calc(var(--dx) * .62),calc(100% - var(--s) - 9%),0); animation-timing-function: cubic-bezier(.55,0,1,.55) }
+  62%, 90% { transform: translate3d(calc(var(--dx) * .75),calc(100% - var(--s)),0); opacity: 1 }
+  100% { transform: translate3d(calc(var(--dx) * .75),calc(100% - var(--s)),0); opacity: 0 }
+}
+@keyframes dynoSquash {
+  0%, 22%  { transform: scale(1,1) rotate(0deg) }
+  28%      { transform: scale(.86,1.16) rotate(var(--tilt)) }
+  30%      { transform: scale(1.38,.62) rotate(0deg) }
+  34%      { transform: scale(.88,1.12) }
+  38%, 48% { transform: scale(1,1) rotate(calc(var(--tilt) * -1)) }
+  50%      { transform: scale(1.22,.78) rotate(0deg) }
+  53%      { transform: scale(.95,1.05) }
+  56%, 61% { transform: scale(1,1) }
+  62%      { transform: scale(1.1,.9) }
+  65%, 74% { transform: scale(1,1) rotate(0deg) }
+  78%      { transform: scale(1,1) rotate(var(--tilt)) }
+  82%      { transform: scale(1,1) rotate(calc(var(--tilt) * -1)) }
+  86%, 100% { transform: scale(1,1) rotate(0deg) }
+}
+@keyframes dynoPuff {
+  0%, 27%  { transform: translateX(calc(-50% + var(--dx) * 0)) scale(.2,.2); opacity: 0 }
+  30%      { transform: translateX(calc(-50% + var(--dx) * 0)) scale(1,1); opacity: .5 }
+  40%      { transform: translateX(calc(-50% + var(--dx) * 0.25)) scale(.55,.55); opacity: .2 }
+  50%      { transform: translateX(calc(-50% + var(--dx) * 0.5)) scale(.95,.95); opacity: .45 }
+  56%      { transform: translateX(calc(-50% + var(--dx) * 0.62)) scale(.8,.8); opacity: .3 }
+  62%, 90% { transform: translateX(calc(-50% + var(--dx) * 0.75)) scale(.9,.9); opacity: .42 }
+  100%     { transform: translateX(calc(-50% + var(--dx) * 0.75)) scale(.9,.9); opacity: 0 }
+}
 `;
 
 const REDUCE_QUERY = "(prefers-reduced-motion: reduce)";
@@ -196,6 +231,77 @@ function CssOverlay({
                 animation: anim("dynoFog", 16 + p.dur, p.delay, "ease-in-out"),
               }}
             />
+          );
+        }
+
+        // Quicar: cai, bate no fundo da capa achatando ("ploft"), quica duas
+        // vezes, se acomoda balançando e some. A sombra fica no chão.
+        if (kind === "bounce") {
+          const s = (artUrl ? 26 + p.size * 18 : 18 + p.size * 12) * sz;
+          const dur = p.dur * 0.62;
+          const left = 3 + p.left * 0.88;
+          const bvars = {
+            ...vars,
+            "--s": `${s.toFixed(1)}px`,
+            "--dx": `${(p.dx * 0.5).toFixed(0)}px`,
+            "--tilt": `${(rand(i + 53) > 0.5 ? 1 : -1) * (6 + rand(i + 59) * 8)}deg`,
+          } as React.CSSProperties;
+          return (
+            <span key={i}>
+              <span
+                className="absolute bottom-0 rounded-[50%]"
+                style={{
+                  ...bvars,
+                  left: `calc(${left}% + ${(s / 2).toFixed(1)}px)`,
+                  width: s * 1.1,
+                  height: s * 0.22,
+                  marginBottom: -s * 0.08,
+                  background: "radial-gradient(closest-side, rgba(0,0,0,.55), transparent)",
+                  opacity: 0,
+                  animation: anim("dynoPuff", dur, p.delay),
+                }}
+              />
+              <span
+                className="absolute top-0 h-full"
+                style={{
+                  ...bvars,
+                  left: `${left}%`,
+                  width: s,
+                  opacity: 0,
+                  animation: anim("dynoBounce", dur, p.delay),
+                  filter: p.blur ? "blur(1px)" : undefined,
+                }}
+              >
+                <span
+                  className="block"
+                  style={{ transformOrigin: "50% 100%", animation: anim("dynoSquash", dur, p.delay) }}
+                >
+                  {artUrl ? (
+                    <img
+                      src={artUrl}
+                      alt=""
+                      draggable={false}
+                      className="block object-contain"
+                      style={{ width: s, height: s, filter: `drop-shadow(0 0 4px ${alpha(glow, 0.45)})` }}
+                    />
+                  ) : (
+                    <span
+                      className="relative block"
+                      style={{
+                        width: s,
+                        height: s * 0.78,
+                        background: p.tint,
+                        borderRadius: "50% 50% 42% 42% / 62% 62% 38% 38%",
+                        boxShadow: `0 0 6px ${alpha(glow, 0.5)}, inset 0 -3px 5px rgba(0,0,0,.22), inset 0 3px 4px rgba(255,255,255,.3)`,
+                      }}
+                    >
+                      <span className="absolute rounded-full bg-black/80" style={{ left: "32%", top: "42%", width: s * 0.09, height: s * 0.12 }} />
+                      <span className="absolute rounded-full bg-black/80" style={{ right: "32%", top: "42%", width: s * 0.09, height: s * 0.12 }} />
+                    </span>
+                  )}
+                </span>
+              </span>
+            </span>
           );
         }
 
@@ -337,7 +443,8 @@ function CssOverlay({
 export function DynamicOverlay(props: DynamicOverlayProps) {
   const calm = usePrefersReducedMotion();
   const fallback = <CssOverlay {...props} calm={calm} />;
-  if (props.renderer !== "3d") return fallback;
+  // "Quicar" depende do chão da capa: só existe no modo clássico (CSS).
+  if (props.renderer !== "3d" || props.kind === "bounce") return fallback;
   // 3D também se move com "reduzir movimento", só que mais devagar.
   const speed = motionSettings(props).speed * (calm ? 0.6 : 1);
   return (

@@ -104,6 +104,7 @@ const OVERLAY_KINDS: { id: OverlayKind; label: string }[] = [
   { id: "snow", label: "Neve" },
   { id: "embers", label: "Brasas" },
   { id: "fog", label: "Névoa" },
+  { id: "bounce", label: "Quicar" },
 ];
 
 const SPEEDS: { id: AuraSpeed; label: string }[] = [
