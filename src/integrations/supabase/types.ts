@@ -421,32 +421,50 @@ export type Database = {
       duel_results: {
         Row: {
           accuracy: number
+          answers: NonNullable<Json>
+          best_combo: number
           completed_at: string
           correct: number
           duel_id: string
+          finished: boolean
           id: string
+          open_index: number | null
           profile_id: string
+          score: number
+          started_at: string
           time_ms: number
           total: number
         }
         ComputedFields: never
         Insert: {
           accuracy?: number
+          answers?: NonNullable<Json>
+          best_combo?: number
           completed_at?: string
           correct?: number
           duel_id: string
+          finished?: boolean
           id?: string
+          open_index?: number | null
           profile_id: string
+          score?: number
+          started_at?: string
           time_ms?: number
           total?: number
         }
         Update: {
           accuracy?: number
+          answers?: NonNullable<Json>
+          best_combo?: number
           completed_at?: string
           correct?: number
           duel_id?: string
+          finished?: boolean
           id?: string
+          open_index?: number | null
           profile_id?: string
+          score?: number
+          started_at?: string
           time_ms?: number
           total?: number
         }
@@ -469,10 +487,16 @@ export type Database = {
           deck_name: string
           deck_source_id: string | null
           expires_at: string
+          finished_by: string[]
           forfeit_by: string | null
+          format: number
           id: string
+          is_friendly: boolean
           opponent: string
+          opponent_deck_name: string | null
+          phase: string
           reminded_at: string | null
+          seconds_per_card: number
           status: string
           week_key: string
           winner: string | null
@@ -486,10 +510,16 @@ export type Database = {
           deck_name: string
           deck_source_id?: string | null
           expires_at?: string
+          finished_by?: string[]
           forfeit_by?: string | null
+          format?: number
           id?: string
+          is_friendly?: boolean
           opponent: string
+          opponent_deck_name?: string | null
+          phase?: string
           reminded_at?: string | null
+          seconds_per_card?: number
           status?: string
           week_key: string
           winner?: string | null
@@ -502,10 +532,16 @@ export type Database = {
           deck_name?: string
           deck_source_id?: string | null
           expires_at?: string
+          finished_by?: string[]
           forfeit_by?: string | null
+          format?: number
           id?: string
+          is_friendly?: boolean
           opponent?: string
+          opponent_deck_name?: string | null
+          phase?: string
           reminded_at?: string | null
+          seconds_per_card?: number
           status?: string
           week_key?: string
           winner?: string | null
@@ -1271,6 +1307,14 @@ export type Database = {
     }
     Functions: {
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
+      duel_result_visible: {
+        Args: { p_duel: string; p_owner: string }
+        Returns: boolean
+      }
+      duel_score_answers: {
+        Args: { p_answers: Json; p_cards: Json; p_limit_ms: number }
+        Returns: Record<string, unknown>
+      }
       get_public_profile_snapshot: {
         Args: { _profile_id: string }
         Returns: Json

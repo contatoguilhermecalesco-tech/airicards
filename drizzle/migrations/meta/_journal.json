@@ -78,6 +78,13 @@
       "when": 1796703349962,
       "tag": "0010_allow_published_patch_notes_public_read",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796705071597,
+      "tag": "0011_duel_v2_fair_play",
+      "breakpoints": true
     }
   ]
 }

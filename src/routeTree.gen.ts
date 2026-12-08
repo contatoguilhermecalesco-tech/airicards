@@ -31,6 +31,7 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as SocialRouteImport } from './routes/social'
 import { Route as StreakRouteImport } from './routes/streak'
 import { Route as BIdRouteImport } from './routes/b.$id'
+import { Route as DIdRouteImport } from './routes/d.$id'
 import { Route as ExamIndexRouteImport } from './routes/exam.index'
 import { Route as ExamHistoricoRouteImport } from './routes/exam.historico'
 import { Route as LibraryIndexRouteImport } from './routes/library.index'
@@ -170,6 +171,11 @@ const StreakRoute = StreakRouteImport.update({
 const BIdRoute = BIdRouteImport.update({
   id: '/b/$id',
   path: '/b/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DIdRoute = DIdRouteImport.update({
+  id: '/d/$id',
+  path: '/d/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExamIndexRoute = ExamIndexRouteImport.update({
@@ -350,6 +356,7 @@ export interface FileRoutesByFullPath {
   '/social': typeof SocialRouteWithChildren
   '/streak': typeof StreakRoute
   '/b/$id': typeof BIdRoute
+  '/d/$id': typeof DIdRoute
   '/exam/historico': typeof ExamHistoricoRoute
   '/library/$deckId': typeof LibraryDeckIdRoute
   '/novidades/$id': typeof NovidadesIdRoute
@@ -402,6 +409,7 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/streak': typeof StreakRoute
   '/b/$id': typeof BIdRoute
+  '/d/$id': typeof DIdRoute
   '/exam/historico': typeof ExamHistoricoRoute
   '/library/$deckId': typeof LibraryDeckIdRoute
   '/novidades/$id': typeof NovidadesIdRoute
@@ -453,6 +461,7 @@ export interface FileRoutesById {
   '/social': typeof SocialRouteWithChildren
   '/streak': typeof StreakRoute
   '/b/$id': typeof BIdRoute
+  '/d/$id': typeof DIdRoute
   '/exam/historico': typeof ExamHistoricoRoute
   '/library/$deckId': typeof LibraryDeckIdRoute
   '/novidades/$id': typeof NovidadesIdRoute
@@ -509,6 +518,7 @@ export interface FileRouteTypes {
     | '/social'
     | '/streak'
     | '/b/$id'
+    | '/d/$id'
     | '/exam/historico'
     | '/library/$deckId'
     | '/novidades/$id'
@@ -561,6 +571,7 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/streak'
     | '/b/$id'
+    | '/d/$id'
     | '/exam/historico'
     | '/library/$deckId'
     | '/novidades/$id'
@@ -611,6 +622,7 @@ export interface FileRouteTypes {
     | '/social'
     | '/streak'
     | '/b/$id'
+    | '/d/$id'
     | '/exam/historico'
     | '/library/$deckId'
     | '/novidades/$id'
@@ -666,6 +678,7 @@ export interface RootRouteChildren {
   SocialRoute: typeof SocialRouteWithChildren
   StreakRoute: typeof StreakRoute
   BIdRoute: typeof BIdRoute
+  DIdRoute: typeof DIdRoute
   ExamHistoricoRoute: typeof ExamHistoricoRoute
   LibraryDeckIdRoute: typeof LibraryDeckIdRoute
   PerfilIdRoute: typeof PerfilIdRoute
@@ -840,6 +853,13 @@ declare module '@tanstack/react-router' {
       path: '/b/$id'
       fullPath: '/b/$id'
       preLoaderRoute: typeof BIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/d/$id': {
+      id: '/d/$id'
+      path: '/d/$id'
+      fullPath: '/d/$id'
+      preLoaderRoute: typeof DIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/exam/': {
@@ -1159,6 +1179,7 @@ const rootRouteChildren: RootRouteChildren = {
   SocialRoute: SocialRouteWithChildren,
   StreakRoute: StreakRoute,
   BIdRoute: BIdRoute,
+  DIdRoute: DIdRoute,
   ExamHistoricoRoute: ExamHistoricoRoute,
   LibraryDeckIdRoute: LibraryDeckIdRoute,
   PerfilIdRoute: PerfilIdRoute,
