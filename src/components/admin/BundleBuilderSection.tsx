@@ -64,6 +64,17 @@ import {
 import { BundleVitrineEditor } from "./BundleVitrineEditor";
 import { CosmeticCreatorModal } from "./CosmeticCreatorModal";
 import { adminBundleOwnersFn } from "@/lib/admin-bundles.functions";
+import {
+  BUNDLE_RULES,
+  BUNDLE_TIERS,
+  SLOT_LABELS,
+  checkBundle,
+  isBundleTier,
+  isChromaItem,
+  slotOfItem,
+  type BundleCheck,
+  type BundleTier,
+} from "@/lib/bundle-rules";
 import { PROFILES } from "@/lib/profile";
 import { ChromaManagerModal } from "./ChromaManagerModal";
 
@@ -236,6 +247,8 @@ export function BundleBuilderSection() {
     if (ids.length < 2) issues.push(ids.length === 0 ? "Sem itens" : "Só 1 item");
     if (present.length < ids.length) issues.push(`${ids.length - present.length} item(ns) apagado(s)`);
     if (value > 0 && b.price >= value) issues.push("Sem desconto");
+    const tier = isBundleTier(b.payload?.rarity) ? b.payload.rarity : null;
+    if (!checkBundle(tier, present, b.price, ids.length - present.length).ok) issues.push("Fora da régua");
     return { ids, value, discount, issues };
   }
 
@@ -720,6 +733,33 @@ function BundleEditor({
   const savingsPct = totalValue > 0 ? Math.round((savings / totalValue) * 100) : 0;
   const effRarity = (rarity || rarityFor(priceN)) as Rarity;
   const dirtyChildren = Object.keys(patches).length;
+  const tier: BundleTier | null = isBundleTier(rarity) ? rarity : null;
+  const rule = tier ? BUNDLE_RULES[tier] : null;
+  const missingCount = picked.filter((id) => !candidateMap.has(id)).length;
+  const check: BundleCheck = checkBundle(tier, pickedItems, priceN, missingCount);
+  /** Slots que a raridade escolhida aceita e quantos já estão ocupados. */
+  const filledSlots = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const it of pickedItems) {
+      if (isChromaItem(it)) continue;
+      const sl = slotOfItem(it);
+      if (sl) m.set(sl, (m.get(sl) ?? 0) + 1);
+    }
+    return m;
+  }, [pickedItems]);
+  function candidateBlock(c: ShopItem): string | null {
+    if (!rule) return "Escolha a raridade primeiro";
+    const sl = slotOfItem(c);
+    if (isChromaItem(c)) {
+      return picked.includes(String(c.payload?.chroma_of)) ? null : "Variação de cor: adicione o item base antes";
+    }
+    if (!sl) return `Não entra na régua (${c.kind})`;
+    const req = rule.reqs.find((r) => r.slots.includes(sl));
+    if (!req) return `${SLOT_LABELS[sl] ?? sl} não faz parte do ${rule.label}`;
+    const taken = req.slots.reduce((n, x) => n + (filledSlots.get(x) ?? 0), 0);
+    if (taken >= 1) return `Já tem ${req.label.toLowerCase()}`;
+    return null;
+  }
 
   function toggle(id: string) {
     setPicked((prev) =>
@@ -753,9 +793,9 @@ function BundleEditor({
       setTab("info");
       return;
     }
-    if (picked.length < 2) {
-      setErr("Um bundle precisa de pelo menos 2 itens.");
-      setTab("items");
+    if (!check.ok) {
+      setErr(`Fora da régua — ${check.problems.join(" ")}`);
+      setTab(!tier ? "info" : check.problems.every((p) => p.startsWith("Preço")) ? "price" : "items");
       return;
     }
     setSaving(true);
@@ -889,35 +929,44 @@ function BundleEditor({
                 </label>
 
                 <div>
-                  <span className={LBL}>Raridade</span>
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => setRarity("")}
-                      className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition ${
-                        rarity === ""
-                          ? "border-primary/60 bg-primary/20 text-primary"
-                          : "border-white/10 bg-white/[0.03] text-foreground/60"
-                      }`}
-                    >
-                      Automática ({RARITY_META[rarityFor(priceN)].label})
-                    </button>
-                    {RARITY_ORDER.map((r) => (
-                      <button
-                        key={r}
-                        type="button"
-                        onClick={() => setRarity(r)}
-                        className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wider transition ${
-                          rarity === r
-                            ? RARITY_META[r].chip
-                            : "border-white/10 bg-white/[0.03] text-foreground/50"
-                        }`}
-                      >
-                        {RARITY_META[r].label}
-                      </button>
-                    ))}
+                  <span className={LBL}>Raridade (régua de bundles)</span>
+                  <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+                    {BUNDLE_TIERS.map((t) => {
+                      const r = BUNDLE_RULES[t];
+                      const on = rarity === t;
+                      return (
+                        <button
+                          key={t}
+                          type="button"
+                          onClick={() => {
+                            setRarity(t);
+                            // Preço fora da nova faixa: leva para o meio da faixa.
+                            if (priceN < r.min || priceN > r.max) setPrice(String(Math.round((r.min + r.max) / 2 / 10) * 10));
+                          }}
+                          className={`rounded-2xl border p-2.5 text-left transition ${
+                            on ? RARITY_META[t].chip : "border-white/10 bg-white/[0.03] text-foreground/60 hover:border-white/20"
+                          }`}
+                        >
+                          <span className="flex items-center justify-between gap-2">
+                            <span className="text-[11.5px] font-semibold uppercase tracking-wider">{r.label}</span>
+                            <span className="font-mono text-[10.5px] opacity-80">
+                              {r.count} itens · {r.min}–{r.max} ✦
+                            </span>
+                          </span>
+                          <span className="mt-1 block text-[10.5px] leading-snug opacity-75">
+                            {r.reqs.map((q) => q.label).join(" · ")}
+                          </span>
+                        </button>
+                      );
+                    })}
                   </div>
+                  {!tier && (
+                    <p className="mt-1.5 text-[11px] text-amber-300">
+                      Escolha uma raridade da régua para liberar os itens e o salvar.
+                    </p>
+                  )}
                 </div>
+                {tier && <RulePanel check={check} tier={tier} />}
 
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   <label className="block">
@@ -995,6 +1044,13 @@ function BundleEditor({
 
             {tab === "items" && (
               <div className="space-y-2">
+                {tier ? (
+                  <RulePanel check={check} tier={tier} compact />
+                ) : (
+                  <p className="rounded-xl border border-amber-400/30 bg-amber-500/[0.06] px-3 py-2 text-[11.5px] text-amber-200">
+                    Escolha a raridade na aba Detalhes: ela define quais itens entram.
+                  </p>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <p className={LBL}>No bundle ({picked.length})</p>
                   <div className="flex flex-wrap items-center justify-end gap-1.5">
@@ -1032,24 +1088,35 @@ function BundleEditor({
                           Nenhum item disponível.
                         </p>
                       ) : (
-                        filtered.map((c) => (
+                        [...filtered]
+                          .sort((a, b) => Number(Boolean(candidateBlock(a))) - Number(Boolean(candidateBlock(b))))
+                          .map((c) => {
+                          const block = candidateBlock(c);
+                          const sl = slotOfItem(c);
+                          return (
                           <li key={c.id}>
                             <button
                               type="button"
-                              onClick={() => toggle(c.id)}
-                              className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-left transition hover:bg-white/[0.07]"
+                              onClick={() => !block && toggle(c.id)}
+                              disabled={Boolean(block)}
+                              title={block ?? undefined}
+                              className="flex w-full items-center justify-between gap-2 rounded-xl border border-white/10 bg-white/[0.02] px-3 py-2 text-left transition hover:bg-white/[0.07] disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-white/[0.02]"
                             >
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5">
                                   <KindBadge kind={c.kind} />
+                                  {sl && <SlotBadge slot={sl} chroma={isChromaItem(c)} />}
                                   <p className="truncate text-[12.5px] font-semibold">{c.name}</p>
                                 </div>
-                                <p className="mt-0.5 text-[10.5px] text-foreground/50">{c.price} ✦</p>
+                                <p className="mt-0.5 text-[10.5px] text-foreground/50">
+                                  {c.price} ✦{block ? ` · ${block}` : ""}
+                                </p>
                               </div>
-                              <Plus className="h-4 w-4 shrink-0 text-primary" strokeWidth={3} />
+                              {!block && <Plus className="h-4 w-4 shrink-0 text-primary" strokeWidth={3} />}
                             </button>
                           </li>
-                        ))
+                          );
+                        })
                       )}
                     </ul>
                   </div>
@@ -1057,7 +1124,7 @@ function BundleEditor({
 
                 {pickedItems.length === 0 ? (
                   <p className="rounded-2xl border border-dashed border-white/10 py-8 text-center text-[11.5px] text-foreground/40">
-                    Nenhum item ainda — adicione pelo menos 2.
+                    {rule ? `Nenhum item ainda — o ${rule.label} pede ${rule.count}.` : "Nenhum item ainda."}
                   </p>
                 ) : (
                   <ul className="space-y-1.5">
@@ -1066,12 +1133,19 @@ function BundleEditor({
                       const r = rarityOfItem(it);
                       const uses = Number(it.payload?.uses ?? 0) || 0;
                       const changed = Boolean(patches[it.id]);
+                      const offender = check.offenders.has(it.id);
+                      const itemSlot = slotOfItem(it);
                       return (
                         <li
                           key={it.id}
                           className={`overflow-hidden rounded-2xl border ${
-                            changed ? "border-primary/40 bg-primary/[0.06]" : "border-white/10 bg-white/[0.03]"
+                            offender
+                              ? "border-red-500/50 bg-red-500/[0.06]"
+                              : changed
+                                ? "border-primary/40 bg-primary/[0.06]"
+                                : "border-white/10 bg-white/[0.03]"
                           }`}
+                          title={offender ? "Este item não cabe na régua: remova ou troque" : undefined}
                         >
                           <div className="flex items-center gap-2 p-2.5">
                             <div className="flex flex-col gap-0.5">
@@ -1097,6 +1171,12 @@ function BundleEditor({
                             >
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <KindBadge kind={it.kind} />
+                                {itemSlot && <SlotBadge slot={itemSlot} chroma={isChromaItem(it)} />}
+                                {offender && (
+                                  <span className="rounded-full bg-red-500/25 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-red-200">
+                                    fora da régua
+                                  </span>
+                                )}
                                 <span
                                   className={`inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider ${RARITY_META[r].chip}`}
                                 >
@@ -1231,6 +1311,33 @@ function BundleEditor({
 
             {tab === "price" && (
               <div className="space-y-3">
+                {rule && (
+                  <div
+                    className={`rounded-2xl border p-3 ${
+                      priceN >= rule.min && priceN <= rule.max
+                        ? "border-emerald-400/30 bg-emerald-500/[0.05]"
+                        : "border-amber-400/40 bg-amber-500/[0.06]"
+                    }`}
+                  >
+                    <p className="text-[12px] font-semibold">
+                      Faixa {rule.label}: {rule.min}–{rule.max} ✦
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {[rule.min, Math.round((rule.min + rule.max) / 2 / 10) * 10, rule.max].map((v) => (
+                        <button
+                          key={v}
+                          type="button"
+                          onClick={() => setPrice(String(v))}
+                          className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                            priceN === v ? "bg-primary text-primary-foreground" : "bg-white/[0.06] text-foreground/70 hover:bg-white/[0.12]"
+                          }`}
+                        >
+                          {v} ✦
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
                 <label className="block">
                   <span className={LBL}>Preço do bundle ✦</span>
                   <input
@@ -1297,6 +1404,10 @@ function BundleEditor({
             )}
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate text-[11px] text-foreground/50">
+                <span className={check.ok ? "text-emerald-300" : "text-amber-300"}>
+                  {check.ok ? "✓ Dentro da régua" : `${check.problems.length} pendência(s) da régua`}
+                </span>
+                {" · "}
                 {picked.length} itens · {priceN} ✦
                 {dirtyChildren > 0 ? ` · ${dirtyChildren} item(ns) editado(s)` : ""}
               </p>
@@ -1815,6 +1926,52 @@ function ConfirmDelete({
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/* -------------------- Régua de bundles -------------------- */
+
+function SlotBadge({ slot, chroma }: { slot: string; chroma?: boolean }) {
+  return (
+    <span className="inline-flex rounded-full border border-white/15 bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-foreground/70">
+      {chroma ? "Cor · " : ""}
+      {SLOT_LABELS[slot] ?? slot}
+    </span>
+  );
+}
+
+function RulePanel({ check, tier, compact }: { check: BundleCheck; tier: BundleTier; compact?: boolean }) {
+  const rule = BUNDLE_RULES[tier];
+  return (
+    <div
+      className={`rounded-2xl border p-3 ${
+        check.ok ? "border-emerald-400/30 bg-emerald-500/[0.05]" : "border-amber-400/30 bg-amber-500/[0.05]"
+      }`}
+    >
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[12px] font-semibold">
+          Régua {rule.label} · {rule.count} itens · {rule.min}–{rule.max} ✦
+        </p>
+        <span className={`text-[11px] font-semibold ${check.ok ? "text-emerald-300" : "text-amber-300"}`}>
+          {check.ok ? "✓ OK" : `${check.problems.length} pendência(s)`}
+        </span>
+      </div>
+      {!compact && <p className="mt-0.5 text-[11px] text-foreground/55">{rule.concept}</p>}
+      <ul className={`mt-2 grid gap-1 ${compact ? "sm:grid-cols-2" : ""}`}>
+        {check.checks.map((c) => (
+          <li key={c.label} className="flex items-start gap-1.5 text-[11px]">
+            <span className={c.ok ? "text-emerald-300" : "text-red-300"}>{c.ok ? "✓" : "✕"}</span>
+            <span className="min-w-0">
+              <span className={c.ok ? "text-foreground/80" : "text-foreground"}>{c.label}</span>
+              {c.detail && <span className="text-foreground/45"> · {c.detail}</span>}
+            </span>
+          </li>
+        ))}
+      </ul>
+      {check.chromas > 0 && (
+        <p className="mt-1.5 text-[10.5px] text-foreground/45">Variações de cor acompanham o item base e não contam.</p>
+      )}
     </div>
   );
 }
