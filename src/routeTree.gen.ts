@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AtualizacoesRouteImport } from './routes/atualizacoes'
+import { Route as CarteiraRouteImport } from './routes/carteira'
 import { Route as ConquistasRouteImport } from './routes/conquistas'
 import { Route as DesafiosRouteImport } from './routes/desafios'
 import { Route as DuelRouteImport } from './routes/duel'
@@ -74,6 +75,11 @@ const AdminRoute = AdminRouteImport.update({
 const AtualizacoesRoute = AtualizacoesRouteImport.update({
   id: '/atualizacoes',
   path: '/atualizacoes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CarteiraRoute = CarteiraRouteImport.update({
+  id: '/carteira',
+  path: '/carteira',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ConquistasRoute = ConquistasRouteImport.update({
@@ -325,6 +331,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/atualizacoes': typeof AtualizacoesRoute
+  '/carteira': typeof CarteiraRoute
   '/conquistas': typeof ConquistasRoute
   '/desafios': typeof DesafiosRoute
   '/duel': typeof DuelRoute
@@ -378,6 +385,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/atualizacoes': typeof AtualizacoesRoute
+  '/carteira': typeof CarteiraRoute
   '/conquistas': typeof ConquistasRoute
   '/desafios': typeof DesafiosRoute
   '/duel': typeof DuelRoute
@@ -426,6 +434,7 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/atualizacoes': typeof AtualizacoesRoute
+  '/carteira': typeof CarteiraRoute
   '/conquistas': typeof ConquistasRoute
   '/desafios': typeof DesafiosRoute
   '/duel': typeof DuelRoute
@@ -481,6 +490,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/atualizacoes'
+    | '/carteira'
     | '/conquistas'
     | '/desafios'
     | '/duel'
@@ -534,6 +544,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/atualizacoes'
+    | '/carteira'
     | '/conquistas'
     | '/desafios'
     | '/duel'
@@ -581,6 +592,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/atualizacoes'
+    | '/carteira'
     | '/conquistas'
     | '/desafios'
     | '/duel'
@@ -635,6 +647,7 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AdminRoute: typeof AdminRoute
   AtualizacoesRoute: typeof AtualizacoesRoute
+  CarteiraRoute: typeof CarteiraRoute
   ConquistasRoute: typeof ConquistasRoute
   DesafiosRoute: typeof DesafiosRoute
   DuelRoute: typeof DuelRoute
@@ -694,6 +707,13 @@ declare module '@tanstack/react-router' {
       path: '/atualizacoes'
       fullPath: '/atualizacoes'
       preLoaderRoute: typeof AtualizacoesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/carteira': {
+      id: '/carteira'
+      path: '/carteira'
+      fullPath: '/carteira'
+      preLoaderRoute: typeof CarteiraRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/conquistas': {
@@ -1120,6 +1140,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AdminRoute: AdminRoute,
   AtualizacoesRoute: AtualizacoesRoute,
+  CarteiraRoute: CarteiraRoute,
   ConquistasRoute: ConquistasRoute,
   DesafiosRoute: DesafiosRoute,
   DuelRoute: DuelRoute,
