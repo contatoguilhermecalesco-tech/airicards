@@ -1,17 +1,33 @@
 import { notifyPhones } from "@/lib/push";
-import { useState } from "react";
-import { Bell, Loader2, Send, Sparkles, Trash2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import {
+  Bell,
+  ChevronDown,
+  Copy,
+  Loader2,
+  MousePointerClick,
+  Palette,
+  RotateCcw,
+  Send,
+  Smartphone,
+  Sparkles,
+  Trash2,
+  Type,
+  Wand2,
+} from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   createNotification,
   deleteNotification,
   useNotifications,
+  type Notification,
 } from "@/lib/notifications-store";
 import { generateNotification } from "@/lib/notifications-ai.functions";
 import { signOutProfile } from "@/lib/profile";
 import { PROFILES, PROFILE_IDS } from "@/lib/profile";
 import type { ProfileId } from "@/lib/social-store";
 import { NOTIFICATION_ICONS, resolveNotificationIcon, type NotificationIconKey } from "@/lib/notification-icons";
+import { NotificationRow, timeAgo } from "@/lib/notification-ui";
 
 export const NOTIFICATION_ROUTES: { path: string; label: string }[] = [
   { path: "/", label: "Início" },
@@ -41,6 +57,17 @@ export const NOTIFICATION_ROUTES: { path: string; label: string }[] = [
   { path: "/settings", label: "Configurações" },
 ];
 
+/** Rotas mais usadas, mostradas como atalho antes do seletor completo. */
+const QUICK_ROUTES = ["/review", "/study", "/duel", "/shop", "/novidades", "/exam"];
+
+const EMOJIS = ["🔥", "✨", "💜", "⚔️", "📚", "🎧", "🎁", "⚡", "🏆", "⏰", "👀", "🚀"];
+
+/** O iPhone corta o título por volta disso numa linha e o corpo em ~4 linhas. */
+const TITLE_SOFT_MAX = 40;
+const BODY_SOFT_MAX = 180;
+
+type Field = "title" | "body";
+
 export function NotificationsSection() {
   const { notifications, tags } = useNotifications();
   const generate = useServerFn(generateNotification);
@@ -58,6 +85,33 @@ export function NotificationsSection() {
   const [ok, setOk] = useState<string | null>(null);
   const [relinkBusy, setRelinkBusy] = useState(false);
   const [to, setTo] = useState<"both" | ProfileId>("both");
+  const [iconsOpen, setIconsOpen] = useState(false);
+  const [showAllHistory, setShowAllHistory] = useState(false);
+
+  const titleRef = useRef<HTMLInputElement>(null);
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const lastField = useRef<Field>("title");
+  const topRef = useRef<HTMLDivElement>(null);
+
+  const tagMap = useMemo(() => new Map(tags.map((t) => [t.id, t])), [tags]);
+  const selectedTag = tagId ? tagMap.get(tagId) ?? null : null;
+  const tagColor = selectedTag?.color ?? "#a78bfa";
+  const AutoIcon = resolveNotificationIcon(iconKey || null, selectedTag?.name, title);
+  const routeLabel = NOTIFICATION_ROUTES.find((r) => r.path === actionRoute)?.label;
+  const hasDraft = !!(title || body || idea || iconKey || actionLabel || actionRoute || tagId);
+  const canSend = !sendBusy && !!title.trim() && !!body.trim();
+  const audienceLabel = to === "both" ? "todos" : PROFILES.find((p) => p.id === to)?.name ?? to;
+
+  const previewNotification: Notification = {
+    id: "preview",
+    title: title.trim() || "Título da notificação",
+    body: body.trim() || "A mensagem aparece aqui.",
+    tag_id: tagId || null,
+    icon: iconKey || null,
+    action_label: actionLabel || null,
+    action_route: actionRoute || null,
+    created_at: new Date().toISOString(),
+  };
 
   function showAdminActionError(error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
@@ -103,6 +157,15 @@ export function NotificationsSection() {
     }
   }
 
+  function resetDraft() {
+    setTitle("");
+    setBody("");
+    setIdea("");
+    setIconKey("");
+    setActionLabel("");
+    setActionRoute("");
+  }
+
   async function handleSend() {
     if (!title.trim() || !body.trim()) return;
     setSendBusy(true);
@@ -118,12 +181,7 @@ export function NotificationsSection() {
         action_route: actionRoute || null,
       });
       notifyPhones({ to: to === "both" ? (PROFILE_IDS as ProfileId[]) : [to], title: title.trim(), body: body.trim(), url: actionRoute?.startsWith("/") ? actionRoute : "/notificacoes" });
-      setTitle("");
-      setBody("");
-      setIdea("");
-      setIconKey("");
-      setActionLabel("");
-      setActionRoute("");
+      resetDraft();
       setOk("Notificação enviada para os perfis.");
       setTimeout(() => setOk(null), 2000);
     } catch (e) {
@@ -133,244 +191,412 @@ export function NotificationsSection() {
     }
   }
 
-  const tagMap = new Map(tags.map((t) => [t.id, t]));
+  function insertEmoji(emoji: string) {
+    const field = lastField.current;
+    const el = field === "title" ? titleRef.current : bodyRef.current;
+    const value = field === "title" ? title : body;
+    const start = el?.selectionStart ?? value.length;
+    const end = el?.selectionEnd ?? value.length;
+    const next = value.slice(0, start) + emoji + value.slice(end);
+    if (field === "title") setTitle(next);
+    else setBody(next);
+    requestAnimationFrame(() => {
+      el?.focus();
+      const pos = start + emoji.length;
+      el?.setSelectionRange(pos, pos);
+    });
+  }
+
+  function reuse(n: Notification) {
+    setTitle(n.title);
+    setBody(n.body);
+    setTagId(n.tag_id ?? "");
+    setIconKey((n.icon as NotificationIconKey | null) ?? "");
+    setActionLabel(n.action_label ?? "");
+    setActionRoute(n.action_route ?? "");
+    setErr(null);
+    topRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && canSend) {
+      e.preventDefault();
+      void handleSend();
+    }
+  }
+
+  const history = showAllHistory ? notifications.slice(0, 30) : notifications.slice(0, 6);
 
   return (
-    <section className="ios-card rounded-3xl p-4 sm:p-5">
-      <div className="mb-3 flex items-center gap-2">
+    <section ref={topRef} className="ios-card rounded-3xl p-4 sm:p-5" onKeyDown={onKeyDown}>
+      <div className="mb-4 flex items-center gap-2">
         <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-primary/15 text-primary">
           <Bell className="h-4 w-4" strokeWidth={2.25} />
         </span>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold">Notificações</h2>
           <p className="text-xs text-muted-foreground">
-            Escreva manualmente ou peça uma sugestão para a IA.
+            Comece por um modelo ou pela IA, ajuste e veja a prévia ao lado.
           </p>
         </div>
-      </div>
-
-      <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3">
-        <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-          <Sparkles className="h-3 w-3" strokeWidth={2.5} />
-          Ideia para a IA
-        </label>
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            value={idea}
-            onChange={(e) => setIdea(e.target.value)}
-            placeholder='ex: lembrar de fazer a revisão da tarde'
-            className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary/60"
-          />
+        {hasDraft && (
           <button
-            onClick={() => void handleGenerate()}
-            disabled={genBusy || !idea.trim()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-4 py-2 text-sm font-medium text-primary transition hover:bg-primary/20 disabled:opacity-50"
+            type="button"
+            onClick={() => {
+              resetDraft();
+              setTagId("");
+            }}
+            className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[11px] text-muted-foreground transition hover:text-foreground"
           >
-            {genBusy ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.5} />
-            ) : (
-              <Sparkles className="h-4 w-4" strokeWidth={2.5} />
-            )}
-            Gerar com IA
+            <RotateCcw className="h-3 w-3" strokeWidth={2.5} />
+            Limpar
           </button>
-        </div>
+        )}
       </div>
 
-      <div className="mt-3">
-        <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">Modelos prontos</p>
-        <div className="flex flex-wrap gap-1.5">
-          {PUSH_TEMPLATES.map((t) => (
-            <button
-              key={t.label}
-              onClick={() => { setTitle(t.title); setBody(t.body); setActionRoute(t.route); }}
-              className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      <div className="mt-3 space-y-2">
-        <input
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          placeholder="Título"
-          className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary/60"
-        />
-        <textarea
-          value={body}
-          onChange={(e) => setBody(e.target.value)}
-          placeholder="Mensagem"
-          rows={3}
-          className="w-full resize-none rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary/60"
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">Enviar para:</span>
-          {([["both", "Todos"], ...PROFILES.map((p) => [p.id as ProfileId, p.name] as const)] as const).map(([k, l]) => (
-            <button
-              key={k}
-              onClick={() => setTo(k)}
-              className={`rounded-full border px-2.5 py-1 text-xs transition ${to === k ? "border-primary/50 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
-            >
-              {l}
-            </button>
-          ))}
-        </div>
-        <IPhonePushPreview title={title} body={body} />
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-muted-foreground">Tag:</span>
-          <button
-            onClick={() => setTagId("")}
-            className={`rounded-full border px-2.5 py-1 text-xs transition ${
-              tagId === ""
-                ? "border-primary/50 bg-primary/15 text-primary"
-                : "border-border text-muted-foreground hover:text-foreground"
-            }`}
-          >
-            Sem tag
-          </button>
-          {tags.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => setTagId(t.id)}
-              className="rounded-full border px-2.5 py-1 text-xs font-medium transition"
-              style={{
-                backgroundColor: tagId === t.id ? `${t.color}33` : `${t.color}18`,
-                color: t.color,
-                borderColor: tagId === t.id ? `${t.color}99` : `${t.color}44`,
-              }}
-            >
-              {t.name}
-            </button>
-          ))}
-        </div>
-
-        <div>
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-xs text-muted-foreground">Ícone</span>
-            {iconKey && (
-              <button
-                onClick={() => setIconKey("")}
-                className="text-[11px] text-muted-foreground transition hover:text-foreground"
-              >
-                Limpar
-              </button>
-            )}
-          </div>
-          <div className="grid grid-cols-8 gap-1.5 sm:grid-cols-12">
-            {NOTIFICATION_ICONS.map(({ key, Icon, label }) => {
-              const active = iconKey === key;
-              const tagColor = tags.find((t) => t.id === tagId)?.color ?? "#a78bfa";
-              return (
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        {/* ===== Editor ===== */}
+        <div className="space-y-3">
+          <Step n={1} icon={Wand2} title="Começar com">
+            <div className="flex flex-wrap gap-1.5">
+              {PUSH_TEMPLATES.map((t) => (
                 <button
-                  key={key}
-                  onClick={() => setIconKey(active ? "" : key)}
-                  title={label}
-                  aria-label={label}
-                  className={`flex aspect-square items-center justify-center rounded-xl border transition ${
-                    active
-                      ? "border-primary/60 bg-primary/15"
-                      : "border-white/5 bg-white/[0.02] text-muted-foreground hover:border-white/15 hover:text-foreground"
-                  }`}
-                  style={active ? { color: tagColor, borderColor: `${tagColor}88`, backgroundColor: `${tagColor}22` } : undefined}
+                  key={t.label}
+                  type="button"
+                  onClick={() => {
+                    setTitle(t.title);
+                    setBody(t.body);
+                    setActionRoute(t.route);
+                  }}
+                  className="rounded-full border border-border px-3 py-1 text-xs text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
                 >
-                  <Icon className="h-4 w-4" strokeWidth={2.25} />
+                  {t.label}
                 </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">
-            Sem escolher, o ícone é inferido pela tag/título.
-          </p>
-        </div>
-
-        <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3">
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-xs font-medium uppercase tracking-[0.12em] text-muted-foreground">
-              Botão de ação (opcional)
-            </span>
-            {(actionRoute || actionLabel) && (
-              <button
-                onClick={() => {
-                  setActionRoute("");
-                  setActionLabel("");
+              ))}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                value={idea}
+                onChange={(e) => setIdea(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
+                    e.preventDefault();
+                    void handleGenerate();
+                  }
                 }}
-                className="text-[11px] text-muted-foreground transition hover:text-foreground"
-              >
-                Limpar
-              </button>
-            )}
-          </div>
-          <input
-            value={actionLabel}
-            onChange={(e) => setActionLabel(e.target.value)}
-            placeholder="Texto do botão (ex.: Fazer a prova)"
-            className="mb-2 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary/60"
-          />
-          <div className="flex flex-wrap gap-1.5">
-            {NOTIFICATION_ROUTES.map((r) => {
-              const active = actionRoute === r.path;
-              return (
-                <button
-                  key={r.path}
-                  onClick={() => setActionRoute(active ? "" : r.path)}
-                  className={`rounded-full border px-2.5 py-1 text-xs transition ${
-                    active
-                      ? "border-primary/60 bg-primary/15 text-primary"
-                      : "border-border text-muted-foreground hover:text-foreground"
-                  }`}
-                >
-                  {r.label}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-1.5 text-[11px] text-muted-foreground">
-            Ao clicar, o usuário será enviado para essa aba.
-          </p>
-        </div>
-
-        <div className="flex items-center justify-end pt-1">
-          <button
-            onClick={() => void handleSend()}
-            disabled={sendBusy || !title.trim() || !body.trim()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2 text-sm font-medium text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
-          >
-            {sendBusy ? (
-              <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.5} />
-            ) : (
-              <Send className="h-4 w-4" strokeWidth={2.5} />
-            )}
-            Enviar
-          </button>
-        </div>
-        {err && (
-          <div className="space-y-2 rounded-xl border border-red-500/20 bg-red-500/5 p-3">
-            <p className="text-xs text-red-400">{err}</p>
-            {err.startsWith("Sua sessão de administrador expirou") && (
+                placeholder="ou descreva a ideia para a IA (ex: lembrar da revisão da tarde)"
+                className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary/60"
+              />
               <button
                 type="button"
-                onClick={() => void handleRelink()}
-                disabled={relinkBusy}
-                className="rounded-full border border-primary/30 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/10 disabled:opacity-50"
+                onClick={() => void handleGenerate()}
+                disabled={genBusy || !idea.trim()}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-2 text-sm font-medium text-primary transition hover:bg-primary/20 disabled:opacity-50"
               >
-                {relinkBusy ? "Saindo..." : "Vincular PIN novamente"}
+                {genBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.5} />
+                ) : (
+                  <Sparkles className="h-4 w-4" strokeWidth={2.5} />
+                )}
+                <span className="hidden sm:inline">Gerar</span>
               </button>
+            </div>
+          </Step>
+
+          <Step n={2} icon={Type} title="Texto">
+            <div className="space-y-2">
+              <div className="relative">
+                <input
+                  ref={titleRef}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  onFocus={() => (lastField.current = "title")}
+                  placeholder="Título"
+                  className="w-full rounded-xl border border-border bg-surface py-2 pl-3 pr-14 text-sm font-medium outline-none focus:border-primary/60"
+                />
+                <Counter value={title.length} soft={TITLE_SOFT_MAX} className="absolute right-3 top-1/2 -translate-y-1/2" />
+              </div>
+              <div className="relative">
+                <textarea
+                  ref={bodyRef}
+                  value={body}
+                  onChange={(e) => setBody(e.target.value)}
+                  onFocus={() => (lastField.current = "body")}
+                  placeholder="Mensagem"
+                  rows={3}
+                  className="w-full resize-none rounded-xl border border-border bg-surface px-3 pb-6 pt-2 text-sm outline-none focus:border-primary/60"
+                />
+                <Counter value={body.length} soft={BODY_SOFT_MAX} className="absolute bottom-2 right-3" />
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {EMOJIS.map((e) => (
+                  <button
+                    key={e}
+                    type="button"
+                    onMouseDown={(ev) => ev.preventDefault()}
+                    onClick={() => insertEmoji(e)}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg text-sm transition hover:bg-white/[0.06]"
+                    title="Inserir no campo selecionado"
+                  >
+                    {e}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </Step>
+
+          <Step n={3} icon={Palette} title="Visual">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setTagId("")}
+                className={`rounded-full border px-2.5 py-1 text-xs transition ${
+                  tagId === ""
+                    ? "border-primary/50 bg-primary/15 text-primary"
+                    : "border-border text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                Sem tag
+              </button>
+              {tags.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  onClick={() => setTagId(t.id)}
+                  className="rounded-full border px-2.5 py-1 text-xs font-medium transition"
+                  style={{
+                    backgroundColor: tagId === t.id ? `${t.color}33` : `${t.color}18`,
+                    color: t.color,
+                    borderColor: tagId === t.id ? `${t.color}99` : `${t.color}44`,
+                  }}
+                >
+                  {t.name}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIconsOpen((v) => !v)}
+              className="mt-2.5 flex w-full items-center gap-2.5 rounded-xl border border-white/5 bg-white/[0.02] px-2.5 py-2 text-left transition hover:border-white/15"
+            >
+              <span
+                className="flex h-8 w-8 items-center justify-center rounded-lg border"
+                style={{ color: tagColor, borderColor: `${tagColor}55`, backgroundColor: `${tagColor}1f` }}
+              >
+                <AutoIcon className="h-4 w-4" strokeWidth={2.25} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-xs font-medium">
+                  Ícone: {iconKey ? NOTIFICATION_ICONS.find((i) => i.key === iconKey)?.label : "automático"}
+                </span>
+                <span className="block text-[11px] text-muted-foreground">
+                  {iconKey ? "Clique para trocar" : "Escolhido pela tag e pelo título"}
+                </span>
+              </span>
+              <ChevronDown
+                className={`h-4 w-4 text-muted-foreground transition ${iconsOpen ? "rotate-180" : ""}`}
+                strokeWidth={2.25}
+              />
+            </button>
+            {iconsOpen && (
+              <div className="mt-2 grid grid-cols-8 gap-1.5 sm:grid-cols-12">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIconKey("");
+                    setIconsOpen(false);
+                  }}
+                  title="Automático"
+                  className={`flex aspect-square items-center justify-center rounded-xl border text-[10px] font-semibold transition ${
+                    iconKey === ""
+                      ? "border-primary/60 bg-primary/15 text-primary"
+                      : "border-white/5 bg-white/[0.02] text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Auto
+                </button>
+                {NOTIFICATION_ICONS.map(({ key, Icon, label }) => {
+                  const active = iconKey === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => {
+                        setIconKey(key);
+                        setIconsOpen(false);
+                      }}
+                      title={label}
+                      aria-label={label}
+                      className={`flex aspect-square items-center justify-center rounded-xl border transition ${
+                        active
+                          ? "border-primary/60 bg-primary/15"
+                          : "border-white/5 bg-white/[0.02] text-muted-foreground hover:border-white/15 hover:text-foreground"
+                      }`}
+                      style={active ? { color: tagColor, borderColor: `${tagColor}88`, backgroundColor: `${tagColor}22` } : undefined}
+                    >
+                      <Icon className="h-4 w-4" strokeWidth={2.25} />
+                    </button>
+                  );
+                })}
+              </div>
             )}
+          </Step>
+
+          <Step
+            n={4}
+            icon={MousePointerClick}
+            title="Botão de ação"
+            hint="opcional"
+            action={
+              (actionRoute || actionLabel) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActionRoute("");
+                    setActionLabel("");
+                  }}
+                  className="text-[11px] text-muted-foreground transition hover:text-foreground"
+                >
+                  Remover
+                </button>
+              )
+            }
+          >
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_ROUTES.map((path) => {
+                const r = NOTIFICATION_ROUTES.find((x) => x.path === path);
+                if (!r) return null;
+                const active = actionRoute === r.path;
+                return (
+                  <button
+                    key={r.path}
+                    type="button"
+                    onClick={() => setActionRoute(active ? "" : r.path)}
+                    className={`rounded-full border px-2.5 py-1 text-xs transition ${
+                      active
+                        ? "border-primary/60 bg-primary/15 text-primary"
+                        : "border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {r.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2">
+              <select
+                value={actionRoute}
+                onChange={(e) => setActionRoute(e.target.value)}
+                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary/60"
+              >
+                <option value="">Sem botão</option>
+                {NOTIFICATION_ROUTES.map((r) => (
+                  <option key={r.path} value={r.path}>
+                    {r.label}
+                  </option>
+                ))}
+              </select>
+              <input
+                value={actionLabel}
+                onChange={(e) => setActionLabel(e.target.value)}
+                disabled={!actionRoute && !actionLabel}
+                placeholder={routeLabel ? `Texto do botão (padrão: Abrir)` : "Escolha a aba primeiro"}
+                className="w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm outline-none focus:border-primary/60 disabled:opacity-50"
+              />
+            </div>
+          </Step>
+        </div>
+
+        {/* ===== Prévia + envio ===== */}
+        <aside className="space-y-3 lg:sticky lg:top-4 lg:self-start">
+          <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3">
+            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              No app
+            </p>
+            <div className="pointer-events-none rounded-2xl bg-black/20" aria-hidden>
+              <NotificationRow n={previewNotification} tag={selectedTag} isRead={false} compact />
+            </div>
+            <p className="mb-1.5 mt-3 flex items-center gap-1 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              <Smartphone className="h-3 w-3" strokeWidth={2.5} />
+              No iPhone
+            </p>
+            <PushBubble title={title} body={body} />
           </div>
-        )}
-        {ok && <p className="text-xs text-emerald-400">{ok}</p>}
+
+          <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3">
+            <p className="mb-1.5 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              Push para
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {([["both", "Todos"], ...PROFILES.map((p) => [p.id as ProfileId, p.name] as const)] as const).map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setTo(k)}
+                  className={`rounded-full border px-2.5 py-1 text-xs transition ${to === k ? "border-primary/50 bg-primary/15 text-primary" : "border-border text-muted-foreground hover:text-foreground"}`}
+                >
+                  {l}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleSend()}
+              disabled={!canSend}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition hover:opacity-90 disabled:opacity-50"
+            >
+              {sendBusy ? (
+                <Loader2 className="h-4 w-4 animate-spin" strokeWidth={2.5} />
+              ) : (
+                <Send className="h-4 w-4" strokeWidth={2.5} />
+              )}
+              Enviar
+            </button>
+            <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
+              {title.trim() && body.trim()
+                ? `Push para ${audienceLabel}${routeLabel ? ` · abre ${routeLabel}` : ""} · Ctrl+Enter`
+                : "Preencha título e mensagem para enviar"}
+            </p>
+            {err && (
+              <div className="mt-2 space-y-2 rounded-xl border border-red-500/20 bg-red-500/5 p-3">
+                <p className="text-xs text-red-400">{err}</p>
+                {err.startsWith("Sua sessão de administrador expirou") && (
+                  <button
+                    type="button"
+                    onClick={() => void handleRelink()}
+                    disabled={relinkBusy}
+                    className="rounded-full border border-primary/30 px-3 py-1.5 text-xs font-medium text-primary transition hover:bg-primary/10 disabled:opacity-50"
+                  >
+                    {relinkBusy ? "Saindo..." : "Vincular PIN novamente"}
+                  </button>
+                )}
+              </div>
+            )}
+            {ok && <p className="mt-2 text-center text-xs text-emerald-400">{ok}</p>}
+          </div>
+        </aside>
       </div>
 
       {notifications.length > 0 && (
         <>
           <div className="my-4 h-px bg-border" />
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
-            Últimas enviadas
-          </p>
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+              Últimas enviadas
+            </p>
+            {notifications.length > 6 && (
+              <button
+                type="button"
+                onClick={() => setShowAllHistory((v) => !v)}
+                className="text-[11px] text-muted-foreground transition hover:text-foreground"
+              >
+                {showAllHistory ? "Mostrar menos" : "Ver mais"}
+              </button>
+            )}
+          </div>
           <ul className="space-y-2">
-            {notifications.slice(0, 8).map((n) => {
+            {history.map((n) => {
               const tag = n.tag_id ? tagMap.get(n.tag_id) : null;
               const accent = tag?.color ?? "#a78bfa";
               const Icon = resolveNotificationIcon(n.icon, tag?.name, n.title);
@@ -404,18 +630,30 @@ export function NotificationsSection() {
                           {tag.name}
                         </span>
                       )}
+                      <span className="text-[10px] text-muted-foreground">{timeAgo(n.created_at)}</span>
                     </div>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {n.body}
-                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">{n.body}</p>
                   </div>
-                  <button
-                    onClick={() => void handleDeleteNotification(n.id)}
-                    className="rounded-full p-1.5 text-muted-foreground opacity-70 transition hover:bg-accent hover:text-foreground hover:opacity-100"
-                    aria-label="Excluir"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
-                  </button>
+                  <div className="flex shrink-0 items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => reuse(n)}
+                      className="rounded-full p-1.5 text-muted-foreground opacity-70 transition hover:bg-accent hover:text-foreground hover:opacity-100"
+                      aria-label="Usar de novo"
+                      title="Usar de novo (copia para o editor)"
+                    >
+                      <Copy className="h-3.5 w-3.5" strokeWidth={2.25} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteNotification(n.id)}
+                      className="rounded-full p-1.5 text-muted-foreground opacity-70 transition hover:bg-accent hover:text-foreground hover:opacity-100"
+                      aria-label="Excluir"
+                      title="Excluir"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
+                    </button>
+                  </div>
                 </li>
               );
             })}
@@ -423,6 +661,50 @@ export function NotificationsSection() {
         </>
       )}
     </section>
+  );
+}
+
+function Step({
+  n,
+  icon: Icon,
+  title,
+  hint,
+  action,
+  children,
+}: {
+  n: number;
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  title: string;
+  hint?: string;
+  action?: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3">
+      <div className="mb-2 flex items-center gap-2">
+        <span className="flex h-5 w-5 items-center justify-center rounded-full bg-primary/15 text-[10px] font-bold text-primary">
+          {n}
+        </span>
+        <Icon className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={2.25} />
+        <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">{title}</span>
+        {hint && <span className="text-[11px] text-muted-foreground/60">· {hint}</span>}
+        <span className="ml-auto">{action}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function Counter({ value, soft, className = "" }: { value: number; soft: number; className?: string }) {
+  if (value === 0) return null;
+  const over = value > soft;
+  return (
+    <span
+      className={`pointer-events-none text-[10px] tabular-nums ${over ? "text-amber-400" : "text-muted-foreground/60"} ${className}`}
+      title={over ? "Pode ser cortado no iPhone" : undefined}
+    >
+      {value}/{soft}
+    </span>
   );
 }
 
@@ -435,21 +717,27 @@ const PUSH_TEMPLATES = [
   { label: "💜 Recado", title: "Um recadinho pra você 💜", body: "Passando só pra dizer que você tá mandando bem.", route: "/" },
 ];
 
+function PushBubble({ title, body }: { title: string; body: string }) {
+  return (
+    <div className="flex items-start gap-3 rounded-[22px] bg-muted/70 p-3 backdrop-blur">
+      <img src="/icons/airi-icon-192.png" alt="" className="h-9 w-9 shrink-0 rounded-[9px]" />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <p className="truncate text-[13px] font-semibold text-foreground">{title.trim() || "Título"}</p>
+          <span className="shrink-0 text-[11px] text-muted-foreground">agora</span>
+        </div>
+        <p className="text-[11px] text-muted-foreground">from airi</p>
+        <p className="line-clamp-4 text-[13px] leading-snug text-foreground/90">{body.trim() || "Mensagem"}</p>
+      </div>
+    </div>
+  );
+}
+
 export function IPhonePushPreview({ title, body }: { title: string; body: string }) {
   return (
     <div className="rounded-2xl border border-white/5 bg-white/[0.02] p-3">
       <p className="mb-2 text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">Como chega no iPhone</p>
-      <div className="flex items-start gap-3 rounded-[22px] bg-muted/70 p-3 backdrop-blur">
-        <img src="/icons/airi-icon-192.png" alt="" className="h-9 w-9 shrink-0 rounded-[9px]" />
-        <div className="min-w-0 flex-1">
-          <div className="flex items-baseline justify-between gap-2">
-            <p className="truncate text-[13px] font-semibold text-foreground">{title.trim() || "Título"}</p>
-            <span className="shrink-0 text-[11px] text-muted-foreground">agora</span>
-          </div>
-          <p className="text-[11px] text-muted-foreground">from airi</p>
-          <p className="line-clamp-4 text-[13px] leading-snug text-foreground/90">{body.trim() || "Mensagem"}</p>
-        </div>
-      </div>
+      <PushBubble title={title} body={body} />
       <p className="mt-1.5 text-[11px] text-muted-foreground">Dica: título e mensagem diferentes deixam com cara de app de verdade. O “from airi” é colocado pela Apple e não pode ser removido.</p>
     </div>
   );
