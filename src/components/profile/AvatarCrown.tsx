@@ -35,6 +35,12 @@ export type HatFit = {
   fit?: number;
   /** quanto a aba desce sobre o avatar, em fração do diâmetro (padrão 0.16) */
   seat?: number;
+  /** deslocamento horizontal, em fração do diâmetro (padrão 0; + = direita) */
+  offsetX?: number;
+  /** inclinação em graus, girando em volta do ponto de apoio (padrão 0) */
+  rotate?: number;
+  /** espelha a arte na horizontal */
+  flip?: boolean;
 };
 
 export type CrownArt = {
@@ -54,15 +60,26 @@ export type CrownArt = {
  * contêiner (o avatar fica centralizado nele, com ou sem margem/moldura):
  * a aba fica centralizada e apoiada no arco superior, sem cobrir o rosto.
  */
-export function hatStyle(hat: HatFit, size: number): { width: number; left: string; top: string } {
+export function hatStyle(
+  hat: HatFit,
+  size: number,
+): { width: number; left: string; top: string; transform?: string; transformOrigin?: string } {
   const width = (size * (hat.fit ?? 1)) / hat.brimWidth;
   const height = width * hat.aspect;
-  const dx = -hat.anchorX * width;
+  const dx = -hat.anchorX * width + (hat.offsetX ?? 0) * size;
   const dy = ((hat.seat ?? 0.16) - 0.5) * size - hat.anchorY * height;
+  const rotate = hat.rotate ?? 0;
+  const transforms = [rotate ? `rotate(${rotate}deg)` : "", hat.flip ? "scaleX(-1)" : ""].filter(Boolean);
   return {
     width,
     left: `calc(50% + ${dx.toFixed(2)}px)`,
     top: `calc(50% + ${dy.toFixed(2)}px)`,
+    ...(transforms.length
+      ? {
+          transform: transforms.join(" "),
+          transformOrigin: `${(hat.anchorX * 100).toFixed(2)}% ${(hat.anchorY * 100).toFixed(2)}%`,
+        }
+      : {}),
   };
 }
 

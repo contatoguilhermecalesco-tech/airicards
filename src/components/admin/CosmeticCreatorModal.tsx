@@ -169,6 +169,9 @@ export function CosmeticCreatorModal({
   const [baseFit, setBaseFit] = useState<HatFit | null>(hatFit0);
   const [fit, setFit] = useState(hatFit0?.fit ?? 1);
   const [seat, setSeat] = useState(hatFit0?.seat ?? 0.16);
+  const [offsetX, setOffsetX] = useState(hatFit0?.offsetX ?? 0);
+  const [rotate, setRotate] = useState(hatFit0?.rotate ?? 0);
+  const [flip, setFlip] = useState(hatFit0?.flip ?? false);
   const [ringScale, setRingScale] = useState(c0.ringScale ?? 1.78);
 
   const [auraSecondary, setAuraSecondary] = useState(c0.aura?.secondary ?? "#f0abfc");
@@ -268,6 +271,9 @@ export function CosmeticCreatorModal({
         }
         setFit(1);
         setSeat(0.16);
+        setOffsetX(0);
+        setRotate(0);
+        setFlip(false);
       }
       const url = await uploadCosmeticArt(key || "rascunho", file, artKind);
       setUploads((u) => [...u, url]);
@@ -279,7 +285,30 @@ export function CosmeticCreatorModal({
     }
   }
 
-  const hatFit: HatFit | null = baseFit ? { ...baseFit, fit, seat } : null;
+  const hatFit: HatFit | null = baseFit
+    ? {
+        ...baseFit,
+        fit,
+        seat,
+        // Só grava os ajustes livres quando usados (encaixes antigos ficam iguais).
+        ...(Math.abs(offsetX) > 0.0001 ? { offsetX: round3(offsetX) } : { offsetX: undefined }),
+        ...(Math.abs(rotate) > 0.01 ? { rotate: Math.round(rotate * 10) / 10 } : { rotate: undefined }),
+        ...(flip ? { flip: true } : { flip: undefined }),
+      }
+    : null;
+
+  const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+  function nudgeHat(dx: number, dy: number) {
+    if (dx) setOffsetX((v) => clamp(v + dx, -0.6, 0.6));
+    if (dy) setSeat((v) => clamp(v + dy, -0.5, 0.9));
+  }
+  function resetHat() {
+    setFit(1);
+    setSeat(0.16);
+    setOffsetX(0);
+    setRotate(0);
+    setFlip(false);
+  }
 
   const config: DynamicCosmeticConfig = (() => {
     const base: DynamicCosmeticConfig = { accent, glow: withAlpha(accent, 0.3) };
@@ -526,6 +555,15 @@ export function CosmeticCreatorModal({
                   config={config}
                   name={name || "Cosmético"}
                   mode={mode}
+                  hatEdit={
+                    slot === "nameplate" && mode === "hat" && baseFit
+                      ? {
+                          onDrag: nudgeHat,
+                          onSize: (d) => setFit((v) => clamp(v + d, 0.4, 2.4)),
+                          onRotate: (d) => setRotate((v) => clamp(v + d, -45, 45)),
+                        }
+                      : undefined
+                  }
                 />
                 <div className="space-y-3">
                   {takesArt && (
@@ -575,26 +613,21 @@ export function CosmeticCreatorModal({
                         onChange={(v) => setMode(v as "hat" | "ring")}
                       />
                       {mode === "hat" ? (
-                        <>
-                          <Slider
-                            label="Tamanho"
-                            value={fit}
-                            min={0.6}
-                            max={1.8}
-                            step={0.02}
-                            onChange={setFit}
-                            format={(v) => `${Math.round(v * 100)}%`}
-                          />
-                          <Slider
-                            label="Altura (quanto desce na cabeça)"
-                            value={seat}
-                            min={-0.1}
-                            max={0.5}
-                            step={0.01}
-                            onChange={setSeat}
-                            format={(v) => `${Math.round(v * 100)}%`}
-                          />
-                        </>
+                        <HatControls
+                          fit={fit}
+                          seat={seat}
+                          offsetX={offsetX}
+                          rotate={rotate}
+                          flip={flip}
+                          disabled={!baseFit}
+                          onFit={(v) => setFit(clamp(v, 0.4, 2.4))}
+                          onSeat={(v) => setSeat(clamp(v, -0.5, 0.9))}
+                          onOffsetX={(v) => setOffsetX(clamp(v, -0.6, 0.6))}
+                          onRotate={(v) => setRotate(clamp(v, -45, 45))}
+                          onFlip={() => setFlip((v) => !v)}
+                          onNudge={nudgeHat}
+                          onReset={resetHat}
+                        />
                       ) : (
                         <Slider
                           label="Tamanho do anel"
@@ -1020,12 +1053,15 @@ export function Preview({
   config,
   name,
   mode,
+  hatEdit,
 }: {
   slot: DynamicSlot;
   art: string | null;
   config: DynamicCosmeticConfig;
   name: string;
   mode: "hat" | "ring";
+  /** Ajuste livre do chapéu na prévia: arrastar, setas, +/− e [ ]. */
+  hatEdit?: HatEditHandlers;
 }) {
   const [flash, setFlash] = useState<"hit" | "miss" | null>(null);
   useEffect(() => {
@@ -1053,7 +1089,13 @@ export function Preview({
     return (
       <div className={box}>
         <div className="flex items-end gap-8 pt-10">
-          <PreviewAvatar size={96} crown={crown} />
+          {hatEdit && crown ? (
+            <HatDragArea size={96} edit={hatEdit}>
+              <PreviewAvatar size={96} crown={crown} />
+            </HatDragArea>
+          ) : (
+            <PreviewAvatar size={96} crown={crown} />
+          )}
           <div className="flex flex-col items-center gap-5 pb-2">
             <PreviewAvatar size={40} crown={crown} />
             <PreviewAvatar size={28} crown={crown} />
@@ -1062,6 +1104,11 @@ export function Preview({
         {!art && (
           <p className="absolute bottom-3 text-[11px] text-foreground/45">
             Envie o PNG para ver no avatar
+          </p>
+        )}
+        {art && hatEdit && (
+          <p className="absolute bottom-2 px-3 text-center text-[10.5px] text-foreground/45">
+            Arraste o avatar grande para mover · setas: ajuste fino · + − tamanho · [ ] girar
           </p>
         )}
       </div>
@@ -1440,6 +1487,227 @@ function Segmented({
           </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+function round3(v: number) {
+  return Math.round(v * 1000) / 1000;
+}
+
+/* ------------------------- Ajuste livre do chapéu ------------------------- */
+
+type HatEditHandlers = {
+  /** deslocamento em fração do diâmetro do avatar (x: + direita, y: + desce) */
+  onDrag: (dx: number, dy: number) => void;
+  onSize: (delta: number) => void;
+  onRotate: (delta: number) => void;
+};
+
+/** Área arrastável em volta do avatar grande da prévia (mouse, toque e teclado). */
+function HatDragArea({
+  size,
+  edit,
+  children,
+}: {
+  size: number;
+  edit: HatEditHandlers;
+  children: React.ReactNode;
+}) {
+  const last = useRef<{ x: number; y: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  function onKeyDown(e: React.KeyboardEvent) {
+    const step = e.shiftKey ? 0.05 : 0.01;
+    const map: Record<string, () => void> = {
+      ArrowLeft: () => edit.onDrag(-step, 0),
+      ArrowRight: () => edit.onDrag(step, 0),
+      ArrowUp: () => edit.onDrag(0, -step),
+      ArrowDown: () => edit.onDrag(0, step),
+      "+": () => edit.onSize(e.shiftKey ? 0.1 : 0.02),
+      "=": () => edit.onSize(0.02),
+      "-": () => edit.onSize(-0.02),
+      "[": () => edit.onRotate(-1),
+      "]": () => edit.onRotate(1),
+      "{": () => edit.onRotate(-5),
+      "}": () => edit.onRotate(5),
+    };
+    const fn = map[e.key];
+    if (fn) {
+      e.preventDefault();
+      e.stopPropagation();
+      fn();
+    }
+  }
+
+  return (
+    <div
+      role="application"
+      aria-label="Ajustar posição do adereço: arraste ou use as setas"
+      tabIndex={0}
+      onKeyDown={onKeyDown}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        last.current = { x: e.clientX, y: e.clientY };
+        setDragging(true);
+      }}
+      onPointerMove={(e) => {
+        if (!last.current) return;
+        const dx = (e.clientX - last.current.x) / size;
+        const dy = (e.clientY - last.current.y) / size;
+        last.current = { x: e.clientX, y: e.clientY };
+        if (dx || dy) edit.onDrag(dx, dy);
+      }}
+      onPointerUp={() => {
+        last.current = null;
+        setDragging(false);
+      }}
+      onPointerCancel={() => {
+        last.current = null;
+        setDragging(false);
+      }}
+      className={`relative touch-none select-none rounded-full outline-none ring-offset-4 ring-offset-transparent focus-visible:ring-2 focus-visible:ring-primary/60 ${
+        dragging ? "cursor-grabbing" : "cursor-grab"
+      }`}
+      title="Arraste para mover o adereço"
+    >
+      {children}
+      {/* Mira no centro do avatar para ajudar a alinhar */}
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute left-1/2 top-0 h-full w-px -translate-x-1/2 bg-white/25 transition-opacity ${
+          dragging ? "opacity-100" : "opacity-0"
+        }`}
+      />
+    </div>
+  );
+}
+
+function HatControls({
+  fit,
+  seat,
+  offsetX,
+  rotate,
+  flip,
+  disabled,
+  onFit,
+  onSeat,
+  onOffsetX,
+  onRotate,
+  onFlip,
+  onNudge,
+  onReset,
+}: {
+  fit: number;
+  seat: number;
+  offsetX: number;
+  rotate: number;
+  flip: boolean;
+  disabled: boolean;
+  onFit: (v: number) => void;
+  onSeat: (v: number) => void;
+  onOffsetX: (v: number) => void;
+  onRotate: (v: number) => void;
+  onFlip: () => void;
+  onNudge: (dx: number, dy: number) => void;
+  onReset: () => void;
+}) {
+  const pct = (v: number) => `${Math.round(v * 100)}%`;
+  const signedPct = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}%`;
+  const nudgeBtn =
+    "grid h-8 w-8 place-items-center rounded-lg border border-white/10 bg-black/30 text-sm text-foreground/70 transition hover:border-white/25 hover:text-foreground active:scale-95 disabled:opacity-40";
+  return (
+    <div className={`space-y-3 ${disabled ? "pointer-events-none opacity-50" : ""}`}>
+      <Slider label="Tamanho" value={fit} min={0.4} max={2.4} step={0.01} onChange={onFit} format={pct} />
+      <Slider
+        label="Altura (quanto desce na cabeça)"
+        value={seat}
+        min={-0.5}
+        max={0.9}
+        step={0.005}
+        onChange={onSeat}
+        format={pct}
+      />
+      <Slider
+        label="Horizontal (esquerda ↔ direita)"
+        value={offsetX}
+        min={-0.6}
+        max={0.6}
+        step={0.005}
+        onChange={onOffsetX}
+        format={signedPct}
+      />
+      <Slider
+        label="Inclinação"
+        value={rotate}
+        min={-45}
+        max={45}
+        step={0.5}
+        onChange={onRotate}
+        format={(v) => `${v > 0 ? "+" : ""}${v.toFixed(1)}°`}
+      />
+
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="grid grid-cols-3 gap-1" aria-label="Ajuste fino">
+          <span />
+          <button type="button" className={nudgeBtn} onClick={() => onNudge(0, -0.01)} aria-label="Subir 1%">
+            ↑
+          </button>
+          <span />
+          <button type="button" className={nudgeBtn} onClick={() => onNudge(-0.01, 0)} aria-label="Esquerda 1%">
+            ←
+          </button>
+          <button
+            type="button"
+            className={`${nudgeBtn} text-[10px]`}
+            onClick={() => onOffsetX(0)}
+            aria-label="Centralizar na horizontal"
+            title="Centralizar"
+          >
+            ◎
+          </button>
+          <button type="button" className={nudgeBtn} onClick={() => onNudge(0.01, 0)} aria-label="Direita 1%">
+            →
+          </button>
+          <span />
+          <button type="button" className={nudgeBtn} onClick={() => onNudge(0, 0.01)} aria-label="Descer 1%">
+            ↓
+          </button>
+          <span />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <button
+            type="button"
+            onClick={onFlip}
+            aria-pressed={flip}
+            className={`rounded-full border px-3 py-1.5 text-[11px] font-medium transition ${
+              flip
+                ? "border-primary/50 bg-primary/15 text-primary"
+                : "border-white/10 text-foreground/70 hover:text-foreground"
+            }`}
+          >
+            ⇋ Espelhar
+          </button>
+          <button
+            type="button"
+            onClick={() => onRotate(0)}
+            className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-foreground/70 transition hover:text-foreground"
+          >
+            Endireitar
+          </button>
+          <button
+            type="button"
+            onClick={onReset}
+            className="rounded-full border border-white/10 px-3 py-1.5 text-[11px] text-foreground/70 transition hover:text-foreground"
+          >
+            Resetar encaixe
+          </button>
+        </div>
+      </div>
+      <p className="text-[10.5px] leading-relaxed text-foreground/45">
+        Dica: clique no avatar grande e arraste. Com ele selecionado, as setas movem 1% (Shift = 5%), + e − mudam o
+        tamanho e [ ] inclinam.
+      </p>
     </div>
   );
 }
