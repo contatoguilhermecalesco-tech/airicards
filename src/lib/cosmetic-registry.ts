@@ -48,6 +48,8 @@ export type DynamicCosmeticConfig = {
   /** nameplate: chapéu apoiado no topo ou moldura circular completa. */
   mode?: "hat" | "ring";
   hatFit?: HatFit;
+  /** nameplate (chapéu): aro Medalhão em volta do avatar. Sem valor = ligado na cor do adereço. */
+  medal?: { off?: boolean; color?: string; intensity?: number };
   ringScale?: number;
   aura?: {
     ring: string;

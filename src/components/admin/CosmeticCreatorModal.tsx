@@ -36,7 +36,7 @@ import {
   type OverlayKind,
   type AuraSpeed,
 } from "@/lib/cosmetic-registry";
-import { AvatarCrown, type CrownArt, type HatFit } from "@/components/profile/AvatarCrown";
+import { AvatarCrown, medalFromConfig, type CrownArt, type HatFit, type HatIdle } from "@/components/profile/AvatarCrown";
 import { AuraRing } from "@/components/AuraRing";
 import type { AuraKind } from "@/lib/aura";
 import { DynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
@@ -172,6 +172,11 @@ export function CosmeticCreatorModal({
   const [offsetX, setOffsetX] = useState(hatFit0?.offsetX ?? 0);
   const [rotate, setRotate] = useState(hatFit0?.rotate ?? 0);
   const [flip, setFlip] = useState(hatFit0?.flip ?? false);
+  const [idle, setIdle] = useState<HatIdle | "">(hatFit0?.idle ?? "");
+  const [medalOn, setMedalOn] = useState(!c0.medal?.off);
+  /** "" = acompanha a cor do adereço */
+  const [medalColor, setMedalColor] = useState(c0.medal?.color ?? "");
+  const [medalIntensity, setMedalIntensity] = useState(c0.medal?.intensity ?? 1);
   const [ringScale, setRingScale] = useState(c0.ringScale ?? 1.78);
 
   const [auraSecondary, setAuraSecondary] = useState(c0.aura?.secondary ?? "#f0abfc");
@@ -294,6 +299,7 @@ export function CosmeticCreatorModal({
         ...(Math.abs(offsetX) > 0.0001 ? { offsetX: round3(offsetX) } : { offsetX: undefined }),
         ...(Math.abs(rotate) > 0.01 ? { rotate: Math.round(rotate * 10) / 10 } : { rotate: undefined }),
         ...(flip ? { flip: true } : { flip: undefined }),
+        ...(idle ? { idle } : { idle: undefined }),
       }
     : null;
 
@@ -316,7 +322,14 @@ export function CosmeticCreatorModal({
       case "nameplate":
         return mode === "ring"
           ? { ...base, mode, ringScale }
-          : { ...base, mode, hatFit: hatFit ?? undefined };
+          : {
+              ...base,
+              mode,
+              hatFit: hatFit ?? undefined,
+              medal: medalOn
+                ? { color: medalColor || undefined, intensity: Math.round(medalIntensity * 100) / 100 }
+                : { off: true },
+            };
       case "decoration":
         return {
           ...base,
@@ -627,6 +640,19 @@ export function CosmeticCreatorModal({
                           onFlip={() => setFlip((v) => !v)}
                           onNudge={nudgeHat}
                           onReset={resetHat}
+                        />
+                      ) : null}
+                      {mode === "hat" ? <IdleControls value={idle} onChange={setIdle} /> : null}
+                      {mode === "hat" ? (
+                        <MedalControls
+                          on={medalOn}
+                          color={medalColor || accent}
+                          followsAccent={!medalColor}
+                          intensity={medalIntensity}
+                          onToggle={() => setMedalOn((v) => !v)}
+                          onColor={setMedalColor}
+                          onFollowAccent={() => setMedalColor("")}
+                          onIntensity={setMedalIntensity}
                         />
                       ) : (
                         <Slider
@@ -1083,7 +1109,7 @@ export function Preview({
       ? mode === "ring"
         ? { art, glow, accent, ring: art, ringScale: config.ringScale }
         : config.hatFit
-          ? { art, glow, accent, hat: config.hatFit }
+          ? { art, glow, accent, hat: config.hatFit, medal: medalFromConfig(config.medal, accent) }
           : null
       : null;
     return (
@@ -1708,6 +1734,129 @@ function HatControls({
         Dica: clique no avatar grande e arraste. Com ele selecionado, as setas movem 1% (Shift = 5%), + e − mudam o
         tamanho e [ ] inclinam.
       </p>
+    </div>
+  );
+}
+
+/* ----------------------------- Aro Medalhão ----------------------------- */
+
+function IdleControls({ value, onChange }: { value: HatIdle | ""; onChange: (v: HatIdle | "") => void }) {
+  const options: { v: HatIdle | ""; label: string; hint: string }[] = [
+    { v: "", label: "Parado", hint: "sem movimento" },
+    { v: "sway", label: "Balanço", hint: "gira de leve no ponto de apoio" },
+    { v: "float", label: "Flutuar", hint: "sobe e desce devagar" },
+  ];
+  const current = options.find((o) => o.v === value) ?? options[0];
+  return (
+    <div className="space-y-2 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
+      <span className={LBL}>Animação do adereço</span>
+      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Animação do adereço">
+        {options.map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            role="radio"
+            aria-checked={value === o.v}
+            onClick={() => onChange(o.v)}
+            className={`rounded-full border px-3 py-1 text-[11px] transition ${
+              value === o.v
+                ? "border-primary/50 bg-primary/15 text-primary"
+                : "border-white/10 text-foreground/60 hover:text-foreground"
+            }`}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-[10.5px] text-foreground/45">
+        {current.hint}. Aparece em todo lugar onde o adereço é usado.
+      </p>
+    </div>
+  );
+}
+
+function MedalControls({
+  on,
+  color,
+  followsAccent,
+  intensity,
+  onToggle,
+  onColor,
+  onFollowAccent,
+  onIntensity,
+}: {
+  on: boolean;
+  color: string;
+  followsAccent: boolean;
+  intensity: number;
+  onToggle: () => void;
+  onColor: (v: string) => void;
+  onFollowAccent: () => void;
+  onIntensity: (v: number) => void;
+}) {
+  const presets: { label: string; v: number }[] = [
+    { label: "Prata", v: 0 },
+    { label: "Suave", v: 0.45 },
+    { label: "Cor", v: 1 },
+    { label: "Brilhante", v: 1.4 },
+  ];
+  return (
+    <div className="space-y-2.5 rounded-2xl border border-white/10 bg-white/[0.02] p-3">
+      <div className="flex items-center justify-between gap-2">
+        <span className={LBL}>Aro do avatar (Medalhão)</span>
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          onClick={onToggle}
+          className={`relative h-5 w-9 rounded-full transition ${on ? "bg-emerald-500" : "bg-white/15"}`}
+          aria-label={on ? "Desligar aro" : "Ligar aro"}
+        >
+          <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`} />
+        </button>
+      </div>
+      {on ? (
+        <>
+          <ColorField label="Cor do aro" value={color} onChange={onColor} />
+          {!followsAccent && (
+            <button
+              type="button"
+              onClick={onFollowAccent}
+              className="text-[11px] text-primary underline-offset-2 hover:underline"
+            >
+              Usar a mesma cor do adereço
+            </button>
+          )}
+          <Slider
+            label="Intensidade da cor"
+            value={intensity}
+            min={0}
+            max={1.5}
+            step={0.05}
+            onChange={onIntensity}
+            format={(v) => (v === 0 ? "prata" : `${Math.round(v * 100)}%`)}
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {presets.map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => onIntensity(p.v)}
+                className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
+                  Math.abs(intensity - p.v) < 0.03
+                    ? "border-primary/50 bg-primary/15 text-primary"
+                    : "border-white/10 text-foreground/60 hover:text-foreground"
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+          <p className="text-[10.5px] text-foreground/45">0% = metal prata · 100% = cor plena · acima disso a cor ganha brilho.</p>
+        </>
+      ) : (
+        <p className="text-[10.5px] text-foreground/45">Sem aro: o avatar fica só com a foto e o adereço.</p>
+      )}
     </div>
   );
 }

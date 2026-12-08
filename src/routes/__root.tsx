@@ -28,7 +28,7 @@ import { useCurrentProfile, signOutProfile } from "../lib/profile";
 import { auraRingFromEquipped, auraProfileFromEquipped } from "../lib/aura";
 import { AuraRing } from "../components/AuraRing";
 import { getEquippedArt } from "../lib/shop-asset-overrides";
-import { getCrownArt, hatStyle } from "@/components/profile/AvatarCrown";
+import { AvatarMedal, getCrownArt, hatStyle } from "@/components/profile/AvatarCrown";
 import { SyncIndicator } from "../components/SyncIndicator";
 import { Toaster } from "@/components/ui/sonner";
 import "@/lib/presence";
@@ -780,7 +780,9 @@ function AuraAvatar({
   const badgeArt = getEquippedArt(wallet.equipped.badge);
   // Adereço de topo (ex.: toquinha de Natal) apoia no arco do avatar; só as
   // molduras circulares ficam centralizadas em volta dele.
-  const hat = getCrownArt(wallet.equipped.nameplate)?.hat;
+  const crown = getCrownArt(wallet.equipped.nameplate);
+  const hat = crown?.hat;
+  const medal = hat ? crown?.medal : null;
   return (
     <AuraRing size={size} profile={showAura ? profile : null}>
       <span
@@ -813,12 +815,13 @@ function AuraAvatar({
           )}
         </span>
 
+        {nameplateArt && hat && medal && <AvatarMedal size={inner} medal={medal} />}
         {nameplateArt && hat ? (
           <img
             src={nameplateArt}
             alt=""
             aria-hidden
-            className="pointer-events-none absolute z-10 block max-w-none object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
+            className="pointer-events-none absolute z-20 block max-w-none object-contain drop-shadow-[0_1px_3px_rgba(0,0,0,0.45)]"
             style={hatStyle(hat, inner)}
           />
         ) : nameplateArt ? (

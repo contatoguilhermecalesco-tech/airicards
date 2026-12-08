@@ -1061,6 +1061,18 @@
   animation: crown-float 5.5s ease-in-out infinite;
 }
 
+/* Animação parada dos adereços de topo (escolhida no Admin, por adereço).
+   Usa `rotate`/`translate` para somar ao transform do encaixe. Roda sempre,
+   como a aura e a coroa: o movimento é lento e pequeno. */
+@keyframes hat-idle-sway {
+  0%, 100% { rotate: -2.6deg; }
+  50%      { rotate: 2.6deg; }
+}
+@keyframes hat-idle-float {
+  0%, 100% { translate: 0 0; }
+  50%      { translate: 0 -5%; }
+}
+
 /* ---------- Cosméticos: chama de streak, selo inimigo, título, vitória ---------- */
 @keyframes emberRise {
   0% { transform: translateY(0) scale(1); opacity: 0; }

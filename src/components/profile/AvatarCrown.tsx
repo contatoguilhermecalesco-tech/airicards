@@ -41,6 +41,23 @@ export type HatFit = {
   rotate?: number;
   /** espelha a arte na horizontal */
   flip?: boolean;
+  /** animação parada: balanço (gira no ponto de apoio) ou flutuação lenta */
+  idle?: HatIdle;
+};
+
+export type HatIdle = "sway" | "float";
+
+const HAT_IDLE_ANIMATION: Record<HatIdle, string> = {
+  sway: "hat-idle-sway 3.6s ease-in-out infinite",
+  float: "hat-idle-float 4.2s ease-in-out infinite",
+};
+
+/** Aro metálico (Medalhão) em volta do avatar, tingido pela cor do adereço. */
+export type MedalStyle = {
+  /** cor do aro (#hex ou var(--x)) */
+  color: string;
+  /** 0 = prata neutra · 1 = cor plena · até 1.5 = cor + brilho forte */
+  intensity: number;
 };
 
 export type CrownArt = {
@@ -53,6 +70,8 @@ export type CrownArt = {
   ringScale?: number;
   /** adereço de topo (sem aro): onde a aba encosta na cabeça */
   hat?: HatFit;
+  /** aro Medalhão em volta do avatar (só para adereços de topo) */
+  medal?: MedalStyle | null;
 };
 
 /**
@@ -63,23 +82,32 @@ export type CrownArt = {
 export function hatStyle(
   hat: HatFit,
   size: number,
-): { width: number; left: string; top: string; transform?: string; transformOrigin?: string } {
+): {
+  width: number;
+  left: string;
+  top: string;
+  transform?: string;
+  transformOrigin?: string;
+  animation?: string;
+} {
   const width = (size * (hat.fit ?? 1)) / hat.brimWidth;
   const height = width * hat.aspect;
   const dx = -hat.anchorX * width + (hat.offsetX ?? 0) * size;
   const dy = ((hat.seat ?? 0.16) - 0.5) * size - hat.anchorY * height;
   const rotate = hat.rotate ?? 0;
   const transforms = [rotate ? `rotate(${rotate}deg)` : "", hat.flip ? "scaleX(-1)" : ""].filter(Boolean);
+  const idle = hat.idle ? HAT_IDLE_ANIMATION[hat.idle] : undefined;
   return {
     width,
     left: `calc(50% + ${dx.toFixed(2)}px)`,
     top: `calc(50% + ${dy.toFixed(2)}px)`,
-    ...(transforms.length
-      ? {
-          transform: transforms.join(" "),
-          transformOrigin: `${(hat.anchorX * 100).toFixed(2)}% ${(hat.anchorY * 100).toFixed(2)}%`,
-        }
+    ...(transforms.length ? { transform: transforms.join(" ") } : {}),
+    // A animação usa `rotate`/`translate` (propriedades próprias), que somam ao
+    // `transform` do encaixe sem apagá-lo, e gira no mesmo ponto de apoio.
+    ...(transforms.length || idle
+      ? { transformOrigin: `${(hat.anchorX * 100).toFixed(2)}% ${(hat.anchorY * 100).toFixed(2)}%` }
       : {}),
+    ...(idle ? { animation: idle } : {}),
   };
 }
 
@@ -91,6 +119,7 @@ export const CROWN_ART_BY_KEY: Record<string, CrownArt> = {
     // hat.png é 838×585; a aba felpuda vai de x=72 a 586 (centro em 329),
     // com o arco interno a y=390 no centro. O pompom fica à direita.
     hat: { aspect: 585 / 838, anchorX: 329 / 838, anchorY: 390 / 585, brimWidth: 514 / 838 },
+    medal: { color: "var(--christmas-red)", intensity: 1 },
   },
   "nameplate:coroa_guardia": {
     accent: "#c4a0ff",
@@ -153,6 +182,7 @@ function dynamicCrownArt(walletKey: string): CrownArt | undefined {
     accent,
     glow,
     hat: dyn.config.hatFit ?? { aspect: 0.75, anchorX: 0.5, anchorY: 0.9, brimWidth: 0.9 },
+    medal: medalFromConfig(dyn.config.medal, accent),
   };
 }
 
@@ -214,14 +244,17 @@ export function AvatarCrown({ crown, size = 112 }: { crown: CrownArt; size?: num
   if (crown.hat) {
     const pos = hatStyle(crown.hat, size);
     return (
-      <img
-        src={crown.art}
-        alt=""
-        aria-hidden
-        loading="lazy"
-        className="pointer-events-none absolute z-20 block max-w-none object-contain"
-        style={{ ...pos, filter: `drop-shadow(0 4px 10px ${crown.glow})` }}
-      />
+      <>
+        {crown.medal && <AvatarMedal size={size} medal={crown.medal} />}
+        <img
+          src={crown.art}
+          alt=""
+          aria-hidden
+          loading="lazy"
+          className="pointer-events-none absolute z-20 block max-w-none object-contain"
+          style={{ ...pos, filter: `drop-shadow(0 4px 10px ${crown.glow})` }}
+        />
+      </>
     );
   }
   return (
@@ -264,4 +297,57 @@ export function getRingScaleForArt(art: string | undefined | null): number {
     if (crown.ring === art) return crown.ringScale ?? DEFAULT_RING_SCALE;
   }
   return DEFAULT_RING_SCALE;
+}
+
+/* ------------------------------ Medalhão ------------------------------ */
+
+/** Config salva no adereço → estilo do aro (null = sem aro). */
+export function medalFromConfig(
+  cfg: { off?: boolean; color?: string; intensity?: number } | undefined,
+  accent: string,
+): MedalStyle | null {
+  if (cfg?.off) return null;
+  return { color: cfg?.color || accent, intensity: typeof cfg?.intensity === "number" ? cfg.intensity : 1 };
+}
+
+/**
+ * Aro metálico em volta do avatar. Fica centralizado no contêiner do avatar,
+ * com um furo do tamanho da foto (não cobre o rosto).
+ */
+export function AvatarMedal({ size, medal }: { size: number; medal: MedalStyle }) {
+  const t = Math.max(0, Math.min(1.5, medal.intensity));
+  const mix = Math.round(Math.min(1, t) * 100);
+  const tint = `color-mix(in oklab, ${medal.color} ${mix}%, #a7adb8)`;
+  const band = Math.max(2, size * 0.075);
+  const outer = size + band * 2;
+  const hole = size / 2 - 0.5;
+  const line = Math.max(0.75, size * 0.012);
+  const edge = outer / 2;
+  const glow = t > 0 ? Math.max(2, size * 0.09 * t) : 0;
+  const glowColor = `color-mix(in oklab, ${medal.color} ${Math.round(Math.min(1, t) * 70)}%, transparent)`;
+  return (
+    <div
+      aria-hidden
+      className="pointer-events-none absolute left-1/2 top-1/2 z-[15] -translate-x-1/2 -translate-y-1/2"
+      style={{
+        width: outer,
+        height: outer,
+        filter: `${glow ? `drop-shadow(0 0 ${glow.toFixed(1)}px ${glowColor}) ` : ""}drop-shadow(0 ${(size * 0.04).toFixed(1)}px ${(size * 0.07).toFixed(1)}px rgba(0,0,0,0.5))`,
+      }}
+    >
+      <div
+        className="h-full w-full rounded-full"
+        style={{
+          background: [
+            // linha escura na borda interna e na externa (profundidade)
+            `radial-gradient(circle closest-side, transparent ${hole}px, rgba(0,0,0,0.6) ${hole}px, rgba(0,0,0,0.6) ${hole + line}px, transparent ${hole + line + 0.5}px, transparent ${edge - line - 0.5}px, rgba(0,0,0,0.5) ${edge - line}px)`,
+            // metal: brilhos e sombras girando em volta, tingidos pela cor
+            `conic-gradient(from 210deg, ${tint}, #ffffffcc, ${tint} 22%, #00000099 38%, ${tint} 52%, #ffffffaa 68%, ${tint} 82%, #00000080 92%, ${tint})`,
+          ].join(", "),
+          WebkitMask: `radial-gradient(circle closest-side, transparent ${hole}px, #000 ${hole + 0.75}px)`,
+          mask: `radial-gradient(circle closest-side, transparent ${hole}px, #000 ${hole + 0.75}px)`,
+        }}
+      />
+    </div>
+  );
 }
