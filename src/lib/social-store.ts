@@ -95,7 +95,16 @@ export function currentWeekKey(now = new Date()): string {
 // Tipos
 // ============================================================
 
-export type DuelCardSnapshot = { id: string; front: string; back: string; category?: string };
+export type DuelCardSnapshot = {
+  id: string;
+  front: string;
+  back: string;
+  category?: string;
+  /** Duelo v2: 4 alternativas (a certa + 3), na mesma ordem para os dois. */
+  options?: string[];
+  /** Duelo v2: de quem é o deck desta carta. */
+  owner?: string;
+};
 
 export type Duel = {
   id: string;
@@ -113,6 +122,16 @@ export type Duel = {
   remindedAt: string | null;
   createdAt: string;
   completedAt: string | null;
+  /** 1 = antigo (Acertei/Errei); 2 = múltipla escolha corrigida no banco. */
+  format: number;
+  /** v2: "awaiting_deck" enquanto o rival não escolheu o deck dele. */
+  phase: "awaiting_deck" | "ready";
+  secondsPerCard: number;
+  opponentDeckName: string | null;
+  /** Revanche: fora do placar semanal. */
+  isFriendly: boolean;
+  /** Quem já terminou (o resultado do rival fica escondido até você jogar). */
+  finishedBy: string[];
 };
 
 /** Prazo da rodada (horas) e antecedência do lembrete. */
@@ -128,7 +147,18 @@ export type DuelResult = {
   timeMs: number;
   accuracy: number;
   completedAt: string;
+  score: number;
+  bestCombo: number;
+  finished: boolean;
+  openIndex: number | null;
+  answers: DuelAnswer[];
 };
+
+/** v2: uma resposta (choice = texto escolhido; null = tempo esgotado). */
+export type DuelAnswer = { choice: string | null; ms: number };
+
+export const DUEL_V2_CARDS = 10;
+export const DUEL_V2_PER_DECK = 5;
 
 export type CardGift = {
   id: string;
@@ -237,6 +267,12 @@ function mapDuel(row: any): Duel {
     remindedAt: row.reminded_at ?? null,
     createdAt: row.created_at,
     completedAt: row.completed_at,
+    format: Number(row.format ?? 1),
+    phase: row.phase === "awaiting_deck" ? "awaiting_deck" : "ready",
+    secondsPerCard: Number(row.seconds_per_card ?? 10),
+    opponentDeckName: row.opponent_deck_name ?? null,
+    isFriendly: !!row.is_friendly,
+    finishedBy: (row.finished_by ?? []) as string[],
   };
 }
 function mapResult(row: any): DuelResult {
@@ -249,6 +285,11 @@ function mapResult(row: any): DuelResult {
     timeMs: row.time_ms,
     accuracy: Number(row.accuracy),
     completedAt: row.completed_at,
+    score: Number(row.score ?? 0),
+    bestCombo: Number(row.best_combo ?? 0),
+    finished: row.finished !== false,
+    openIndex: row.open_index ?? null,
+    answers: (row.answers ?? []) as DuelAnswer[],
   };
 }
 function mapGift(row: any): CardGift {
@@ -370,8 +411,32 @@ export function useSocialSync() {
 export function useWeeklyDuel(meId: string | undefined, oppId: string | null | undefined): Duel | null {
   return useSocial((s) =>
     meId && oppId
-      ? (s.duels.find((d) => d.weekKey === currentWeekKey() && isDuelBetween(d, meId, oppId)) ?? null)
+      ? (s.duels.find(
+          (d) => !d.isFriendly && d.weekKey === currentWeekKey() && isDuelBetween(d, meId, oppId),
+        ) ?? null)
       : null,
+  );
+}
+
+/** Um duelo pelo id (dos 30 mais recentes carregados). */
+export function useDuelById(id: string | undefined): Duel | null {
+  return useSocial((s) => (id ? (s.duels.find((d) => d.id === id) ?? null) : null));
+}
+
+/** Revanche (amistoso) em aberto entre a dupla. */
+export function useFriendlyDuel(meId: string | undefined, oppId: string | null | undefined): Duel | null {
+  return useSocial((s) =>
+    meId && oppId
+      ? (s.duels.find((d) => d.isFriendly && d.status === "active" && isDuelBetween(d, meId, oppId)) ?? null)
+      : null,
+  );
+}
+
+/** O perfil já terminou a rodada deste duelo? (funciona mesmo com o resultado escondido) */
+export function hasFinished(d: Duel, profileId: string, results: DuelResult[]): boolean {
+  return (
+    d.finishedBy.includes(profileId) ||
+    results.some((r) => r.duelId === d.id && r.profileId === profileId && r.finished)
   );
 }
 /**
@@ -399,7 +464,7 @@ export function useDuelScore(meId: string | undefined, oppId: string | null | un
     let opp = 0;
     if (!meId || !oppId) return { me, opp };
     for (const d of s.duels) {
-      if (!isDuelBetween(d, meId, oppId)) continue;
+      if (d.isFriendly || !isDuelBetween(d, meId, oppId)) continue;
       if (d.winner === meId) me++;
       else if (d.winner === oppId) opp++;
       if (d.forfeitBy === meId) me--;
@@ -531,6 +596,209 @@ export async function submitDuelResult(
   }
 }
 
+
+// ============================================================
+// DUELO v2 — deck misto, múltipla escolha, uma tentativa só
+// ============================================================
+
+function shuffled<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+const norm = (t: string) => t.trim().toLowerCase();
+
+/**
+ * Sorteia até n cartas do deck e monta 4 alternativas para cada uma.
+ * As erradas vêm de outras cartas do mesmo deck (sem repetir a certa).
+ */
+export function buildDuelHalf(
+  owner: string,
+  deckCards: DuelCardSnapshot[],
+  n: number,
+  avoidFronts: Set<string> = new Set(),
+): DuelCardSnapshot[] {
+  const unique = new Map<string, DuelCardSnapshot>();
+  for (const c of deckCards) {
+    if (!c.front?.trim() || !c.back?.trim()) continue;
+    const k = norm(c.front);
+    if (avoidFronts.has(k) || unique.has(k)) continue;
+    unique.set(k, c);
+  }
+  const pool = [...unique.values()];
+  const picked = shuffled(pool).slice(0, n);
+  const backs = Array.from(new Set(deckCards.map((c) => c.back?.trim()).filter(Boolean) as string[]));
+  return picked.map((c) => {
+    const wrong = shuffled(backs.filter((b) => norm(b) !== norm(c.back))).slice(0, 3);
+    return {
+      id: c.id,
+      front: c.front,
+      back: c.back.trim(),
+      category: c.category,
+      owner,
+      options: shuffled([c.back.trim(), ...wrong]),
+    };
+  });
+}
+
+/** Quantas cartas com verso distinto o deck tem (precisa de 4 para ter alternativas). */
+export function duelEligibleCount(deckCards: { front: string; back: string }[]): number {
+  const backs = new Set(deckCards.map((c) => norm(c.back ?? "")).filter(Boolean));
+  return backs.size;
+}
+
+/** Cria o desafio: metade das cartas vem do meu deck; o rival escolhe a outra metade. */
+export async function createDuelV2(
+  createdBy: ProfileId,
+  opponent: ProfileId,
+  deck: { id: string; name: string },
+  deckCards: DuelCardSnapshot[],
+  opts: { friendly?: boolean } = {},
+): Promise<{ duel: Duel | null; error?: string }> {
+  const half = buildDuelHalf(createdBy, deckCards, DUEL_V2_PER_DECK);
+  if (half.length < 3) return { duel: null, error: "O deck precisa de pelo menos 4 cartas diferentes." };
+  const { data, error } = await (supabase as any)
+    .from("duels")
+    .insert({
+      week_key: currentWeekKey(),
+      deck_name: deck.name,
+      deck_source_id: deck.id,
+      cards_snapshot: half,
+      created_by: createdBy,
+      opponent,
+      status: "active",
+      format: 2,
+      phase: "awaiting_deck",
+      seconds_per_card: 10,
+      is_friendly: !!opts.friendly,
+      expires_at: new Date(Date.now() + DUEL_WINDOW_HOURS * 3600_000).toISOString(),
+    })
+    .select()
+    .single();
+  if (error) {
+    console.error("createDuelV2", error);
+    if (error.code === "23505") return { duel: null, error: "Já existe um duelo desta semana com esse rival." };
+    if (error.code === "42703" || error.code === "PGRST204")
+      return { duel: null, error: "Falta aplicar a migração do Duelo v2 no Lovable." };
+    return { duel: null, error: "Não foi possível criar o duelo." };
+  }
+  await fetchAll().catch(() => {});
+  return { duel: mapDuel(data) };
+}
+
+/** O desafiado escolhe o deck dele: completa as cartas e o duelo começa. */
+export async function addOpponentDeck(
+  duel: Duel,
+  deck: { id: string; name: string },
+  deckCards: DuelCardSnapshot[],
+): Promise<{ ok: boolean; error?: string }> {
+  const avoid = new Set(duel.cardsSnapshot.map((c) => norm(c.front)));
+  const half = buildDuelHalf(duel.opponent, deckCards, DUEL_V2_PER_DECK, avoid);
+  if (half.length < 3) return { ok: false, error: "O deck precisa de pelo menos 4 cartas diferentes." };
+  const merged = shuffled([...duel.cardsSnapshot, ...half]);
+  const { data, error } = await (supabase as any)
+    .from("duels")
+    .update({
+      cards_snapshot: merged,
+      opponent_deck_name: deck.name,
+      phase: "ready",
+      expires_at: new Date(Date.now() + DUEL_WINDOW_HOURS * 3600_000).toISOString(),
+    })
+    .eq("id", duel.id)
+    .eq("phase", "awaiting_deck")
+    .select("id");
+  if (error || !data?.length) {
+    console.error("addOpponentDeck", error);
+    return { ok: false, error: "Não foi possível completar o duelo." };
+  }
+  await fetchAll().catch(() => {});
+  return { ok: true };
+}
+
+/** Começa (ou retoma) minha rodada. A carta que estava aberta ao sair conta como erro. */
+export async function startDuelRun(duel: Duel, me: ProfileId): Promise<DuelResult | null> {
+  const anySb = supabase as any;
+  const { data: existing } = await anySb
+    .from("duel_results")
+    .select("*")
+    .eq("duel_id", duel.id)
+    .eq("profile_id", me)
+    .maybeSingle();
+  if (existing) {
+    let row = mapResult(existing);
+    if (!row.finished && row.openIndex !== null && row.openIndex === row.answers.length) {
+      row = (await saveDuelAnswers(duel, row, [...row.answers, { choice: null, ms: duel.secondsPerCard * 1000 }])) ?? row;
+    }
+    return row;
+  }
+  const { data, error } = await anySb
+    .from("duel_results")
+    .insert({ duel_id: duel.id, profile_id: me, answers: [], finished: false, total: duel.cardsSnapshot.length })
+    .select()
+    .single();
+  if (error) {
+    console.error("startDuelRun", error);
+    return null;
+  }
+  return mapResult(data);
+}
+
+/** Marca a carta i como aberta (se sair do app agora, ela conta como erro). */
+export async function markDuelCardOpen(row: DuelResult, index: number): Promise<void> {
+  await (supabase as any).from("duel_results").update({ open_index: index }).eq("id", row.id).eq("finished", false);
+}
+
+/** Grava as respostas; o banco recalcula pontos e decide o vencedor. */
+export async function saveDuelAnswers(
+  duel: Duel,
+  row: DuelResult,
+  answers: DuelAnswer[],
+): Promise<DuelResult | null> {
+  const anySb = supabase as any;
+  const { data, error } = await anySb
+    .from("duel_results")
+    .update({ answers, open_index: null })
+    .eq("id", row.id)
+    .select()
+    .single();
+  if (error) {
+    console.error("saveDuelAnswers", error);
+    return null;
+  }
+  const next = mapResult(data);
+  if (next.finished) {
+    trackDuelWin();
+    // Se fui eu que fechei o duelo, publico a vitória no feed.
+    const { data: d } = await anySb.from("duels").select("*").eq("id", duel.id).maybeSingle();
+    if (d && d.status === "completed" && d.winner && !d.is_friendly) {
+      const { data: rows } = await anySb.from("duel_results").select("*").eq("duel_id", duel.id);
+      const all: DuelResult[] = (rows ?? []).map(mapResult);
+      const w = all.find((r) => r.profileId === d.winner);
+      const l = all.find((r) => r.profileId !== d.winner);
+      await emitActivity(d.winner, "duel_won", {
+        weekKey: d.week_key,
+        deckName: d.deck_name,
+        accuracy: w?.accuracy ?? 0,
+        opponentAccuracy: l?.accuracy ?? 0,
+        score: w?.score ?? 0,
+        opponentScore: l?.score ?? 0,
+      });
+    }
+    await fetchAll().catch(() => {});
+  }
+  return next;
+}
+
+/** Pontos de uma resposta (mesma regra do banco, para mostrar na hora). */
+export function duelAnswerPoints(hit: boolean, ms: number, limitMs: number, combo: number): number {
+  if (!hit) return 0;
+  const t = Math.min(Math.max(ms, 0), limitMs);
+  return 100 + Math.floor((50 * (limitMs - t)) / limitMs) + (combo >= 3 ? 25 : 0);
+}
 
 // ============================================================
 // PRESENTES
@@ -730,7 +998,23 @@ export async function runDuelMaintenance(): Promise<void> {
 
 async function resolveExpiredDuel(d: Duel, results: DuelResult[]): Promise<void> {
   const anySb = supabase as any;
-  const played = new Set(results.map((r) => r.profileId));
+  // Revanche ou rival que nunca escolheu o deck: só encerra, sem WO no placar.
+  if (d.isFriendly || d.phase === "awaiting_deck") {
+    await anySb
+      .from("duels")
+      .update({
+        status: "completed",
+        winner: null,
+        forfeit_by: d.phase === "awaiting_deck" && !d.isFriendly ? d.opponent : null,
+        completed_at: new Date().toISOString(),
+      })
+      .eq("id", d.id)
+      .eq("status", "active");
+    return;
+  }
+  const played = new Set(
+    [d.createdBy, d.opponent].filter((p) => hasFinished(d, p, results)),
+  );
   const creator = d.createdBy;
   const opponent = d.opponent;
   const cPlayed = played.has(creator);
@@ -793,7 +1077,10 @@ async function resolveExpiredDuel(d: Duel, results: DuelResult[]): Promise<void>
 
 async function sendDuelReminder(d: Duel, results: DuelResult[]): Promise<void> {
   const anySb = supabase as any;
-  const played = new Set(results.map((r) => r.profileId));
+  if (d.isFriendly || d.phase === "awaiting_deck") return;
+  const played = new Set(
+    [d.createdBy, d.opponent].filter((p) => hasFinished(d, p, results)),
+  );
   const missing: ProfileId[] = [d.createdBy, d.opponent].filter((p) => !played.has(p));
   if (missing.length === 0) return;
 

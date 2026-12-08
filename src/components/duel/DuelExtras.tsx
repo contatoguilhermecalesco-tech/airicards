@@ -4,7 +4,7 @@ import { Crown, Coins, Mail, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { earn, spend, useWallet } from "@/lib/wallet-store";
-import { currentWeekKey, profileMeta, useDuelHistory, useDuelResults, useRival, useWeeklyDuel, type ProfileId } from "@/lib/social-store";
+import { currentWeekKey, hasFinished, profileMeta, useDuelHistory, useDuelResults, useRival, useWeeklyDuel, type ProfileId } from "@/lib/social-store";
 import { BET_MAX, BET_MIN, SECRET_CARD_REWARD, betPayout, headToHead, isValidBet, resolveDuelMood, type BetRow, type DuelMood } from "@/lib/duel-extras-rules";
 import champion from "@/assets/airi-emotes/airi-duel-champion.png";
 import crying from "@/assets/airi-emotes/airi-duel-crying.png";
@@ -23,7 +23,7 @@ const MOODS: Record<Exclude<DuelMood, null>, { src: string; line: (opp: string) 
 export function DuelHallOfFame({ meId }: { meId: ProfileId }) {
   const oppId = useRival(meId) ?? meId;
   const opp = profileMeta(oppId);
-  const history = useDuelHistory(meId, oppId);
+  const history = useDuelHistory(meId, oppId).filter((d) => !d.isFriendly);
   const active = useWeeklyDuel(meId, oppId);
   const results = useDuelResults(active?.status === "active" ? active.id : undefined);
   const h2h = headToHead(history as any);
@@ -31,8 +31,8 @@ export function DuelHallOfFame({ meId }: { meId: ProfileId }) {
   const mood = resolveDuelMood({
     me: meId,
     hasActive: active?.status === "active",
-    activeIPlayed: results.some((r) => r.profileId === meId),
-    activeOppPlayed: results.some((r) => r.profileId === oppId),
+    activeIPlayed: !!active && hasFinished(active, meId, results),
+    activeOppPlayed: !!active && hasFinished(active, oppId, results),
     lastWinner: last?.winner as ProfileId | null,
   });
   const beltHolder = last?.winner as ProfileId | null | undefined;
