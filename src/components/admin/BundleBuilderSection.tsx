@@ -2,8 +2,15 @@
 // Cria um item de kind='bundle' que agrupa cosméticos/power-ups/packs existentes.
 // Também controla a Vitrine da Loja (1 bundle em destaque por vez).
 import { useEffect, useMemo, useState } from "react";
+import { useServerFn } from "@tanstack/react-start";
 import {
+  AlertTriangle,
+  Calendar,
   Check,
+  Copy,
+  ExternalLink,
+  MoreHorizontal,
+  Users,
   ChevronDown,
   ChevronUp,
   Crown,
@@ -56,6 +63,8 @@ import {
 } from "@/lib/featured-slots";
 import { BundleVitrineEditor } from "./BundleVitrineEditor";
 import { CosmeticCreatorModal } from "./CosmeticCreatorModal";
+import { adminBundleOwnersFn } from "@/lib/admin-bundles.functions";
+import { PROFILES } from "@/lib/profile";
 import { ChromaManagerModal } from "./ChromaManagerModal";
 
 const ICON_CHOICES = [
@@ -126,12 +135,6 @@ export function BundleBuilderSection() {
   }
 
   async function remove(b: ShopItem) {
-    if (
-      !confirm(
-        `Excluir bundle "${b.name}"?\n\nOs itens dentro não são apagados — só o pacote.`,
-      )
-    )
-      return;
     setBusy(b.id);
     try {
       // If featured, remove the slot too
@@ -178,13 +181,139 @@ export function BundleBuilderSection() {
     }
   }
 
+  const ownersFn = useServerFn(adminBundleOwnersFn);
+  const [owners, setOwners] = useState<Record<string, string[]> | null>(null);
+  const [q, setQ] = useState("");
+  const [filter, setFilter] = useState<"all" | "active" | "inactive" | "issues">("all");
+  const [sort, setSort] = useState<"order" | "name" | "price" | "items">("order");
+  const [menuFor, setMenuFor] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<ShopItem | null>(null);
+
+  useEffect(() => {
+    ownersFn()
+      .then(setOwners)
+      .catch(() => setOwners(null));
+  }, [ownersFn]);
+
+  useEffect(() => {
+    if (!menuFor) return;
+    const close = () => setMenuFor(null);
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [menuFor]);
+
+  const candidateById = useMemo(() => new Map(candidates.map((c) => [c.id, c])), [candidates]);
+
+  function splashOf(b: ShopItem): string | null {
+    const s = slotForBundle.get(b.id);
+    return (
+      payloadSplash(b.payload) ??
+      s?.splash_url ??
+      getShopAssetOverride(b.id)?.splash ??
+      getShopAssetOverride(b.id)?.art ??
+      null
+    );
+  }
+
+  /** Capas usadas por cada bundle: protege a capa de uma cópia ao editar o original. */
+  const splashUsers = useMemo(() => {
+    const m = new Map<string, string[]>();
+    for (const b of bundles) {
+      const s = payloadSplash(b.payload);
+      if (s) m.set(s, [...(m.get(s) ?? []), b.id]);
+    }
+    return m;
+  }, [bundles]);
+
+  function infoOf(b: ShopItem) {
+    const ids = bundleItemIds(b);
+    const present = ids.map((id) => candidateById.get(id)).filter((x): x is ShopItem => Boolean(x));
+    const value = present.reduce((sum, it) => sum + (it.price || 0), 0);
+    const discount = value > 0 && b.price > 0 && b.price < value ? Math.round((1 - b.price / value) * 100) : 0;
+    const issues: string[] = [];
+    if (b.price <= 0) issues.push("Preço 0 ✦");
+    if (!splashOf(b)) issues.push("Sem capa");
+    if (ids.length < 2) issues.push(ids.length === 0 ? "Sem itens" : "Só 1 item");
+    if (present.length < ids.length) issues.push(`${ids.length - present.length} item(ns) apagado(s)`);
+    if (value > 0 && b.price >= value) issues.push("Sem desconto");
+    return { ids, value, discount, issues };
+  }
+
+  const featuredBundle = useMemo(
+    () => bundles.find((b) => slotForBundle.has(b.id)) ?? null,
+    [bundles, slotForBundle],
+  );
+
+  const visible = useMemo(() => {
+    const term = q.trim().toLowerCase();
+    let list = bundles.filter((b) => b.id !== featuredBundle?.id);
+    if (term) list = list.filter((b) => `${b.name} ${b.description}`.toLowerCase().includes(term));
+    if (filter === "active") list = list.filter((b) => b.active);
+    if (filter === "inactive") list = list.filter((b) => !b.active);
+    if (filter === "issues") list = list.filter((b) => infoOf(b).issues.length > 0);
+    const sorted = [...list];
+    if (sort === "name") sorted.sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+    if (sort === "price") sorted.sort((a, b) => b.price - a.price);
+    if (sort === "items") sorted.sort((a, b) => bundleItemIds(b).length - bundleItemIds(a).length);
+    return sorted;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bundles, featuredBundle, q, filter, sort, candidateById, slots]);
+
+  const counts = useMemo(
+    () => ({
+      all: bundles.length - (featuredBundle ? 1 : 0),
+      active: bundles.filter((b) => b.active && b.id !== featuredBundle?.id).length,
+      inactive: bundles.filter((b) => !b.active && b.id !== featuredBundle?.id).length,
+      issues: bundles.filter((b) => b.id !== featuredBundle?.id && infoOf(b).issues.length > 0).length,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [bundles, featuredBundle, candidateById, slots],
+  );
+
+  async function duplicate(b: ShopItem) {
+    setBusy(b.id);
+    setErr(null);
+    try {
+      await createShopBundle({
+        id: `bundle-${slug(b.name)}-${Date.now().toString(36)}`,
+        name: `${b.name} (cópia)`,
+        description: b.description,
+        price: b.price,
+        items: bundleItemIds(b),
+        icon: b.icon,
+        accent: b.accent,
+        sort_order: b.sort_order,
+        rarity: typeof b.payload?.rarity === "string" ? b.payload.rarity : null,
+        active: false,
+        splash_url: payloadSplash(b.payload),
+      });
+      await reload();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  function previewInShop(b: ShopItem) {
+    window.open(`/shop?b=${encodeURIComponent(b.id)}`, "_blank", "noopener");
+  }
+
+  function ownersLabel(id: string) {
+    if (!owners) return null;
+    const list = owners[id] ?? [];
+    if (list.length === 0) return "ninguém tem";
+    const names = list.map((p) => PROFILES.find((x) => x.id === p)?.name ?? p);
+    return `${list.length === 1 ? "1 pessoa tem" : `${list.length} pessoas têm`} (${names.join(", ")})`;
+  }
+
   return (
     <section className="ios-card rounded-3xl p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
           <h3 className="text-sm font-semibold text-foreground">Bundles &amp; Vitrine</h3>
           <p className="mt-0.5 text-[11.5px] text-foreground/50">
-            Pacotes estilo Riot — ative na loja, destaque na vitrine e configure splash art.
+            {bundles.length} bundles · {bundles.filter((b) => b.active).length} ativos na loja
           </p>
         </div>
         <button
@@ -194,19 +323,6 @@ export function BundleBuilderSection() {
           <Plus className="h-3.5 w-3.5" strokeWidth={2.5} />
           Novo bundle
         </button>
-      </div>
-
-      {/* Image specs hint */}
-      <div className="mb-3 flex gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3 text-[11.5px] text-foreground/70">
-        <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" strokeWidth={2.5} />
-        <div className="leading-relaxed">
-          <strong className="text-foreground">Vitrine:</strong>{" "}
-          <span>apenas 1 bundle em destaque. Splash </span>
-          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10.5px]">2400 × 1200</span>
-          <span> · Art </span>
-          <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[10.5px]">1024 × 1024</span>
-          <span>. Personagem à direita, zona segura de texto à esquerda.</span>
-        </div>
       </div>
 
       {err && (
@@ -225,119 +341,231 @@ export function BundleBuilderSection() {
           </p>
         </div>
       ) : (
-        <ul className="space-y-2">
-          {bundles.map((b) => {
-            const ids = bundleItemIds(b);
-            const featuredSlot = slotForBundle.get(b.id);
-            const isFeatured = Boolean(featuredSlot);
-            const rarity = RARITY_META[(featuredSlot?.rarity_override as Rarity | undefined) ?? rarityOfItem(b)];
-            const splashUrl =
-              payloadSplash(b.payload) ??
-              featuredSlot?.splash_url ??
-              getShopAssetOverride(b.id)?.splash ??
-              getShopAssetOverride(b.id)?.art;
-            return (
-              <li
-                key={b.id}
-                className={`rounded-2xl border p-2.5 transition ${
-                  isFeatured
-                    ? "border-amber-400/40 bg-amber-500/[0.05]"
-                    : "border-white/10 bg-white/[0.03]"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <div
-                    className="relative h-20 w-32 shrink-0 overflow-hidden rounded-xl border border-white/10 sm:h-24 sm:w-40"
-                    style={{ background: rarity.gradient }}
-                  >
-                    {splashUrl ? (
-                      <img src={splashUrl} alt="" className="h-full w-full object-cover" />
-                    ) : (
-                      <span className="grid h-full w-full place-items-center text-white/70">
-                        <ImageIcon className="h-4 w-4" strokeWidth={2} />
-                      </span>
-                    )}
-                  </div>
+        <>
+          {/* ===== Vitrine (destaque) ===== */}
+          {featuredBundle ? (
+            <VitrineHero
+              bundle={featuredBundle}
+              slot={slotForBundle.get(featuredBundle.id)!}
+              splash={splashOf(featuredBundle)}
+              info={infoOf(featuredBundle)}
+              owners={ownersLabel(featuredBundle.id)}
+              busy={busy === featuredBundle.id}
+              onEditVitrine={() =>
+                setVitrineFor({ bundle: featuredBundle, slot: slotForBundle.get(featuredBundle.id)! })
+              }
+              onEditBundle={() => setEditing(featuredBundle)}
+              onPreview={() => previewInShop(featuredBundle)}
+              onUnfeature={() => void unfeature(featuredBundle)}
+              onToggleActive={() => void toggleActive(featuredBundle)}
+            />
+          ) : (
+            <div className="mb-3 flex items-center gap-3 rounded-2xl border border-dashed border-amber-400/30 bg-amber-500/[0.04] p-4">
+              <Star className="h-5 w-5 shrink-0 text-amber-300" strokeWidth={2.25} />
+              <p className="text-xs text-foreground/70">
+                <strong className="text-foreground">Vitrine vazia.</strong> Escolha um bundle na lista abaixo (menu ⋯ →
+                Destacar na vitrine).
+              </p>
+            </div>
+          )}
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <p className="truncate text-[13px] font-semibold">{b.name}</p>
-                      {isFeatured && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-500/20 px-1.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-amber-200">
-                          <Star className="h-2.5 w-2.5" strokeWidth={2.75} />
-                          Vitrine
+          {/* ===== Filtros ===== */}
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <div className="relative min-w-[180px] flex-1">
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-foreground/40" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Buscar bundle"
+                className="w-full rounded-xl border border-white/10 bg-white/[0.03] py-1.5 pl-8 pr-3 text-xs outline-none focus:border-primary/50"
+              />
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {(
+                [
+                  ["all", "Todos"],
+                  ["active", "Ativos"],
+                  ["inactive", "Inativos"],
+                  ["issues", "Com aviso"],
+                ] as const
+              ).map(([k, l]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setFilter(k)}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
+                    filter === k
+                      ? "border-primary/50 bg-primary/15 text-primary"
+                      : "border-white/10 text-foreground/60 hover:text-foreground"
+                  }`}
+                >
+                  {l} <span className="opacity-60">{counts[k]}</span>
+                </button>
+              ))}
+            </div>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as typeof sort)}
+              className="rounded-xl border border-white/10 bg-white/[0.03] px-2 py-1.5 text-[11px] outline-none"
+              aria-label="Ordenar"
+            >
+              <option value="order">Ordem da loja</option>
+              <option value="name">Nome</option>
+              <option value="price">Maior preço</option>
+              <option value="items">Mais itens</option>
+            </select>
+          </div>
+
+          {/* ===== Lista compacta ===== */}
+          {visible.length === 0 ? (
+            <p className="py-6 text-center text-xs text-foreground/50">Nenhum bundle com esse filtro.</p>
+          ) : (
+            <ul className="divide-y divide-white/5 overflow-visible rounded-2xl border border-white/10 bg-white/[0.02]">
+              {visible.map((b) => {
+                const info = infoOf(b);
+                const splash = splashOf(b);
+                const rarity = RARITY_META[rarityOfItem(b)];
+                const ownerText = ownersLabel(b.id);
+                return (
+                  <li key={b.id} className="flex items-center gap-3 px-2.5 py-2">
+                    <button
+                      type="button"
+                      onClick={() => setEditing(b)}
+                      className="relative h-11 w-20 shrink-0 overflow-hidden rounded-lg border border-white/10"
+                      style={{ background: rarity.gradient }}
+                      title="Editar bundle"
+                    >
+                      {splash ? (
+                        <img src={splash} alt="" className="h-full w-full object-cover" loading="lazy" />
+                      ) : (
+                        <span className="grid h-full w-full place-items-center text-white/70">
+                          <ImageIcon className="h-4 w-4" strokeWidth={2} />
                         </span>
                       )}
-                    </div>
-                    <p className="mt-0.5 truncate text-[11px] text-foreground/50">
-                      {ids.length} itens · {b.price} ✦ · {b.active ? "Ativo na loja" : "Inativo"}
-                      {featuredSlot?.tagline ? ` · "${featuredSlot.tagline}"` : ""}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                  <button
-                    onClick={() => void toggleActive(b)}
-                    disabled={busy === b.id}
-                    className={`rounded-full px-2.5 py-1 text-[10.5px] font-semibold transition ${
-                      b.active
-                        ? "bg-emerald-500/20 text-emerald-200 hover:bg-emerald-500/30"
-                        : "bg-white/[0.05] text-foreground/60 hover:bg-white/10"
-                    }`}
-                  >
-                    {b.active ? "Ativo na loja" : "Inativo"}
-                  </button>
-                  {isFeatured ? (
-                    <>
-                      <button
-                        onClick={() => setVitrineFor({ bundle: b, slot: featuredSlot! })}
-                        className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-1 text-[10.5px] font-semibold text-amber-200 transition hover:bg-amber-500/30"
-                      >
-                        <Star className="h-3 w-3" strokeWidth={2.75} />
-                        Editar vitrine
-                      </button>
-                      <button
-                        onClick={() => void unfeature(b)}
-                        disabled={busy === b.id}
-                        className="rounded-full bg-white/[0.05] px-2.5 py-1 text-[10.5px] font-semibold text-foreground/60 transition hover:bg-white/10"
-                      >
-                        Tirar do destaque
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      onClick={() => void feature(b)}
-                      disabled={busy === b.id}
-                      className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-1 text-[10.5px] font-semibold text-amber-200 transition hover:bg-amber-500/25"
-                    >
-                      <Star className="h-3 w-3" strokeWidth={2.75} />
-                      {slots.length > 0 ? "Substituir destaque" : "Destacar na vitrine"}
                     </button>
-                  )}
-                  <button
-                    onClick={() => setEditing(b)}
-                    className="rounded-full bg-primary/20 px-2.5 py-1 text-[10.5px] font-semibold text-primary transition hover:bg-primary/30"
-                  >
-                    Editar bundle
-                  </button>
-                  <button
-                    onClick={() => void remove(b)}
-                    disabled={busy === b.id}
-                    className="ml-auto grid h-7 w-7 place-items-center rounded-lg border border-red-500/20 bg-red-500/10 text-red-200 transition hover:bg-red-500/20"
-                  >
-                    <Trash2 className="h-3.5 w-3.5" strokeWidth={2.5} />
-                  </button>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
+                    <div className="min-w-0 flex-1">
+                      <p className={`truncate text-[13px] font-semibold ${b.active ? "" : "text-foreground/60"}`}>
+                        {b.name}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-foreground/50">
+                        <PriceLine count={info.ids.length} value={info.value} price={b.price} discount={info.discount} />
+                        {ownerText && <span title={ownerText}> · {ownerText.split(" (")[0]}</span>}
+                      </p>
+                      {info.issues.length > 0 && (
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {info.issues.map((issue) => (
+                            <span
+                              key={issue}
+                              className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium text-amber-200"
+                            >
+                              <AlertTriangle className="h-2.5 w-2.5" strokeWidth={2.5} />
+                              {issue}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <ActiveSwitch on={b.active} disabled={busy === b.id} onToggle={() => void toggleActive(b)} />
+                    <button
+                      type="button"
+                      onClick={() => setEditing(b)}
+                      className="grid h-8 w-8 shrink-0 place-items-center rounded-lg text-foreground/60 transition hover:bg-white/[0.06] hover:text-foreground"
+                      aria-label={`Editar ${b.name}`}
+                      title="Editar bundle"
+                    >
+                      <Pencil className="h-3.5 w-3.5" strokeWidth={2.25} />
+                    </button>
+                    <div className="relative shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setMenuFor(menuFor === b.id ? null : b.id);
+                        }}
+                        className="grid h-8 w-8 place-items-center rounded-lg text-foreground/60 transition hover:bg-white/[0.06] hover:text-foreground"
+                        aria-label={`Mais ações para ${b.name}`}
+                      >
+                        {busy === b.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <MoreHorizontal className="h-4 w-4" strokeWidth={2.25} />
+                        )}
+                      </button>
+                      {menuFor === b.id && (
+                        <div
+                          className="absolute right-0 top-9 z-20 w-52 overflow-hidden rounded-xl border border-white/10 bg-[oklch(0.2_0.02_290)] p-1 shadow-2xl"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <MenuItem
+                            icon={Star}
+                            label={slots.length > 0 ? "Substituir destaque" : "Destacar na vitrine"}
+                            onClick={() => {
+                              setMenuFor(null);
+                              void feature(b);
+                            }}
+                          />
+                          <MenuItem
+                            icon={ExternalLink}
+                            label="Ver na loja"
+                            onClick={() => {
+                              setMenuFor(null);
+                              previewInShop(b);
+                            }}
+                          />
+                          <MenuItem
+                            icon={Copy}
+                            label="Duplicar (fica inativo)"
+                            onClick={() => {
+                              setMenuFor(null);
+                              void duplicate(b);
+                            }}
+                          />
+                          <div className="my-1 h-px bg-white/10" />
+                          <MenuItem
+                            icon={Trash2}
+                            label="Excluir…"
+                            danger
+                            onClick={() => {
+                              setMenuFor(null);
+                              setConfirmDelete(b);
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+
+          <p className="mt-3 flex gap-1.5 text-[11px] text-foreground/45">
+            <Info className="mt-px h-3 w-3 shrink-0" strokeWidth={2.5} />
+            Vitrine: 1 bundle por vez. Splash 2400 × 1200 · Art 1024 × 1024. Personagem à direita, zona segura de texto à
+            esquerda.
+          </p>
+        </>
+      )}
+
+      {confirmDelete && (
+        <ConfirmDelete
+          bundle={confirmDelete}
+          itemCount={bundleItemIds(confirmDelete).length}
+          owners={ownersLabel(confirmDelete.id)}
+          featured={slotForBundle.has(confirmDelete.id)}
+          onCancel={() => setConfirmDelete(null)}
+          onConfirm={() => {
+            const b = confirmDelete;
+            setConfirmDelete(null);
+            void remove(b);
+          }}
+        />
       )}
 
       {creating && (
         <BundleEditor
           candidates={candidates}
+          protectedSplashes={new Set(splashUsers.keys())}
           onClose={() => setCreating(false)}
           onSaved={async () => {
             setCreating(false);
@@ -349,6 +577,9 @@ export function BundleBuilderSection() {
       {editing && (
         <BundleEditor
           candidates={candidates}
+          protectedSplashes={
+            new Set([...splashUsers].filter(([, ids]) => ids.some((id) => id !== editing.id)).map(([url]) => url))
+          }
           initial={editing}
           onClose={() => setEditing(null)}
           onSaved={async () => {
@@ -379,11 +610,14 @@ type ChildPatch = { name?: string; price?: number; rarity?: string | null; uses?
 
 function BundleEditor({
   candidates,
+  protectedSplashes,
   initial,
   onClose: closeEditor,
   onSaved,
 }: {
   candidates: ShopItem[];
+  /** Capas usadas por outros bundles (ex.: uma cópia): nunca apagar do storage. */
+  protectedSplashes: Set<string>;
   initial?: ShopItem;
   onClose: () => void;
   onSaved: () => void;
@@ -555,7 +789,7 @@ function BundleEditor({
       }
       // Limpa do storage as capas que deixaram de ser usadas.
       const unused = [...uploadedNow, initialSplash].filter(
-        (url): url is string => Boolean(url) && url !== splash,
+        (url): url is string => Boolean(url) && url !== splash && !protectedSplashes.has(url as string),
       );
       void Promise.all(unused.map((url) => removeBundleSplashFile(url)));
       // Cosméticos criados agora mas tirados do bundle antes de salvar.
@@ -1319,6 +1553,268 @@ function SplashUploader({
             ? "Sem capa personalizada: a Loja usa a arte padrão deste bundle."
             : "Sem capa: a Loja usa o gradiente da raridade."}
       </p>
+    </div>
+  );
+}
+
+/* -------------------- Lista: peças -------------------- */
+
+type BundleInfo = { ids: string[]; value: number; discount: number; issues: string[] };
+
+function PriceLine({ count, value, price, discount }: { count: number; value: number; price: number; discount: number }) {
+  return (
+    <>
+      {count} {count === 1 ? "item" : "itens"}
+      {value > 0 && <> · vale {value.toLocaleString("pt-BR")} ✦</>} ·{" "}
+      <span className={price <= 0 ? "text-amber-300" : "text-foreground/80"}>
+        {value > 0 ? "sai por " : ""}
+        {price.toLocaleString("pt-BR")} ✦
+      </span>
+      {discount > 0 && <span className="text-emerald-300"> (−{discount}%)</span>}
+    </>
+  );
+}
+
+function ActiveSwitch({ on, disabled, onToggle }: { on: boolean; disabled?: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={onToggle}
+      disabled={disabled}
+      title={on ? "Ativo na loja — clique para esconder" : "Inativo — clique para ativar na loja"}
+      className="flex shrink-0 items-center gap-1.5 disabled:opacity-50"
+    >
+      <span className={`hidden text-[10.5px] font-medium sm:inline ${on ? "text-emerald-300" : "text-foreground/45"}`}>
+        {on ? "Na loja" : "Inativo"}
+      </span>
+      <span className={`relative h-5 w-9 rounded-full transition ${on ? "bg-emerald-500" : "bg-white/15"}`}>
+        <span
+          className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`}
+        />
+      </span>
+    </button>
+  );
+}
+
+function MenuItem({
+  icon: Icon,
+  label,
+  onClick,
+  danger,
+}: {
+  icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs transition ${
+        danger ? "text-red-300 hover:bg-red-500/10" : "text-foreground/80 hover:bg-white/[0.06]"
+      }`}
+    >
+      <Icon className="h-3.5 w-3.5" strokeWidth={2.25} />
+      {label}
+    </button>
+  );
+}
+
+function formatDay(iso: string) {
+  return new Date(iso).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+function scheduleText(slot: FeaturedSlotRow): { text: string; tone: "ok" | "wait" | "over" } | null {
+  const now = Date.now();
+  const start = slot.starts_at ? new Date(slot.starts_at).getTime() : null;
+  const end = slot.ends_at ? new Date(slot.ends_at).getTime() : null;
+  if (start && start > now) return { text: `Agendado: entra na vitrine ${formatDay(slot.starts_at!)}`, tone: "wait" };
+  if (end && end <= now) return { text: `Prazo acabou em ${formatDay(slot.ends_at!)} — não aparece mais`, tone: "over" };
+  if (end) return { text: `No ar · sai da vitrine ${formatDay(slot.ends_at!)}`, tone: "ok" };
+  if (start) return { text: `No ar desde ${formatDay(slot.starts_at!)} · sem data para sair`, tone: "ok" };
+  return { text: "No ar · sem data para sair", tone: "ok" };
+}
+
+function VitrineHero({
+  bundle,
+  slot,
+  splash,
+  info,
+  owners,
+  busy,
+  onEditVitrine,
+  onEditBundle,
+  onPreview,
+  onUnfeature,
+  onToggleActive,
+}: {
+  bundle: ShopItem;
+  slot: FeaturedSlotRow;
+  splash: string | null;
+  info: BundleInfo;
+  owners: string | null;
+  busy: boolean;
+  onEditVitrine: () => void;
+  onEditBundle: () => void;
+  onPreview: () => void;
+  onUnfeature: () => void;
+  onToggleActive: () => void;
+}) {
+  const rarity = RARITY_META[(slot.rarity_override as Rarity | undefined) ?? rarityOfItem(bundle)];
+  const schedule = scheduleText(slot);
+  const toneClass =
+    schedule?.tone === "wait" ? "text-sky-300" : schedule?.tone === "over" ? "text-red-300" : "text-emerald-300";
+  return (
+    <div className="mb-3 overflow-hidden rounded-2xl border border-amber-400/40 bg-amber-500/[0.04]">
+      <div className="relative aspect-[2/1] max-h-56 w-full overflow-hidden sm:aspect-[3/1]" style={{ background: rarity.gradient }}>
+        {splash ? (
+          <img src={splash} alt="" className="h-full w-full object-cover" />
+        ) : (
+          <span className="grid h-full w-full place-items-center text-white/60">
+            <ImageIcon className="h-6 w-6" strokeWidth={2} />
+          </span>
+        )}
+        <div className="absolute inset-0 bg-gradient-to-r from-black/80 via-black/40 to-transparent" />
+        <div className="absolute inset-y-0 left-0 flex max-w-[65%] flex-col justify-end gap-1 p-4">
+          <span className="inline-flex w-fit items-center gap-1 rounded-full bg-amber-500/25 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+            <Star className="h-3 w-3" strokeWidth={2.75} />
+            Na vitrine
+          </span>
+          <p className="text-lg font-bold leading-tight text-white drop-shadow sm:text-xl">{bundle.name}</p>
+          {slot.tagline && <p className="line-clamp-1 text-xs text-white/80">{slot.tagline}</p>}
+          <p className="text-[11px] text-white/70">
+            <PriceLine count={info.ids.length} value={info.value} price={bundle.price} discount={info.discount} />
+          </p>
+        </div>
+      </div>
+      <div className="space-y-2 p-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]">
+          {schedule && (
+            <span className={`inline-flex items-center gap-1 ${toneClass}`}>
+              <Calendar className="h-3 w-3" strokeWidth={2.5} />
+              {schedule.text}
+            </span>
+          )}
+          {owners && (
+            <span className="inline-flex items-center gap-1 text-foreground/55">
+              <Users className="h-3 w-3" strokeWidth={2.5} />
+              {owners}
+            </span>
+          )}
+          {!bundle.active && (
+            <span className="inline-flex items-center gap-1 text-amber-300">
+              <AlertTriangle className="h-3 w-3" strokeWidth={2.5} />
+              Está na vitrine, mas inativo na loja
+            </span>
+          )}
+          {info.issues.map((issue) => (
+            <span key={issue} className="inline-flex items-center gap-1 text-amber-300">
+              <AlertTriangle className="h-3 w-3" strokeWidth={2.5} />
+              {issue}
+            </span>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            onClick={onEditVitrine}
+            className="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-3 py-1.5 text-[11px] font-semibold text-amber-200 transition hover:bg-amber-500/30"
+          >
+            <Star className="h-3 w-3" strokeWidth={2.75} />
+            Editar vitrine
+          </button>
+          <button
+            onClick={onEditBundle}
+            className="inline-flex items-center gap-1 rounded-full bg-primary/20 px-3 py-1.5 text-[11px] font-semibold text-primary transition hover:bg-primary/30"
+          >
+            <Pencil className="h-3 w-3" strokeWidth={2.5} />
+            Editar bundle
+          </button>
+          <button
+            onClick={onPreview}
+            className="inline-flex items-center gap-1 rounded-full bg-white/[0.06] px-3 py-1.5 text-[11px] font-semibold text-foreground/70 transition hover:bg-white/10"
+          >
+            <ExternalLink className="h-3 w-3" strokeWidth={2.5} />
+            Ver na loja
+          </button>
+          <button
+            onClick={onUnfeature}
+            disabled={busy}
+            className="rounded-full px-3 py-1.5 text-[11px] font-medium text-foreground/50 transition hover:bg-white/[0.06] hover:text-foreground disabled:opacity-50"
+          >
+            Tirar do destaque
+          </button>
+          <span className="ml-auto">
+            <ActiveSwitch on={bundle.active} disabled={busy} onToggle={onToggleActive} />
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ConfirmDelete({
+  bundle,
+  itemCount,
+  owners,
+  featured,
+  onCancel,
+  onConfirm,
+}: {
+  bundle: ShopItem;
+  itemCount: number;
+  owners: string | null;
+  featured: boolean;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        e.stopPropagation();
+        onCancel();
+      }
+    }
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [onCancel]);
+  return (
+    <div className="fixed inset-0 z-[80] grid place-items-center bg-black/60 p-4" onClick={onCancel}>
+      <div
+        role="alertdialog"
+        aria-modal="true"
+        className="w-full max-w-sm rounded-3xl border border-white/10 bg-[oklch(0.2_0.02_290)] p-5 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="mb-3 grid h-10 w-10 place-items-center rounded-2xl bg-red-500/15 text-red-300">
+          <Trash2 className="h-5 w-5" strokeWidth={2.25} />
+        </div>
+        <h4 className="text-sm font-semibold">Excluir “{bundle.name}”?</h4>
+        <ul className="mt-2 space-y-1 text-xs text-foreground/65">
+          <li>• O pacote some da loja. Os {itemCount} itens dentro dele não são apagados.</li>
+          {owners && <li>• {owners[0].toUpperCase() + owners.slice(1)}.</li>}
+          {featured && <li className="text-amber-300">• Ele está na vitrine: a vitrine fica vazia.</li>}
+          <li>• Não dá para desfazer. Se for só esconder, use o interruptor “Na loja”.</li>
+        </ul>
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="rounded-full px-4 py-2 text-xs font-medium text-foreground/70 transition hover:bg-white/[0.06]"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            className="rounded-full bg-red-500 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-500/90"
+          >
+            Excluir bundle
+          </button>
+        </div>
+      </div>
     </div>
   );
 }
