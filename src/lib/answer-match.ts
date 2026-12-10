@@ -59,20 +59,60 @@ function splitAccepted(back: string): string[] {
     .filter(Boolean);
 }
 
+/**
+ * Texto entre parênteses é complemento opcional: o nome do filme no Pack
+ * Cinema ("Eu voltarei. (O Exterminador do Futuro)"), um contexto
+ * ("Assar (no forno)") etc. Quem digita só a resposta acerta.
+ */
+export function stripNotes(s: string): string {
+  return s
+    .replace(/\s*\([^)]*\)/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+type Candidate = { text: string; show: string };
+
+/**
+ * Formas aceitas para uma resposta:
+ * - o verso inteiro, com e sem os parênteses (frases como "Janela ou
+ *   corredor?" valem inteiras, mesmo tendo "ou");
+ * - cada alternativa ("A / B", "A ou B"), separada só fora dos parênteses
+ *   (assim "Maratonar (séries/filmes)" não vira dois pedaços).
+ * `show` é o que aparece como resposta certa (mantém o complemento).
+ */
+function acceptedAnswers(expected: string): Candidate[] {
+  const full = expected.trim();
+  const bare = stripNotes(full);
+  const list: Candidate[] = [
+    { text: full, show: full },
+    { text: bare, show: full },
+  ];
+  const alts = splitAccepted(bare);
+  if (alts.length > 1) for (const a of alts) list.push({ text: a, show: a });
+  const seen = new Set<string>();
+  return list.filter((c) => {
+    const k = normalize(c.text);
+    if (!k || seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+}
+
 export function matchAnswer(userInput: string, expected: string): MatchResult {
-  const candidates = splitAccepted(expected);
+  const candidates = acceptedAnswers(expected);
   let best: MatchResult = { correct: false, similarity: 0, bestExpected: expected };
 
   const user = normalize(userInput);
   const userTokens = tokens(userInput);
 
-  for (const cand of candidates) {
+  for (const { text: cand, show } of candidates) {
     const target = normalize(cand);
     if (!target) continue;
 
     // Exato
     if (user === target) {
-      return { correct: true, similarity: 1, bestExpected: cand };
+      return { correct: true, similarity: 1, bestExpected: show };
     }
 
     // Distância de edição normalizada
@@ -102,9 +142,9 @@ export function matchAnswer(userInput: string, expected: string): MatchResult {
       sim >= 0.88;
 
     if (score > best.similarity) {
-      best = { correct, similarity: score, bestExpected: cand };
+      best = { correct, similarity: score, bestExpected: show };
     }
-    if (correct) return { correct: true, similarity: score, bestExpected: cand };
+    if (correct) return { correct: true, similarity: score, bestExpected: show };
   }
 
   return best;
