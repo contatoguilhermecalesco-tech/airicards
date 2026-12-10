@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef } from "react";
-import { X, Check, Swords, Trophy, Skull, Flame, Focus, Minimize2, Keyboard, CornerDownLeft, HelpCircle, Sparkles, Zap, GraduationCap } from "lucide-react";
+import { X, Check, Swords, Trophy, Skull, Flame, Focus, Minimize2, Keyboard, CornerDownLeft, HelpCircle, Sparkles, Zap, GraduationCap, Heart } from "lucide-react";
 import {
   useStore,
   getDueCards,
@@ -343,9 +343,8 @@ function Review() {
       pulseSkin("miss");
       playEquippedSound(wallet.equipped.sound, "miss");
       if (isEnemyRun) breakCombo();
-      
-      // Penalidade de LP por erro na tradução (padrão do sistema)
-      awardLp(LP.reviewWrong, "review.wrong", sessionMultiplier);
+      // A perda de LP é aplicada uma vez só, ao seguir para a próxima carta
+      // (handleWrong) — ou perdoada pela Segunda Chance.
     }
   }
 
@@ -364,10 +363,12 @@ function Review() {
     const willBecomeEnemy =
       !wasEnemy && (current.lapses ?? 0) + 1 >= ENEMY_THRESHOLD;
     
-    awardLp(LP.reviewWrong, "review.wrong", sessionMultiplier);
+    // Erro: reviewCard já desconta LP.reviewWrong; esta é a parte da sessão.
+    // O Dobrador de LP nunca dobra perdas.
+    awardLp(LP.reviewWrong, "review.wrong");
     reviewCard(current.id, "again");
     sessionWrong.current += 1;
-    sessionLp.current -= 4 * (sessionMultiplier + 1);
+    sessionLp.current += 2 * LP.reviewWrong;
     setReviewed((n) => n + 1);
     setHitFlash(true);
     setTimeout(() => setHitFlash(false), 600);
@@ -379,6 +380,27 @@ function Review() {
         text: "Um inimigo apareceu! Essa carta virou um chefe do seu baralho.",
       });
     }
+    setIndex((i) => i + 1);
+  }
+
+  // Segunda Chance: perdoa o erro desta carta (sem erro, sem inimiga, sem LP).
+  const secondChances = wallet.powerups.second_chance ?? 0;
+  const [usingChance, setUsingChance] = useState(false);
+  async function handleSecondChance() {
+    if (!current || usingChance) return;
+    setUsingChance(true);
+    const ok = await consumePowerup("second_chance");
+    setUsingChance(false);
+    if (!ok) {
+      toast.error("Você não tem mais Segunda Chance.");
+      return;
+    }
+    reviewCard(current.id, "again", { forgive: true });
+    setReviewed((n) => n + 1);
+    toast.success("Segunda Chance usada!", {
+      description: "Esse erro não contou. A carta volta daqui a pouco.",
+      icon: <Heart className="h-4 w-4 fill-pink-400 text-pink-400" />,
+    });
     setIndex((i) => i + 1);
   }
 
@@ -408,9 +430,11 @@ function Review() {
     // Ganhos de LP baseados na dificuldade escolhida
     const lpGain = g === "easy" ? LP.reviewEasy : g === "good" ? LP.reviewGood : LP.reviewHard;
     sessionCorrect.current += 1;
-    sessionLp.current += lpGain * (sessionMultiplier + 1);
+    // Acerto vale 2× a base (reviewCard dá 1×, a sessão dá o resto).
+    // Com o Dobrador de LP o total dobra: 4× a base.
+    sessionLp.current += lpGain * 2 * sessionMultiplier;
     const reason = g === "easy" ? "review.easy" : g === "good" ? "review.good" : "review.hard";
-    awardLp(lpGain, reason, sessionMultiplier);
+    awardLp(lpGain, reason, 2 * sessionMultiplier - 1);
     
     reviewCard(current.id, g);
     setReviewed((n) => n + 1);
@@ -922,6 +946,26 @@ function Review() {
                     expected={verdict.expected}
                     similarity={verdict.similarity}
                   />
+                  {secondChances > 0 && (
+                    <button
+                      onClick={() => void handleSecondChance()}
+                      disabled={usingChance}
+                      className="group flex w-full items-center justify-between gap-3 rounded-2xl border border-pink-400/30 bg-pink-500/[0.08] px-4 py-3 text-left transition hover:border-pink-400/50 hover:bg-pink-500/[0.13] active:scale-[0.99] disabled:opacity-60"
+                    >
+                      <span className="flex items-center gap-3">
+                        <span className="grid h-9 w-9 place-items-center rounded-full bg-pink-500/15 ring-1 ring-inset ring-pink-400/30">
+                          <Heart className="h-4 w-4 fill-pink-400 text-pink-400" />
+                        </span>
+                        <span>
+                          <span className="block text-[13.5px] font-semibold text-foreground">Usar Segunda Chance</span>
+                          <span className="block text-[11.5px] text-foreground/55">O erro não conta e a carta não vira inimiga</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 rounded-full bg-pink-500/15 px-2 py-0.5 text-[11px] font-bold tabular-nums text-pink-300">
+                        {secondChances}×
+                      </span>
+                    </button>
+                  )}
                   <button
                     onClick={handleWrong}
                     className="group relative w-full overflow-hidden rounded-full bg-foreground py-4 text-[15px] font-semibold text-background transition active:scale-[0.99]"

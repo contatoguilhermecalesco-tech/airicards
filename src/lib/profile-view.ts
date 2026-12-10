@@ -37,6 +37,7 @@ function normalizeWallet(row: {
     equipped: (inv.equipped && typeof inv.equipped === "object" ? inv.equipped : {}) as Partial<Record<CosmeticSlot, string>>,
     powerups: (inv.powerups && typeof inv.powerups === "object" ? inv.powerups : {}) as Record<string, number>,
     activePowerup: typeof inv.activePowerup === "string" ? inv.activePowerup : null,
+    boosts: {},
     bio: typeof inv.bio === "string" ? inv.bio : "",
     avatarUrl: typeof inv.avatarUrl === "string" ? inv.avatarUrl : "",
     wishlist: [],

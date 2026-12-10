@@ -136,7 +136,7 @@ export async function listMyPurchases(profileId: string) {
 
 export type BuyResult =
   | { ok: true; kind: ShopKind | "deck"; message: string; deckId?: string }
-  | { ok: false; reason: "insufficient" | "already_owned" | "error" };
+  | { ok: false; reason: "insufficient" | "already_owned" | "limit" | "error" };
 
 async function logPurchase(row: {
   buyer_profile_id: string;
@@ -152,6 +152,7 @@ async function logPurchase(row: {
 export { cosmeticKeyOfItem, shortLabel, quoteBundle, type BundleQuote } from "./bundle-quote";
 import { cosmeticKeyOfItem, quoteBundle } from "./bundle-quote";
 import { grantPackDeck, ownsPack, packHasDeck } from "./pack-grant";
+import { powerupDef } from "./powerups";
 
 export async function buyShopItem(profileId: string, item: ShopItem): Promise<BuyResult> {
   const wallet = getWallet();
@@ -171,6 +172,13 @@ export async function buyShopItem(profileId: string, item: ShopItem): Promise<Bu
     const slot = String(item.payload.slot ?? "cosmetic");
     const full = `${slot}:${key}`;
     if (wallet.cosmetics.includes(full)) return { ok: false, reason: "already_owned" };
+  }
+
+  if (item.kind === "powerup") {
+    // Power-ups com limite de cargas (ex.: Escudo de Streak, máx. 3).
+    const def = powerupDef(String(item.payload.effect ?? item.id));
+    const max = Number(item.payload.max ?? def?.max ?? 0);
+    if (def && max > 0 && (wallet.powerups[def.id] ?? 0) >= max) return { ok: false, reason: "limit" };
   }
 
   if (item.kind === "pack") {

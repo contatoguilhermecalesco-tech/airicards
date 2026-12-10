@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { ProfileId } from "@/lib/social-store";
+import { POWERUPS, canonicalPowerup, normalizePowerups, powerupDef } from "@/lib/powerups";
 
 export type Cosmetic = string; // key identifier (e.g. "deck_frame:aurora")
 
@@ -33,6 +34,8 @@ export type WalletState = {
   equipped: EquippedMap;
   powerups: Record<string, number>;
   activePowerup: string | null;
+  /** Bônus com prazo (ex.: Dobrador de Arlys): fim em ms. */
+  boosts: Boosts;
   bio: string;
   avatarUrl: string;
   /** IDs de itens da loja marcados na lista de desejos. */
@@ -43,6 +46,8 @@ export type WalletState = {
   ledger: LedgerEntry[];
   loaded: boolean;
 };
+
+export type Boosts = { double_arlys_until?: number };
 
 export type LedgerEntry = { at: number; amount: number; reason: string; balance: number };
 const LEDGER_MAX = 150;
@@ -73,6 +78,7 @@ const empty = (id = ""): WalletState => ({
   equipped: {},
   powerups: {},
   activePowerup: null,
+  boosts: {},
   bio: "",
   avatarUrl: "",
   wishlist: [],
@@ -123,6 +129,7 @@ type WalletRow = {
     equipped?: EquippedMap;
     powerups?: Record<string, number>;
     activePowerup?: string | null;
+    boosts?: Boosts;
     bio?: string;
     avatarUrl?: string;
     wishlist?: string[];
@@ -159,8 +166,13 @@ function normalize(row: WalletRow, profileId: string): WalletState {
       inv.equipped && typeof inv.equipped === "object"
         ? repairEquipped(inv.equipped, cosmetics)
         : {},
-    powerups: inv.powerups && typeof inv.powerups === "object" ? inv.powerups : {},
-    activePowerup: typeof inv.activePowerup === "string" ? inv.activePowerup : null,
+    powerups: normalizePowerups(inv.powerups),
+    activePowerup:
+      typeof inv.activePowerup === "string" ? canonicalPowerup(inv.activePowerup) ?? inv.activePowerup : null,
+    boosts:
+      inv.boosts && typeof inv.boosts === "object" && typeof inv.boosts.double_arlys_until === "number"
+        ? { double_arlys_until: inv.boosts.double_arlys_until }
+        : {},
     bio: typeof inv.bio === "string" ? inv.bio : "",
     avatarUrl: typeof inv.avatarUrl === "string" ? inv.avatarUrl : "",
     wishlist: Array.isArray(inv.wishlist)
@@ -240,6 +252,7 @@ async function persistIfUnchanged(): Promise<PersistResult> {
         equipped: state.equipped,
         powerups: state.powerups,
         activePowerup: state.activePowerup,
+        boosts: state.boosts,
         bio: state.bio,
         avatarUrl: state.avatarUrl,
         wishlist: state.wishlist,
@@ -364,9 +377,17 @@ function record(s: WalletState, amount: number, reason: string) {
   );
 }
 
+/** Dobrador de Arlys ligado agora? */
+export function isArlysDoubled(at = Date.now()): boolean {
+  return (state.boosts.double_arlys_until ?? 0) > at;
+}
+
 export async function earn(amount: number, reason: string) {
-  const n = Math.floor(amount);
-  if (!currentProfileId || n <= 0) return;
+  const base = Math.floor(amount);
+  if (!currentProfileId || base <= 0) return;
+  const doubled = isArlysDoubled();
+  const n = doubled ? base * 2 : base;
+  if (doubled) reason = `${reason} (2× Dobrador)`;
   const ok = await commit(
     (s) => {
       s.crystals += n;
@@ -472,64 +493,82 @@ export async function unequipSlot(slot: CosmeticSlot) {
 }
 
 export async function grantPowerup(effect: string, uses = 1) {
+  const id = canonicalPowerup(effect) ?? effect;
   await commit((s) => {
-    s.powerups = { ...s.powerups, [effect]: (s.powerups[effect] ?? 0) + uses };
+    s.powerups = { ...s.powerups, [id]: (s.powerups[id] ?? 0) + uses };
   });
 }
 
+/** Gasta 1 carga (Segunda Chance, Portal, Purga, Escudo). */
 export async function consumePowerup(effect: string): Promise<boolean> {
+  const id = canonicalPowerup(effect) ?? effect;
   return commit((s) => {
-    const cur = s.powerups[effect] ?? 0;
+    const cur = s.powerups[id] ?? 0;
     if (cur <= 0) return false;
-    const next = { ...s.powerups, [effect]: cur - 1 };
-    if (next[effect] <= 0) {
-      delete next[effect];
-      if (s.activePowerup === effect) s.activePowerup = null;
-    }
+    const next = { ...s.powerups, [id]: cur - 1 };
+    if (next[id] <= 0) delete next[id];
     s.powerups = next;
   });
 }
 
-export async function activatePowerup(effect: string): Promise<boolean> {
-  // Consome uma unidade e ativa no mesmo update do inventário.
+/** Gasta várias cargas de uma vez (ex.: escudo cobrindo 2 dias). */
+export async function consumePowerupCharges(effect: string, n: number): Promise<boolean> {
+  const id = canonicalPowerup(effect) ?? effect;
   return commit((s) => {
-    if (s.activePowerup) return false;
-    const available = s.powerups[effect] ?? 0;
+    const cur = s.powerups[id] ?? 0;
+    if (n <= 0 || cur < n) return false;
+    const next = { ...s.powerups, [id]: cur - n };
+    if (next[id] <= 0) delete next[id];
+    s.powerups = next;
+  });
+}
+
+/**
+ * Ativa um power-up no inventário:
+ * - "session" (Dobrador de LP): fica ativo até o fim da próxima revisão;
+ * - "timed" (Dobrador de Arlys): começa a contar agora (soma se já estiver ligado).
+ */
+export async function activatePowerup(effect: string): Promise<boolean> {
+  const def = powerupDef(effect);
+  if (!def) return false;
+  const id = def.id;
+  return commit((s) => {
+    const available = s.powerups[id] ?? 0;
     if (available <= 0) return false;
-    const nextPowerups = { ...s.powerups };
-    if (available === 1) delete nextPowerups[effect];
-    else nextPowerups[effect] = available - 1;
-    s.powerups = nextPowerups;
-    s.activePowerup = effect;
+    if (def.use === "session") {
+      if (s.activePowerup) return false;
+      s.activePowerup = id;
+    } else if (def.use === "timed") {
+      const now = Date.now();
+      const from = Math.max(now, s.boosts.double_arlys_until ?? 0);
+      s.boosts = { ...s.boosts, double_arlys_until: from + (def.durationH ?? 24) * 3_600_000 };
+    } else {
+      return false;
+    }
+    const next = { ...s.powerups };
+    if (available === 1) delete next[id];
+    else next[id] = available - 1;
+    s.powerups = next;
   });
 }
 
 export async function deactivatePowerup() {
   // O usuário final não tem botão de desequipar.
   await commit((s) => {
+    if (!s.activePowerup) return false;
     s.activePowerup = null;
   });
 }
 
 export function powerupName(id: string): string {
-  if (id === "lp_multiplier_2x" || id === "powerup:double_lp" || id === "double_lp") return "LP em Dobro";
-  if (id === "powerup:shield" || id === "shield") return "Escudo de Streak";
-  if (id === "powerup:extra_life" || id === "extra_life") return "Vida Extra";
-  if (id === "powerup:reset_revisions" || id === "reset_revisions") return "Reset de Revisões";
-  if (id === "powerup:double_arlys" || id === "double_arlys") return "Arlys em Dobro";
-  return "Power-up";
+  return powerupDef(id)?.name ?? "Power-up";
 }
 
 export function powerupDesc(id: string): string {
-  const name = powerupName(id);
-  if (id === "lp_multiplier_2x" || id === "powerup:double_lp" || id === "double_lp") return `Multiplica por 2 a quantidade de LP recebida em cada acerto.`;
-  if (id === "powerup:shield" || id === "shield") return "Protege sua sequência de dias caso você esqueça de revisar.";
-  if (id === "powerup:extra_life" || id === "extra_life") return "Permite errar uma carta sem perder o multiplicador de combo.";
-  if (id === "powerup:reset_revisions" || id === "reset_revisions") return "Zera o contador de revisões diárias para você continuar estudando.";
-  if (id === "powerup:double_arlys" || id === "double_arlys") return "Dobra todos os ganhos de Arlys ✦ durante a próxima sessão.";
-  return "Um item consumível que concede benefícios temporários durante o estudo.";
+  return powerupDef(id)?.effect ?? "Um item consumível que concede benefícios temporários durante o estudo.";
 }
 
+export { POWERUPS };
 
 // ---- earning events (UI toast) ----
 export type EarnEvent = { amount: number; reason: string; at: number };

@@ -625,7 +625,9 @@ function ShopPage() {
         "err",
         r.reason === "insufficient"
           ? "Arlys insuficientes."
-          : r.reason === "already_owned"
+          : r.reason === "limit"
+            ? "Você já guarda o máximo deste power-up."
+            : r.reason === "already_owned"
             ? "Você já tem este item."
             : "Não foi possível comprar.",
       );
@@ -663,7 +665,9 @@ function ShopPage() {
         "err",
         r.reason === "insufficient"
           ? "Arlys insuficientes."
-          : r.reason === "already_owned"
+          : r.reason === "limit"
+            ? "Você já guarda o máximo deste power-up."
+            : r.reason === "already_owned"
             ? "Você já tem este item."
             : "Não foi possível comprar.",
       );
@@ -685,7 +689,9 @@ function ShopPage() {
         "err",
         r.reason === "insufficient"
           ? "Arlys insuficientes."
-          : r.reason === "already_owned"
+          : r.reason === "limit"
+            ? "Você já guarda o máximo deste power-up."
+            : r.reason === "already_owned"
             ? "Você já tem este item."
             : "Não foi possível comprar.",
       );

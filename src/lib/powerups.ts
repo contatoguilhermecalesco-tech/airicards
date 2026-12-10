@@ -1,0 +1,161 @@
+/**
+ * Catálogo único dos power-ups. Cada um diz COMO é usado:
+ * - auto:     age sozinho quando precisa (Escudo de Streak);
+ * - session:  ativado no inventário, vale na próxima sessão de revisão (Dobrador de LP);
+ * - timed:    ativado no inventário, vale por um tempo (Dobrador de Arlys);
+ * - instant:  usado na hora, no inventário (Portal Temporal, Purga Inimiga);
+ * - review:   usado durante a revisão, no momento do erro (Segunda Chance).
+ */
+export type PowerupId =
+  | "streak_shield"
+  | "double_arlys"
+  | "double_lp"
+  | "time_warp"
+  | "second_chance"
+  | "enemy_purge";
+
+export type PowerupUse = "auto" | "session" | "timed" | "instant" | "review";
+
+export type PowerupDef = {
+  id: PowerupId;
+  name: string;
+  /** Uma frase: o que faz. */
+  effect: string;
+  /** Uma frase: como usar. */
+  how: string;
+  use: PowerupUse;
+  /** Paleta da loja (shop-visuals POWERUP_PALETTE). */
+  accent: string;
+  icon: string;
+  /** Limite de cargas guardadas. */
+  max?: number;
+  /** Duração (timed). */
+  durationH?: number;
+};
+
+export const POWERUPS: Record<PowerupId, PowerupDef> = {
+  streak_shield: {
+    id: "streak_shield",
+    name: "Escudo de Streak",
+    effect: "Se você passar um dia sem estudar, o escudo é gasto e sua sequência continua.",
+    how: "Automático: basta ter no inventário.",
+    use: "auto",
+    accent: "sky",
+    icon: "shield",
+    max: 3,
+  },
+  double_lp: {
+    id: "double_lp",
+    name: "Dobrador de LP",
+    effect: "Dobra o LP que você ganha acertando cartas na próxima sessão de revisão.",
+    how: "Ative aqui e depois faça uma revisão.",
+    use: "session",
+    accent: "violet",
+    icon: "zap",
+  },
+  double_arlys: {
+    id: "double_arlys",
+    name: "Dobrador de Arlys",
+    effect: "Todo Arlys que você ganhar vem em dobro por 24 horas.",
+    how: "Ative aqui; o tempo começa a contar na hora.",
+    use: "timed",
+    accent: "amber",
+    icon: "sparkles",
+    durationH: 24,
+  },
+  second_chance: {
+    id: "second_chance",
+    name: "Segunda Chance",
+    effect: "Perdoa um erro: a carta não conta como erro, não vira inimiga e você não perde LP.",
+    how: "Na revisão, ao errar, toque em “Usar Segunda Chance”.",
+    use: "review",
+    accent: "pink",
+    icon: "heart",
+  },
+  time_warp: {
+    id: "time_warp",
+    name: "Portal Temporal",
+    effect: "Traz para agora todas as revisões das próximas 24 horas.",
+    how: "Use aqui; as cartas entram na fila na hora.",
+    use: "instant",
+    accent: "lavender",
+    icon: "moon",
+  },
+  enemy_purge: {
+    id: "enemy_purge",
+    name: "Purga Inimiga",
+    effect: "Escolha uma carta inimiga: ela volta a ser uma carta comum.",
+    how: "Use aqui e escolha a carta.",
+    use: "instant",
+    accent: "emerald",
+    icon: "swords",
+  },
+};
+
+export const POWERUP_ORDER: PowerupId[] = [
+  "double_lp",
+  "second_chance",
+  "double_arlys",
+  "streak_shield",
+  "time_warp",
+  "enemy_purge",
+];
+
+/** Códigos antigos que ainda podem estar salvos em inventários. */
+const ALIASES: Record<string, PowerupId> = {
+  lp_multiplier_2x: "double_lp",
+  "powerup:double_lp": "double_lp",
+  "pu.double_lp": "double_lp",
+  double_xp: "double_lp",
+  shield: "streak_shield",
+  "powerup:shield": "streak_shield",
+  "pu.streak_shield": "streak_shield",
+  "powerup:double_arlys": "double_arlys",
+  "pu.double_arlys": "double_arlys",
+  extra_life: "second_chance",
+  "powerup:extra_life": "second_chance",
+  "pu.second_chance": "second_chance",
+  reset_revisions: "time_warp",
+  "powerup:reset_revisions": "time_warp",
+  "pu.time_warp": "time_warp",
+  "pu.enemy_purge": "enemy_purge",
+};
+
+export function canonicalPowerup(id: string | null | undefined): PowerupId | null {
+  if (!id) return null;
+  if (id in POWERUPS) return id as PowerupId;
+  return ALIASES[id] ?? null;
+}
+
+/** Junta códigos antigos no código atual (somando as cargas). */
+export function normalizePowerups(raw: unknown): Record<string, number> {
+  const out: Record<string, number> = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const n = Math.floor(Number(value));
+    if (!Number.isFinite(n) || n <= 0) continue;
+    const id = canonicalPowerup(key) ?? key;
+    out[id] = (out[id] ?? 0) + n;
+  }
+  return out;
+}
+
+export function powerupDef(id: string | null | undefined): PowerupDef | null {
+  const c = canonicalPowerup(id);
+  return c ? POWERUPS[c] : null;
+}
+
+/** Quantos dias de streak o escudo precisa cobrir (0 = nada a cobrir). */
+export function missedDays(lastDay: string, today: string, daysBetween: (a: string, b: string) => number): number {
+  const gap = daysBetween(lastDay, today);
+  return gap >= 2 ? gap - 1 : 0;
+}
+
+export function formatRemaining(ms: number): string {
+  if (ms <= 0) return "acabou";
+  const totalMin = Math.ceil(ms / 60000);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  if (h <= 0) return `${m} min`;
+  return m ? `${h}h ${m}min` : `${h}h`;
+}

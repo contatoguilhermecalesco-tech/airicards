@@ -6,6 +6,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { getCurrentProfile } from "@/lib/profile";
 import { awardLp, getRank, isDecayEligible, LP } from "@/lib/rank-store";
 import { trackReview, trackEnemyDefeated } from "@/lib/daily-challenges";
+import { consumePowerupCharges, getWallet, subscribeWallet } from "@/lib/wallet-store";
+import { missedDays } from "@/lib/powerups";
+import { toast } from "sonner";
 
 export const ENEMY_THRESHOLD = 3;
 
@@ -746,7 +749,12 @@ export function isDefeated(card: Card): boolean {
   return isEnemy(card) && (card.successes ?? 0) > (card.lapses ?? 0);
 }
 
-export function reviewCard(id: string, grade: Grade) {
+/**
+ * `forgive` (Segunda Chance): o erro não conta — a carta volta logo para a
+ * fila, mas sem somar erro (não vira inimiga) e sem perder LP.
+ */
+export function reviewCard(id: string, grade: Grade, opts: { forgive?: boolean } = {}) {
+  const forgive = grade === "again" && opts.forgive === true;
   const now = Date.now();
   const minuteMs = 60_000;
   // Cadência contínua: as cartas voltam de minutos em minutos para o usuário
@@ -769,6 +777,7 @@ export function reviewCard(id: string, grade: Grade) {
         reps = 0;
         interval = 0;
         ease = Math.max(1.3, ease - 0.2);
+        if (forgive) return { ...c, reps: 0, interval: 0, dueAt: now + minuteMs };
         return { ...c, ease, interval, reps, dueAt: now + minuteMs, lapses: lapses + 1, successes };
       }
 
@@ -791,7 +800,9 @@ export function reviewCard(id: string, grade: Grade) {
 
   // --- Rank / LP ------------------------------------------------------
   const isCorrect = grade !== "again";
-  if (grade === "again") {
+  if (forgive) {
+    // Segunda Chance: sem perda de LP.
+  } else if (grade === "again") {
     awardLp(LP.reviewWrong, "review.wrong");
   } else {
     const delta = grade === "easy" ? LP.reviewEasy : grade === "good" ? LP.reviewGood : LP.reviewHard;
@@ -986,9 +997,10 @@ function computeStreak(): Streak {
   };
 }
 export function getStreak(): Streak {
+  // Punição por streak quebrado — aplicada uma vez por lastDay perdido
+  // (ou evitada pelo Escudo de Streak, que ajusta o lastDay).
+  maybePenalizeBrokenStreak(computeStreak());
   const s = computeStreak();
-  // Punição por streak quebrado — aplicada uma vez por lastDay perdido.
-  maybePenalizeBrokenStreak(s);
   const key = `${s.current}|${s.longest}|${s.lastDay}|${s.startedOn ?? ""}|${(s.milestonesReached ?? []).join(",")}|${Object.keys(s.history ?? {}).length}`;
   if (key !== streakSnapshotKey) {
     streakSnapshotKey = key;
@@ -1009,6 +1021,29 @@ function maybePenalizeBrokenStreak(effective: Streak) {
   if (effective.current !== 0 || prevCurrent <= 0) return;
   const marker = home.punishments?.streakBrokenAppliedFor;
   if (marker === stored.lastDay) return;
+
+  // Escudo de Streak: espera a carteira deste perfil para saber se há cargas.
+  const wallet = getWallet();
+  if (!wallet.loaded || wallet.profileId !== activeProfile) return;
+  const today = todayKey();
+  const missed = missedDays(stored.lastDay, today, daysBetween);
+  const shields = wallet.powerups.streak_shield ?? 0;
+  if (missed > 0 && shields >= missed) {
+    home = { ...home, streak: { ...stored, lastDay: yesterdayKey(today) } };
+    void consumePowerupCharges("streak_shield", missed);
+    emitHome();
+    scheduleSave();
+    if (isBrowser()) {
+      toast.success(`Escudo de Streak usado — sua sequência de ${prevCurrent} dias está salva!`, {
+        description:
+          missed === 1
+            ? "Você ficou 1 dia sem estudar e o escudo protegeu."
+            : `Você ficou ${missed} dias sem estudar e ${missed} escudos protegeram.`,
+        duration: 7000,
+      });
+    }
+    return;
+  }
   const delta = LP.streakBrokenFor(prevCurrent);
   if (delta < 0) {
     awardLp(delta, "streak.broken");
@@ -1101,6 +1136,44 @@ export function getEnemyCards(deckId?: string): Card[] {
   return state.cards.filter(
     (c) => isEnemy(c) && !isLearned(c) && (deckId ? c.deckId === deckId : true),
   );
+}
+
+/** Portal Temporal: traz para agora as cartas que venceriam nas próximas `hours`. */
+export function warpDueCards(hours = 24): number {
+  const now = Date.now();
+  const limit = now + hours * 3_600_000;
+  let moved = 0;
+  state = {
+    ...state,
+    cards: state.cards.map((c) => {
+      if (isLearned(c) || c.dueAt <= now || c.dueAt > limit) return c;
+      moved += 1;
+      return { ...c, dueAt: now };
+    }),
+  };
+  if (moved > 0) {
+    emit();
+    scheduleSave();
+  }
+  return moved;
+}
+
+/** Cartas inimigas ainda não derrotadas (alvo da Purga Inimiga). */
+export function getActiveEnemies(): Card[] {
+  return state.cards.filter((c) => isEnemy(c) && !isDefeated(c) && !isLearned(c));
+}
+
+/** Purga Inimiga: a carta volta a ser comum (zera erros e acertos). */
+export function purgeEnemy(id: string): boolean {
+  const card = state.cards.find((c) => c.id === id);
+  if (!card || !isEnemy(card) || isDefeated(card)) return false;
+  state = {
+    ...state,
+    cards: state.cards.map((c) => (c.id === id ? { ...c, lapses: 0, successes: 0 } : c)),
+  };
+  emit();
+  scheduleSave();
+  return true;
 }
 
 export function cardsForDeck(deckId: string): Card[] {
@@ -1234,3 +1307,14 @@ export function useMeta<T>(key: string): T | undefined {
 }
 
 
+
+// Quando a carteira carrega (ou muda), confere de novo o streak: o Escudo
+// só pode ser avaliado com as cargas do perfil em mãos.
+if (typeof window !== "undefined") {
+  subscribeWallet(() => {
+    if (!hydrated || !activeProfile) return;
+    const w = getWallet();
+    if (!w.loaded || w.profileId !== activeProfile) return;
+    maybePenalizeBrokenStreak(computeStreak());
+  });
+}
