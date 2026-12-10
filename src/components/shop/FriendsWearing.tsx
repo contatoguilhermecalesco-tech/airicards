@@ -4,19 +4,8 @@ import { Sparkles } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { PROFILES } from "@/lib/profile";
 import type { FriendInventory } from "@/lib/friend-inventory";
-import { cosmeticArtFor } from "@/lib/cosmetic-art";
-import { getShopAssetOverride } from "@/lib/shop-asset-overrides";
-import { getDynamicCosmeticById } from "@/lib/cosmetic-registry";
+import { CosmeticThumb } from "@/components/shop/CosmeticThumb";
 import { bundleItemIds, cosmeticKeyOfItem, type ShopItem } from "@/lib/shop";
-
-function thumbOf(item: ShopItem): string | null {
-  return (
-    getShopAssetOverride(item.id)?.art ??
-    getDynamicCosmeticById(item.id)?.artUrl ??
-    cosmeticArtFor((item.payload ?? null) as Record<string, unknown> | null) ??
-    null
-  );
-}
 
 /** Para cada amigo, os itens da loja que ele está usando. */
 export function friendsWearing(
@@ -74,7 +63,6 @@ export function FriendsWearing({
               </div>
               <ul className="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-0.5">
                 {worn.map((it) => {
-                  const art = thumbOf(it);
                   const from = bundleOf.get(it.id);
                   return (
                     <li key={it.id} className="shrink-0">
@@ -84,12 +72,8 @@ export function FriendsWearing({
                         title={`Ver ${it.name}`}
                         className="flex w-[132px] items-center gap-2 rounded-lg border border-white/[0.08] bg-black/25 p-1.5 text-left transition hover:border-shop-gold/50 hover:bg-black/40"
                       >
-                        <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-md bg-black/40">
-                          {art ? (
-                            <img src={art} alt="" loading="lazy" className="h-full w-full object-contain" />
-                          ) : (
-                            <Sparkles className="h-4 w-4 text-violet-200" strokeWidth={2.25} />
-                          )}
+                        <span className="relative h-10 w-10 shrink-0 overflow-hidden rounded-md bg-black/40">
+                          <CosmeticThumb item={it} />
                         </span>
                         <span className="min-w-0">
                           <span className="block truncate text-[11px] font-semibold text-foreground">{it.name}</span>

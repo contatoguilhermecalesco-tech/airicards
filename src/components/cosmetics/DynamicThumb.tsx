@@ -29,7 +29,7 @@ export function DynamicThumb({ walletKey }: { walletKey: string | null | undefin
     return (
       <span aria-hidden className="absolute inset-0 bg-[linear-gradient(160deg,#2a1f4a,#0d0b14)]">
         {/* Miniatura: sempre CSS (várias cenas 3D no inventário pesariam). */}
-        <DynamicOverlay {...overlay} renderer="css" halo={false} density={10} />
+        <DynamicOverlay {...overlay} renderer="css" halo={false} density={14} size={Math.min(overlay.size ?? 1, 0.8)} />
       </span>
     );
   }
@@ -50,10 +50,10 @@ export function DynamicThumb({ walletKey }: { walletKey: string | null | undefin
   }
   if (title) {
     return (
-      <span aria-hidden className="absolute inset-0 grid place-items-center px-1.5">
+      <span aria-hidden className="absolute inset-0 grid place-items-center px-[10%] [container-type:inline-size]">
         <span
-          className="line-clamp-2 bg-clip-text text-center text-[9px] font-black uppercase leading-tight tracking-wider text-transparent"
-          style={{ backgroundImage: `linear-gradient(90deg, ${title.from}, ${title.to})` }}
+          className="line-clamp-3 bg-clip-text text-center font-black uppercase leading-tight tracking-wider text-transparent"
+          style={{ backgroundImage: `linear-gradient(90deg, ${title.from}, ${title.to})`, fontSize: thumbTitleSize(title.text) }}
         >
           {title.text}
         </span>
@@ -71,4 +71,10 @@ export function DynamicThumb({ walletKey }: { walletKey: string | null | undefin
     );
   }
   return null;
+}
+
+/** Fonte do título na miniatura: a palavra mais longa cabe inteira na largura. */
+export function thumbTitleSize(t: string): string {
+  const longest = Math.max(4, ...t.split(/\s+/).map((w) => w.length));
+  return `min(15px, ${(100 / (longest * 0.78)).toFixed(1)}cqw)`;
 }

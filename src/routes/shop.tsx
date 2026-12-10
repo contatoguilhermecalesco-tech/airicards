@@ -30,6 +30,9 @@ import { useWallet, loadWallet, getWallet } from "@/lib/wallet-store";
 import { useFriendInventories } from "@/lib/friend-inventory";
 import { WishlistButton } from "@/components/shop/WishlistButton";
 import { FriendsWearing } from "@/components/shop/FriendsWearing";
+import { CosmeticThumb, cosmeticThumbArt } from "@/components/shop/CosmeticThumb";
+import { BundleCountdown } from "@/components/shop/BundleCountdown";
+import { isBundleExpired } from "@/lib/bundle-expiry";
 import { ShopGiftDialog } from "@/components/shop/ShopGiftDialog";
 import { ShopCard } from "@/components/shop/ShopCard";
 import { ShopHelpDialog } from "@/components/shop/ShopHelpDialog";
@@ -83,7 +86,6 @@ import { AiriShopMascot, AIRI_SHOP_EMOTES } from "@/components/shop/AiriShopMasc
 import { resolveShopMascotVariant } from "@/lib/airi-shop-mood";
 import { useAppSettings } from "@/lib/app-settings";
 
-import { cosmeticArtFor } from "@/lib/cosmetic-art";
 
 // Curated visual overrides — keyed by shop item id. Falls back to
 // featured_slots assets when admin uploads custom art.
@@ -320,6 +322,8 @@ function ShopPage() {
         }
       }
       if (it.active === false) return; // bundles ocultos vêm só para o filtro acima
+      // Bundle com prazo vencido sai da loja.
+      if (it.kind === "bundle" && isBundleExpired(it.payload)) return;
       // Cromas aparecem só dentro da prévia do item original.
       if (isChromaItem(it)) return;
       // IMPORTANTE: Removemos a trava que impedia itens de bundles de aparecerem na lista 'unified'
@@ -636,6 +640,8 @@ function ShopPage() {
           ? "Arlys insuficientes."
           : r.reason === "limit"
             ? "Você já guarda o máximo deste power-up."
+            : r.reason === "expired"
+              ? "Este bundle já saiu da loja."
             : r.reason === "already_owned"
             ? "Você já tem este item."
             : "Não foi possível comprar.",
@@ -676,6 +682,8 @@ function ShopPage() {
           ? "Arlys insuficientes."
           : r.reason === "limit"
             ? "Você já guarda o máximo deste power-up."
+            : r.reason === "expired"
+              ? "Este bundle já saiu da loja."
             : r.reason === "already_owned"
             ? "Você já tem este item."
             : "Não foi possível comprar.",
@@ -700,6 +708,8 @@ function ShopPage() {
           ? "Arlys insuficientes."
           : r.reason === "limit"
             ? "Você já guarda o máximo deste power-up."
+            : r.reason === "expired"
+              ? "Este bundle já saiu da loja."
             : r.reason === "already_owned"
             ? "Você já tem este item."
             : "Não foi possível comprar.",
@@ -1178,9 +1188,7 @@ function UnifiedCard({
 }) {
   const rarity = RARITY_META[item.rarity];
   const Icon = ICONS[item.icon] ?? Sparkles;
-  const cosmeticArt = cosmeticArtFor(
-    ((item.raw as ShopItem).payload ?? null) as Record<string, unknown> | null,
-  );
+  const cosmeticArt = item.kind === "cosmetic" ? cosmeticThumbArt(item.raw as ShopItem) : null;
   const isVitrine = view === "vitrine";
   const isPowerup = item.kind === "powerup";
   const puPal = isPowerup ? powerupPalette(item.accent) : null;
@@ -1351,7 +1359,15 @@ function UnifiedCard({
               </span>
             )}
           </div>
-          {!cosmeticArt && (
+          {!cosmeticArt && item.kind === "cosmetic" && (
+            <span
+              className="pointer-events-none absolute left-1/2 top-1/2 aspect-square h-[72%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-white/15 transition-transform duration-500 group-hover/cover:scale-[1.06]"
+              style={{ boxShadow: `0 10px 28px -8px ${rarity.glow}` }}
+            >
+              <CosmeticThumb item={item.raw as ShopItem} />
+            </span>
+          )}
+          {!cosmeticArt && item.kind !== "cosmetic" && (
             <div className="pointer-events-none absolute bottom-3 left-3">
               <span
                 className="grid h-11 w-11 place-items-center rounded-2xl border border-white/25 bg-black/30 text-white backdrop-blur"
@@ -1421,6 +1437,9 @@ function UnifiedCard({
           {item.description || "Sem descrição."}
         </p>
 
+        {item.kind === "bundle" && (
+          <BundleCountdown payload={(item.raw as ShopItem).payload} className="mt-3" />
+        )}
         <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/5 pt-3">
           <span className="inline-flex items-center gap-1 text-sm font-semibold">
             <ArlysIcon className="h-3.5 w-3.5 text-violet-300" strokeWidth={2.5} />
@@ -1499,9 +1518,7 @@ function ListRow({
 }) {
   const rarity = RARITY_META[item.rarity];
   const Icon = ICONS[item.icon] ?? Sparkles;
-  const cosmeticArt = cosmeticArtFor(
-    ((item.raw as ShopItem).payload ?? null) as Record<string, unknown> | null,
-  );
+  const cosmeticArt = item.kind === "cosmetic" ? cosmeticThumbArt(item.raw as ShopItem) : null;
   const isPowerup = item.kind === "powerup";
   const isDeck = item.kind === "decks";
   const isPack = item.kind === "pack";
@@ -1536,6 +1553,10 @@ function ListRow({
             draggable={false}
             className="h-9 w-9 object-contain"
           />
+        ) : item.kind === "cosmetic" ? (
+          <span className="relative h-full w-full">
+            <CosmeticThumb item={item.raw as ShopItem} />
+          </span>
         ) : (
           <Icon className="h-5 w-5" strokeWidth={2.25} />
         )}

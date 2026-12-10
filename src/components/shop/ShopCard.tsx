@@ -5,10 +5,11 @@ import { ArlysIcon } from "@/components/StatChip";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { PromoBadge, PromoStrike } from "@/components/shop/PromoBadge";
 import { WishlistButton } from "@/components/shop/WishlistButton";
-import { DynamicThumb, hasDynamicThumb } from "@/components/cosmetics/DynamicThumb";
+import { BundleCountdown } from "@/components/shop/BundleCountdown";
+import { bundleExpiresAt } from "@/lib/bundle-expiry";
+import { CosmeticThumb, cosmeticThumbArt } from "@/components/shop/CosmeticThumb";
 import {
   DeckCover,
-  ICONS,
   PackCover,
   PowerupCover,
   RARITY_META,
@@ -16,10 +17,6 @@ import {
   powerupBadge,
   type Rarity,
 } from "@/components/shop/shop-visuals";
-import { cosmeticArtFor } from "@/lib/cosmetic-art";
-import { getDynamicCosmeticById } from "@/lib/cosmetic-registry";
-import { getShopAssetOverride } from "@/lib/shop-asset-overrides";
-import { payloadArt } from "@/lib/shop-upload";
 import { PROFILES } from "@/lib/profile";
 import { shortLabel } from "@/lib/shop";
 import type { ShopPromo } from "@/lib/shop-promo";
@@ -114,14 +111,7 @@ function Cover({
     );
   }
   // Cosmético
-  const dyn = getDynamicCosmeticById(item.id);
-  const art =
-    getShopAssetOverride(item.id)?.art ??
-    payloadArt(payload) ??
-    dyn?.artUrl ??
-    cosmeticArtFor(payload) ??
-    null;
-  const Icon = ICONS[item.icon] ?? Sparkles;
+  const art = cosmeticThumbArt({ id: item.id, payload });
   return (
     <div
       className="absolute inset-0"
@@ -137,16 +127,12 @@ function Cover({
           draggable={false}
           className="absolute left-1/2 top-1/2 h-[82%] w-[82%] -translate-x-1/2 -translate-y-1/2 object-contain drop-shadow-[0_8px_22px_rgba(0,0,0,0.55)] transition-transform duration-500 group-hover:scale-[1.06]"
         />
-      ) : dyn && hasDynamicThumb(dyn.walletKey) ? (
-        <div className="absolute inset-[12%] grid place-items-center">
-          <DynamicThumb walletKey={dyn.walletKey} />
-        </div>
       ) : (
         <span
-          className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-2xl border border-white/20 bg-black/30 text-white"
+          className="absolute left-1/2 top-1/2 aspect-square h-[72%] -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-2xl border border-white/15 transition-transform duration-500 group-hover:scale-[1.06]"
           style={{ boxShadow: `0 10px 28px -8px ${rarity.glow}` }}
         >
-          <Icon className="h-6 w-6" strokeWidth={2.25} />
+          <CosmeticThumb item={{ id: item.id, name: item.name, payload }} />
         </span>
       )}
     </div>
@@ -185,6 +171,7 @@ export function ShopCard({
   const wishable = item.kind === "cosmetic" || item.kind === "bundle";
   const showRarity = item.kind === "cosmetic" || item.kind === "bundle";
   const isBundle = item.kind === "bundle";
+  const timed = isBundle && bundleExpiresAt(payloadOf(item.raw)) !== null;
 
   const action = busy
     ? { label: "…", disabled: true, tone: "gold" as const }
@@ -284,7 +271,12 @@ export function ShopCard({
           </h3>
         </div>
 
-        <div className="mt-auto flex min-h-5 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        {timed && (
+          <div className="mt-auto">
+            <BundleCountdown payload={payloadOf(item.raw)} />
+          </div>
+        )}
+        <div className={`${timed ? "" : "mt-auto "}flex min-h-5 flex-wrap items-center gap-x-1.5 gap-y-0.5`}>
           {!owned && (
             <>
               <ArlysIcon className="h-3.5 w-3.5 text-violet-300" strokeWidth={2.5} />
