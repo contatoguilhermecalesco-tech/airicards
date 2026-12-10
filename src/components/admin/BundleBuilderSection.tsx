@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import {
   AlertTriangle,
+  Hourglass,
   Calendar,
   Check,
   Copy,
@@ -77,6 +78,8 @@ import {
 } from "@/lib/bundle-rules";
 import { PROFILES } from "@/lib/profile";
 import { ChromaManagerModal } from "./ChromaManagerModal";
+import { BundleExpiryField } from "./BundleExpiryField";
+import { BUNDLE_DEFAULT_DAYS, bundleExpiresAt, deadlineInDays, formatCountdown } from "@/lib/bundle-expiry";
 
 const ICON_CHOICES = [
   "crown",
@@ -464,6 +467,7 @@ export function BundleBuilderSection() {
                         <PriceLine count={info.ids.length} value={info.value} price={b.price} discount={info.discount} />
                         {ownerText && <span title={ownerText}> · {ownerText.split(" (")[0]}</span>}
                       </p>
+                      <ExpiryTag payload={b.payload} />
                       {info.issues.length > 0 && (
                         <div className="mt-1 flex flex-wrap gap-1">
                           {info.issues.map((issue) => (
@@ -674,6 +678,12 @@ function BundleEditor({
     typeof initial?.payload?.rarity === "string" ? String(initial.payload.rarity) : "",
   );
   const [active, setActive] = useState(initial?.active ?? true);
+  // Prazo na loja: bundle novo já nasce com o padrão (14 dias).
+  const [expiresAt, setExpiresAt] = useState<string | null>(() => {
+    if (!initial) return deadlineInDays(BUNDLE_DEFAULT_DAYS).toISOString();
+    const raw = (initial.payload as { expires_at?: unknown } | null)?.expires_at;
+    return typeof raw === "string" && raw ? raw : null;
+  });
   const [sortOrder, setSortOrder] = useState<string>(String(initial?.sort_order ?? 0));
   const [picked, setPicked] = useState<string[]>(initial ? bundleItemIds(initial) : []);
   const [patches, setPatches] = useState<Record<string, ChildPatch>>({});
@@ -827,6 +837,7 @@ function BundleEditor({
         sort_order: Number(sortOrder) || 0,
         active,
         splash_url: splash,
+        expires_at: expiresAt,
       };
       if (isEdit && initial) {
         await updateShopBundle(initial.id, { ...common, basePayload: initial.payload ?? {} });
@@ -1025,6 +1036,8 @@ function BundleEditor({
                     />
                   </span>
                 </button>
+
+                <BundleExpiryField value={expiresAt} onChange={setExpiresAt} />
               </div>
             )}
 
@@ -2023,5 +2036,25 @@ function RulePanel({
         </div>
       )}
     </div>
+  );
+}
+
+/** Lista do Admin: quanto tempo o bundle ainda fica na loja. */
+function ExpiryTag({ payload }: { payload: unknown }) {
+  const end = bundleExpiresAt(payload);
+  const left = end === null ? null : end - Date.now();
+  return (
+    <span
+      className={`mt-1 inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium tabular-nums ${
+        left === null
+          ? "bg-white/[0.05] text-foreground/45"
+          : left <= 0
+            ? "bg-rose-500/15 text-rose-200"
+            : "bg-amber-400/15 text-amber-100"
+      }`}
+    >
+      <Hourglass className="h-2.5 w-2.5" strokeWidth={2.5} />
+      {left === null ? "Sem prazo" : left <= 0 ? "Saiu da loja" : `Sai em ${formatCountdown(left)}`}
+    </span>
   );
 }

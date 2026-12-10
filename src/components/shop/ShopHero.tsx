@@ -10,6 +10,7 @@ import type { ShopItem } from "@/lib/shop";
 import type { PublishedDeckRow } from "@/lib/marketplace";
 import type { ShopPromo } from "@/lib/shop-promo";
 import { PromoBadge, PromoStrike } from "@/components/shop/PromoBadge";
+import { BundleCountdown } from "@/components/shop/BundleCountdown";
 
 export type FeaturedItem = {
   id: string;
@@ -191,7 +192,15 @@ export function ShopHero({
               {item.description || "Item exclusivo da loja airi."}
             </p>
 
-            <div className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-2 sm:flex sm:gap-3">
+            {item.kind === "bundle" && (
+              <BundleCountdown
+                key={item.id}
+                payload={(item.raw as { payload?: unknown })?.payload}
+                variant="bar"
+                className="mt-4"
+              />
+            )}
+            <div className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] items-stretch gap-2 sm:flex sm:gap-3">
               <div className="inline-flex items-center gap-2 border border-shop-gold/35 bg-shop-ink/70 px-3 py-2">
                 <ArlysIcon className="h-4 w-4 text-shop-gold-bright" strokeWidth={2.5} />
                 {promo && <PromoStrike promo={promo} />}

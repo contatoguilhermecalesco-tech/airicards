@@ -136,7 +136,7 @@ export async function listMyPurchases(profileId: string) {
 
 export type BuyResult =
   | { ok: true; kind: ShopKind | "deck"; message: string; deckId?: string }
-  | { ok: false; reason: "insufficient" | "already_owned" | "limit" | "error" };
+  | { ok: false; reason: "insufficient" | "already_owned" | "limit" | "expired" | "error" };
 
 async function logPurchase(row: {
   buyer_profile_id: string;
@@ -153,12 +153,14 @@ export { cosmeticKeyOfItem, shortLabel, quoteBundle, type BundleQuote } from "./
 import { cosmeticKeyOfItem, quoteBundle } from "./bundle-quote";
 import { grantPackDeck, ownsPack, packHasDeck } from "./pack-grant";
 import { powerupDef } from "./powerups";
+import { isBundleExpired } from "./bundle-expiry";
 
 export async function buyShopItem(profileId: string, item: ShopItem): Promise<BuyResult> {
   const wallet = getWallet();
   let price = item.price;
   let bundleContents: ShopItem[] | null = null;
   if (item.kind === "bundle") {
+    if (isBundleExpired(item.payload)) return { ok: false, reason: "expired" };
     bundleContents = await getBundleContents(item);
     const q = quoteBundle(item, bundleContents, (c) =>
       c.kind === "pack" ? ownsPack(c.id) : wallet.cosmetics.includes(cosmeticKeyOfItem(c)),
@@ -291,10 +293,13 @@ export async function createShopBundle(input: {
   active?: boolean;
   /** Capa panorâmica 16:9 (Splash Art) enviada pelo Admin. */
   splash_url?: string | null;
+  /** Quando sai da loja (ISO); null/ausente = sem prazo. */
+  expires_at?: string | null;
 }): Promise<ShopItem> {
   const payload: Record<string, unknown> = { items: input.items };
   if (input.rarity) payload.rarity = input.rarity;
   if (input.splash_url) payload.splash_url = input.splash_url;
+  if (input.expires_at) payload.expires_at = input.expires_at;
   const row = {
     id: input.id,
     kind: "bundle",
@@ -367,6 +372,8 @@ export async function updateShopBundle(
     rarity?: string | null;
     /** Capa 16:9 do bundle; null remove a capa personalizada. */
     splash_url?: string | null;
+    /** Quando sai da loja (ISO); null remove o prazo. */
+    expires_at?: string | null;
     /** payload atual, para preservar chaves extras ao regravar */
     basePayload?: Record<string, unknown>;
     /** payload completo (ex.: promoções) */
@@ -381,7 +388,12 @@ export async function updateShopBundle(
   if (patch.accent !== undefined) row.accent = patch.accent;
   if (patch.active !== undefined) row.active = patch.active;
   if (patch.sort_order !== undefined) row.sort_order = patch.sort_order;
-  if (patch.items !== undefined || patch.rarity !== undefined || patch.splash_url !== undefined) {
+  if (
+    patch.items !== undefined ||
+    patch.rarity !== undefined ||
+    patch.splash_url !== undefined ||
+    patch.expires_at !== undefined
+  ) {
     const { promoResolved: _r, ...base } = (patch.basePayload ?? {}) as Record<string, unknown>;
     const payload: Record<string, unknown> = { ...base };
     if (patch.items !== undefined) payload.items = patch.items;
@@ -392,6 +404,10 @@ export async function updateShopBundle(
     if (patch.splash_url !== undefined) {
       if (patch.splash_url) payload.splash_url = patch.splash_url;
       else delete payload.splash_url;
+    }
+    if (patch.expires_at !== undefined) {
+      if (patch.expires_at) payload.expires_at = patch.expires_at;
+      else delete payload.expires_at;
     }
     row.payload = payload;
   }

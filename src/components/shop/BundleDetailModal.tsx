@@ -28,6 +28,7 @@ import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useViewerProfile } from "@/lib/profile";
 import { AuraRing } from "@/components/AuraRing";
 import type { AuraProfile } from "@/lib/aura";
+import { BundleCountdown } from "@/components/shop/BundleCountdown";
 
 export function BundleDetailModal({
   bundle,
@@ -285,6 +286,7 @@ export function BundleDetailModal({
           <div className="border-t border-white/[0.06] bg-black/25 p-4 sm:p-5">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between sm:gap-4">
               <div className="min-w-0">
+                <BundleCountdown payload={bundle.payload} className="mb-2" />
                 {(bundle.payload as { promoResolved?: ShopPromo })?.promoResolved && (
                   <div className="mb-1 flex items-center gap-2">
                     <PromoBadge promo={(bundle.payload as { promoResolved: ShopPromo }).promoResolved} />
