@@ -34,6 +34,7 @@ import {
   IdCard,
 } from "lucide-react";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
+import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
 
 import { StatChip, ArlysIcon } from "@/components/StatChip";
 import { useCurrentProfile } from "@/lib/profile";
@@ -464,6 +465,7 @@ function PerfilPage() {
   const wallet = useWallet();
   // Link vindo da loja ("Ver no inventário"): /perfil?inv=<slot> ou ?inv=novo.
   const [invParam, setInvParam] = useState<string | null>(null);
+  const [cardOpen, setCardOpen] = useState(false);
   useEffect(() => {
     if (typeof window === "undefined") return;
     setInvParam(new URLSearchParams(window.location.search).get("inv"));
@@ -710,10 +712,21 @@ function PerfilPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
       {/* ============ PROFILE PREVIEW ============ */}
       <section
-        className="relative overflow-hidden rounded-lg border border-border bg-profile-panel shadow-[0_24px_60px_-32px_var(--profile-shadow)] lg:sticky lg:top-24"
+        className={`relative bg-profile-panel shadow-[0_24px_60px_-32px_var(--profile-shadow)] lg:sticky lg:top-24 ${
+          playerCard ? "rounded-b-lg max-lg:overflow-visible lg:overflow-hidden" : "overflow-hidden rounded-lg border border-border"
+        }`}
       >
+        {/* Com cartão, a arte vai de borda a borda: a moldura começa abaixo da capa */}
+        {playerCard && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 top-[128px] z-[1] rounded-b-lg border border-t-0 border-border sm:top-[144px]"
+          />
+        )}
         <div
-          className={`relative h-[128px] w-full overflow-hidden sm:h-[144px] ${
+          className={`relative h-[128px] overflow-hidden sm:h-[144px] ${
+            playerCard ? "max-lg:mx-[calc(-1*clamp(0.75rem,4vw,1.5rem))] lg:w-full" : "w-full"
+          } ${
             showBanner ? "cosmetic-banner-animated" : ""
           }`}
           style={{ background: "var(--profile-base)" }}
@@ -728,6 +741,7 @@ function PerfilPage() {
                transform: "scale(1.01)",
             }}
           />
+          {playerCard && <PlayerCardCover card={playerCard} />}
           {showBanner && (
             <span
               aria-hidden
@@ -980,20 +994,29 @@ function PerfilPage() {
               </div>
             )}
             {playerCard && (
-              <div className="mt-4 flex justify-center">
-                <PlayerCardTall
-                  card={playerCard}
-                  name={profile?.name}
-                  subtitle={
-                    rank
-                      ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
-                      : "Sem rank"
-                  }
-                  footer={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={30} /> : null}
-                  width={140}
-                />
+              <div className="mt-3 flex justify-center">
+                <PlayerCardViewButton card={playerCard} onClick={() => setCardOpen(true)} />
               </div>
             )}
+            <PlayerCardLightbox
+              open={cardOpen && !!playerCard}
+              onClose={() => setCardOpen(false)}
+              render={(width) =>
+                playerCard ? (
+                  <PlayerCardTall
+                    card={playerCard}
+                    name={profile?.name}
+                    subtitle={
+                      rank
+                        ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
+                        : "Sem rank"
+                    }
+                    footer={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={width > 200 ? 40 : 30} /> : null}
+                    width={width}
+                  />
+                ) : null
+              }
+            />
             </div>
 
             <div className="mt-4 h-px w-full bg-border" />

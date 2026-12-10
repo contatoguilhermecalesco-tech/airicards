@@ -46,6 +46,7 @@ import { PokeButton } from "@/components/PokeButton";
 import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
+import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
 
 export const Route = createFileRoute("/perfil_/$id")({
   head: () => ({
@@ -90,6 +91,7 @@ function PerfilViewer() {
   const profile = useMemo(() => PROFILES.find((p) => p.id === id) ?? null, [id]);
   const { snapshot, loading } = useProfileSnapshot(profile?.id);
   const [items, setItems] = useState<ShopItem[] | null>(null);
+  const [cardOpen, setCardOpen] = useState(false);
   // Redesenha quando chegam os cosméticos criados no Admin.
   useCosmeticRegistryVersion();
 
@@ -165,6 +167,19 @@ function PerfilViewer() {
   const streak = snapshot?.streak;
   const bio = snapshot?.wallet.bio?.trim();
   const playerCard = playerCardByKey(equipped.player_card);
+  const rankLabel = rank
+    ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
+    : "Sem rank";
+  const renderCard = (width: number) =>
+    playerCard ? (
+      <PlayerCardTall
+        card={playerCard}
+        name={profile.name}
+        subtitle={rankLabel}
+        footer={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={width > 200 ? 40 : 30} /> : null}
+        width={width}
+      />
+    ) : null;
 
 
   return (
@@ -181,13 +196,24 @@ function PerfilViewer() {
       </div>
 
       {/* HERO */}
-      <section className="relative overflow-hidden rounded-3xl border border-white/10" style={{ background: "#1e1f22" }}>
+      <section
+        className={`relative ${playerCard ? "rounded-b-3xl" : "overflow-hidden rounded-3xl border border-white/10"}`}
+        style={{ background: "#1e1f22" }}
+      >
+        {/* Com cartão, a arte vai de borda a borda: a moldura começa abaixo da capa */}
+        {playerCard && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute inset-x-0 bottom-0 top-40 z-[1] rounded-b-3xl border border-t-0 border-white/10 sm:top-44"
+          />
+        )}
         <div
-          className={`relative h-40 overflow-hidden sm:h-44 ${showBanner ? "cosmetic-banner-animated" : ""}`}
+          className={`relative h-40 overflow-hidden sm:h-44 ${playerCard ? "-mx-4 sm:-mx-6" : ""} ${showBanner ? "cosmetic-banner-animated" : ""}`}
           style={{
             background: showBanner ? heroPalette.gradient : "linear-gradient(135deg,#16121d 0%,#0d0a12 100%)",
           }}
         >
+          {playerCard && <PlayerCardCover card={playerCard} />}
           {effect && (
             <>
               <span aria-hidden className="cosmetic-sparkle pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-white" style={{ top: "22%", left: "70%", animationDelay: "0.2s" }} />
@@ -228,6 +254,12 @@ function PerfilViewer() {
         </div>
 
         <div className="relative px-5 pb-5">
+          <div className={playerCard ? "sm:flex sm:items-start sm:gap-6" : ""}>
+          {/* Computador: cartão ao lado das informações, subindo sobre a capa */}
+          {playerCard && (
+            <div className="relative z-10 hidden shrink-0 sm:-mt-24 sm:block">{renderCard(170)}</div>
+          )}
+          <div className="min-w-0 flex-1">
           <div className="relative -mt-12 flex items-end justify-center">
             <div
               className={`relative grid place-items-center ${showDecoration ? "cosmetic-avatar-float" : ""}`}
@@ -344,19 +376,10 @@ function PerfilViewer() {
               <span className="text-white/40">{handleSuffix}</span>
             </p>
 
+            {/* Celular: o cartão abre em tela cheia */}
             {playerCard && (
-              <div className="mt-4 flex justify-center">
-                <PlayerCardTall
-                  card={playerCard}
-                  name={profile.name}
-                  subtitle={
-                    rank
-                      ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
-                      : "Sem rank"
-                  }
-                  footer={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={30} /> : null}
-                  width={140}
-                />
+              <div className="mt-3 flex justify-center sm:hidden">
+                <PlayerCardViewButton card={playerCard} onClick={() => setCardOpen(true)} />
               </div>
             )}
 
@@ -368,7 +391,7 @@ function PerfilViewer() {
             </p>
 
             <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-white/80">Membro airi</p>
-            <div className="mt-1 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className={`mt-1 grid grid-cols-2 gap-2 ${playerCard ? "" : "sm:grid-cols-4"}`}>
               <StatChip
                 label={rank ? TIER_LABEL[rank.tier] : "Sem rank"}
                 value={rank && rank.division !== null ? DIVISION_ROMAN[rank.division] : ""}
@@ -395,7 +418,10 @@ function PerfilViewer() {
               />
             </div>
           </div>
+          </div>
+          </div>
         </div>
+        <PlayerCardLightbox open={cardOpen} onClose={() => setCardOpen(false)} render={renderCard} />
       </section>
 
       {/* STUDY STATS */}

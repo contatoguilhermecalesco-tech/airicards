@@ -53,7 +53,8 @@ import { RARITY_META, RARITY_ORDER, type Rarity } from "@/components/shop/shop-v
 import { SOUND_PRESETS, type SoundPreset } from "@/lib/cosmetic-sound";
 import { RadioPanel } from "@/components/cosmetics/RadioDemo";
 import { CharmStage, DEFAULT_CHARM, type CharmSide } from "@/components/cosmetics/CardCharm";
-import { DEFAULT_PLAYER_CARD, PlayerCardStage } from "@/components/cosmetics/PlayerCard";
+import { DEFAULT_PLAYER_CARD } from "@/components/cosmetics/PlayerCard";
+import { PlayerCardStage } from "@/components/cosmetics/PlayerCardShowcase";
 
 const LBL = "text-[11px] font-semibold uppercase tracking-wider text-foreground/60";
 const INPUT =
@@ -818,7 +819,7 @@ export function CosmeticCreatorModal({
 
                   {slot === "player_card" && (
                     <>
-                      <p className={LBL}>Cartão alto (perfil)</p>
+                      <p className={LBL}>Cartão (ao lado do perfil e em tela cheia)</p>
                       <Slider
                         label="Horizontal"
                         value={cardTallX}
@@ -837,7 +838,7 @@ export function CosmeticCreatorModal({
                         onChange={setCardTallY}
                         format={(v) => (v < 20 ? "topo" : v > 80 ? "base" : `${v}%`)}
                       />
-                      <p className={`${LBL} pt-1`}>Faixa (ranking e duelo)</p>
+                      <p className={`${LBL} pt-1`}>Capa do perfil, ranking e duelo</p>
                       <Slider
                         label="Horizontal"
                         value={cardFocusX}
