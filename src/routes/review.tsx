@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef } from "react";
-import { X, Check, Swords, Trophy, Skull, Flame, Focus, Minimize2, Keyboard, CornerDownLeft, HelpCircle, Sparkles, Zap, GraduationCap, Heart } from "lucide-react";
+import { X, Check, Swords, Trophy, Skull, Flame, Focus, Minimize2, Keyboard, CornerDownLeft, HelpCircle, Sparkles, Zap, GraduationCap, Heart, Lightbulb } from "lucide-react";
 import {
   useStore,
   getDueCards,
@@ -14,7 +14,7 @@ import {
   registerHomeSession,
 } from "@/lib/flashcards-store";
 import { recordStudySession } from "@/lib/performance-store";
-import { matchAnswer } from "@/lib/answer-match";
+import { hintMask, matchAnswer } from "@/lib/answer-match";
 import { toast } from "sonner";
 import { awardLp, LP } from "@/lib/rank-store";
 import {
@@ -385,6 +385,24 @@ function Review() {
 
   // Segunda Chance: perdoa o erro desta carta (sem erro, sem inimiga, sem LP).
   const secondChances = wallet.powerups.second_chance ?? 0;
+
+  // Dica Arcana: mostra a primeira letra de cada palavra (1 por carta).
+  const hintCharges = wallet.powerups.hint_arcana ?? 0;
+  const [hintFor, setHintFor] = useState<string | null>(null);
+  const [usingHint, setUsingHint] = useState(false);
+  const hint = current && hintFor === current.id ? hintMask(current.back) : null;
+  async function handleHint() {
+    if (!current || hint || usingHint) return;
+    setUsingHint(true);
+    const ok = await consumePowerup("hint_arcana");
+    setUsingHint(false);
+    if (!ok) {
+      toast.error("Você não tem mais Dica Arcana.");
+      return;
+    }
+    setHintFor(current.id);
+    setTimeout(() => inputRef.current?.focus(), 50);
+  }
   const [usingChance, setUsingChance] = useState(false);
   async function handleSecondChance() {
     if (!current || usingChance) return;
@@ -920,6 +938,10 @@ function Review() {
                   onGiveUp={giveUp}
                   isEnemy={currentIsEnemy}
                   shake={shake}
+                  hint={hint}
+                  hintCharges={hintCharges}
+                  hintBusy={usingHint}
+                  onHint={() => void handleHint()}
                 />
               ) : verdict.correct ? (
                 <div className="space-y-4 animate-in fade-in slide-in-from-bottom-1 duration-200">
@@ -1435,6 +1457,10 @@ function TypeAnswerPanel({
   onGiveUp,
   isEnemy,
   shake,
+  hint,
+  hintCharges,
+  hintBusy,
+  onHint,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   value: string;
@@ -1443,6 +1469,11 @@ function TypeAnswerPanel({
   onGiveUp: () => void;
   isEnemy: boolean;
   shake: boolean;
+  /** Dica Arcana revelada para esta carta. */
+  hint: string | null;
+  hintCharges: number;
+  hintBusy: boolean;
+  onHint: () => void;
 }) {
   return (
     <div className="animate-in fade-in slide-in-from-bottom-1 duration-200">
@@ -1504,6 +1535,24 @@ function TypeAnswerPanel({
           className="w-full bg-transparent px-5 py-4 text-[17px] font-medium text-foreground placeholder:text-muted-foreground/40 focus:outline-none sm:text-[18px]"
         />
       </div>
+
+      {hint ? (
+        <div className="mt-2.5 flex items-center gap-2.5 rounded-2xl border border-cyan-400/25 bg-cyan-400/[0.06] px-4 py-2.5">
+          <Lightbulb className="h-4 w-4 shrink-0 text-cyan-300" strokeWidth={2.25} />
+          <span className="font-mono text-[15px] font-semibold tracking-[0.12em] text-cyan-100">{hint}</span>
+        </div>
+      ) : hintCharges > 0 ? (
+        <button
+          type="button"
+          onClick={onHint}
+          disabled={hintBusy}
+          className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-cyan-400/25 bg-cyan-400/[0.06] px-3 py-1.5 text-[12px] font-semibold text-cyan-200 transition hover:bg-cyan-400/[0.12] disabled:opacity-50"
+        >
+          <Lightbulb className="h-3.5 w-3.5" strokeWidth={2.25} />
+          Dica Arcana
+          <span className="rounded-full bg-cyan-400/15 px-1.5 text-[10.5px] tabular-nums">{hintCharges}×</span>
+        </button>
+      ) : null}
 
       <button
         onClick={onSubmit}

@@ -556,6 +556,22 @@ const POWERUP_PALETTE: Record<
     spark: "#cffafe",
     tag: "Oceano",
   },
+  // Amuleto da Promoção
+  ruby: {
+    base: "radial-gradient(120% 100% at 25% 15%, #fb7185 0%, transparent 55%), radial-gradient(120% 100% at 90% 95%, #7f1d1d 0%, transparent 60%), linear-gradient(160deg,#3b0a14 0%,#1a0509 100%)",
+    halo: "rgba(251,113,133,0.55)",
+    ring: "#fda4af",
+    spark: "#ffe4e6",
+    tag: "Rubi",
+  },
+  // Troca de Missão (verde-lima dos Desafios diários)
+  lime: {
+    base: "radial-gradient(120% 100% at 25% 15%, #a3e635 0%, transparent 55%), radial-gradient(120% 100% at 90% 95%, #365314 0%, transparent 60%), linear-gradient(160deg,#1a2e05 0%,#0b1402 100%)",
+    halo: "rgba(163,230,53,0.5)",
+    ring: "#bef264",
+    spark: "#ecfccb",
+    tag: "Vital",
+  },
 };
 
 

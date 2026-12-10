@@ -4,7 +4,8 @@
  * - session:  ativado no inventário, vale na próxima sessão de revisão (Dobrador de LP);
  * - timed:    ativado no inventário, vale por um tempo (Dobrador de Arlys, Portal Temporal);
  * - instant:  usado na hora, no inventário (Purga Inimiga);
- * - review:   usado durante a revisão, no momento do erro (Segunda Chance).
+ * - review:   usado durante a revisão (Segunda Chance, Dica Arcana);
+ * - missions: usado na página de Desafios diários (Troca de Missão).
  */
 export type PowerupId =
   | "streak_shield"
@@ -12,9 +13,12 @@ export type PowerupId =
   | "double_lp"
   | "time_warp"
   | "second_chance"
-  | "enemy_purge";
+  | "enemy_purge"
+  | "hint_arcana"
+  | "promo_amulet"
+  | "mission_swap";
 
-export type PowerupUse = "auto" | "session" | "timed" | "instant" | "review";
+export type PowerupUse = "auto" | "session" | "timed" | "instant" | "review" | "missions";
 
 /** Campo de prazo (em Boosts da carteira) de cada power-up com tempo. */
 export const BOOST_KEY = {
@@ -131,6 +135,49 @@ export const POWERUPS: Record<PowerupId, PowerupDef> = {
       "Gasta 1 Purga por carta.",
     ],
   },
+  hint_arcana: {
+    id: "hint_arcana",
+    name: "Dica Arcana",
+    effect: "Mostra a primeira letra de cada palavra da resposta, para você lembrar sem ver tudo.",
+    how: "Na revisão, toque em “Dica” antes de responder.",
+    use: "review",
+    accent: "cyan",
+    icon: "book",
+    notes: [
+      "Cada compra traz 3 dicas.",
+      "Uma dica por carta; você ainda digita a resposta.",
+      "Acertar com dica vale normalmente.",
+    ],
+  },
+  promo_amulet: {
+    id: "promo_amulet",
+    name: "Amuleto da Promoção",
+    effect: "Na série de promoção, a derrota que te eliminaria não conta: a série continua.",
+    how: "Automático: basta ter no inventário quando estiver numa série.",
+    use: "auto",
+    accent: "ruby",
+    icon: "crown",
+    max: 2,
+    notes: [
+      "Só é gasto na derrota decisiva, quando você perderia a série.",
+      "Vale para séries de promoção de divisão e de tier.",
+      "Você pode guardar até 2.",
+    ],
+  },
+  mission_swap: {
+    id: "mission_swap",
+    name: "Troca de Missão",
+    effect: "Troca uma missão diária que você não quer fazer por outra de outro tipo.",
+    how: "Em Desafios diários, toque em “Trocar” na missão.",
+    use: "missions",
+    accent: "lime",
+    icon: "target",
+    notes: [
+      "Só missões ainda não coletadas podem ser trocadas.",
+      "A missão nova começa do zero.",
+      "Gasta 1 Troca por missão.",
+    ],
+  },
 };
 
 export const POWERUP_ORDER: PowerupId[] = [
@@ -140,6 +187,9 @@ export const POWERUP_ORDER: PowerupId[] = [
   "streak_shield",
   "time_warp",
   "enemy_purge",
+  "hint_arcana",
+  "promo_amulet",
+  "mission_swap",
 ];
 
 /** Códigos antigos que ainda podem estar salvos em inventários. */
@@ -160,6 +210,9 @@ const ALIASES: Record<string, PowerupId> = {
   "powerup:reset_revisions": "time_warp",
   "pu.time_warp": "time_warp",
   "pu.enemy_purge": "enemy_purge",
+  "pu.hint_arcana": "hint_arcana",
+  "pu.promo_amulet": "promo_amulet",
+  "pu.mission_swap": "mission_swap",
 };
 
 export function canonicalPowerup(id: string | null | undefined): PowerupId | null {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { matchAnswer, stripNotes } from "./answer-match";
+import { matchAnswer, stripNotes, hintMask } from "./answer-match";
 import { PACK_DECKS } from "./pack-decks";
 
 describe("matchAnswer", () => {
@@ -41,5 +41,11 @@ describe("matchAnswer", () => {
       }
     }
     expect(fails).toEqual([]);
+  });
+
+  it("Dica Arcana: primeira letra de cada palavra", () => {
+    expect(hintMask("Eu voltarei. (O Exterminador do Futuro)")).toBe("E_ v_______.");
+    expect(hintMask("Fechado / combinado")).toBe("F______");
+    expect(hintMask("Não há lugar como o nosso lar.")).toBe("N__ h_ l____ c___ o n____ l__.");
   });
 });

@@ -12,6 +12,7 @@ const USE_LABEL: Record<PowerupDef["use"], string> = {
   timed: "Vale por tempo",
   instant: "Uso imediato",
   review: "Usado durante a revisão",
+  missions: "Usado nos Desafios diários",
 };
 
 /**

@@ -10,13 +10,18 @@ import {
   Swords,
   Target,
   ArrowUpRight,
+  Shuffle,
 } from "lucide-react";
+import { toast } from "sonner";
+import { useWallet } from "@/lib/wallet-store";
 import {
   CHEST_REWARD,
   claimDailyChest,
   claimMission,
   dailyMissionsTotals,
   onMissionClaimed,
+  swapCandidates,
+  swapMission,
   useDailyMissions,
   type DailyMission,
   type MissionType,
@@ -83,6 +88,8 @@ function DailyChallengesPage() {
     return () => { unsub(); };
   }, []);
 
+  const wallet = useWallet();
+  const swaps = wallet.powerups.mission_swap ?? 0;
   const totals = dailyMissionsTotals();
   const allClaimed = missions.length > 0 && missions.every((m) => m.claimed);
   const percent = Math.round((totals.done / Math.max(1, totals.count)) * 100);
@@ -164,6 +171,14 @@ function DailyChallengesPage() {
                   await claimMission(mission.id);
                   setBusy(null);
                 }}
+                swaps={swaps > 0 && swapCandidates(mission.id).length > 0 ? swaps : 0}
+                onSwap={async () => {
+                  setBusy(mission.id);
+                  const next = await swapMission(mission.id);
+                  setBusy(null);
+                  if (next) toast.success("Missão trocada", { description: `Nova missão: ${next.title}` });
+                  else toast.error("Não foi possível trocar a missão.");
+                }}
               />
             ))}
         </ul>
@@ -223,10 +238,15 @@ function MissionRow({
   mission,
   busy,
   onClaim,
+  swaps,
+  onSwap,
 }: {
   mission: DailyMission;
   busy: boolean;
   onClaim: () => void;
+  /** Cargas de Troca de Missão disponíveis para esta missão (0 = esconde). */
+  swaps: number;
+  onSwap: () => void;
 }) {
   const Icon = ICONS[mission.type];
   const focusMood: AiriFocusMood = mission.type === "writing" ? "writing" : "missions_pending";
@@ -289,6 +309,17 @@ function MissionRow({
           >
             {CTA[mission.type]} <ArrowUpRight className="h-3 w-3" />
           </Link>
+        )}
+        {!mission.claimed && !ready && swaps > 0 && (
+          <button
+            type="button"
+            onClick={onSwap}
+            disabled={busy}
+            title={`Trocar missão (você tem ${swaps})`}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[#c8f36a]/25 px-2 py-1.5 text-[10.5px] font-medium text-[#c8f36a] transition hover:bg-[#c8f36a]/10 disabled:opacity-50"
+          >
+            <Shuffle className="h-3 w-3" /> Trocar
+          </button>
         )}
       </div>
     </li>

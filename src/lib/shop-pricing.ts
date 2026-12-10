@@ -23,6 +23,9 @@ export const POWERUP_PRICES: Record<string, number> = {
   streak_shield: 100,
   double_lp: 100,
   double_arlys: 120,
+  mission_swap: 50,
+  hint_arcana: 60,
+  promo_amulet: 120,
 };
 export const POWERUP_DEFAULT_PRICE = 100;
 

@@ -97,6 +97,41 @@ const POWERUPS: Record<string, Glyph> = {
       <path d="M14 17 C15.5 13.5 18.5 12.5 21 12.5" stroke={c.light} strokeWidth="2.4" strokeLinecap="round" opacity="0.8" />
     </>
   ),
+  hint_arcana: ({ c, g }) => (
+    <>
+      <path d="M8 12 L11 14 M56 12 L53 14 M5 26 H9 M59 26 H55" stroke={c.light} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M32 6 C20 6 13 14.5 13 24 C13 31 17 35.5 21 39.5 C23.5 42 24.5 44 24.5 47 H39.5 C39.5 44 40.5 42 43 39.5 C47 35.5 51 31 51 24 C51 14.5 44 6 32 6 Z" fill={`url(#${g("main")})`} stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+      <rect x="24" y="47" width="16" height="5.5" rx="2" fill={`url(#${g("metal")})`} stroke={INK} strokeWidth="2.2" />
+      <rect x="26.5" y="52.5" width="11" height="5" rx="2" fill={`url(#${g("metal")})`} stroke={INK} strokeWidth="2.2" />
+      <text x="32" y="31" textAnchor="middle" fontSize="15" fontWeight="900" fontFamily="ui-sans-serif, system-ui, sans-serif" fill={INK}>
+        A_
+      </text>
+      <path d="M20 17 C21.5 13.5 24.5 11.5 28 11" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" opacity="0.8" />
+    </>
+  ),
+  promo_amulet: ({ c, g }) => (
+    <>
+      <path d="M20 4 L32 16 L44 4" fill="none" stroke={`url(#${g("metal")})`} strokeWidth="3" strokeLinecap="round" />
+      <path d="M32 14 L53 33 L32 60 L11 33 Z" fill={`url(#${g("gem")})`} stroke={INK} strokeWidth="2.8" strokeLinejoin="round" />
+      <path d="M11 33 H53" stroke={INK} strokeWidth="1.6" opacity="0.5" />
+      <path d="M32 14 L24 33 L32 60 Z" fill="#fff" opacity="0.3" />
+      <path d="M22 45 L22 38 L26.5 41.5 L32 35 L37.5 41.5 L42 38 L42 45 Z" fill={c.light} stroke={INK} strokeWidth="1.8" strokeLinejoin="round" />
+      <circle cx="32" cy="16" r="3.4" fill={`url(#${g("metal")})`} stroke={INK} strokeWidth="2" />
+      <path d="M22 26 L27 21" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" opacity="0.85" />
+    </>
+  ),
+  mission_swap: ({ c, g }) => (
+    <>
+      <rect x="9" y="12" width="30" height="38" rx="5" fill={c.light} fillOpacity="0.25" stroke={INK} strokeWidth="2.4" transform="rotate(-10 24 31)" />
+      <rect x="25" y="14" width="30" height="38" rx="5" fill={`url(#${g("main")})`} stroke={INK} strokeWidth="2.8" />
+      <path d="M31 25 H49 M31 32 H45 M31 39 H47" stroke={INK} strokeWidth="2.4" strokeLinecap="round" opacity="0.7" />
+      <circle cx="17" cy="47" r="10" fill={DEEP} stroke={INK} strokeWidth="2.4" />
+      <path d="M12 46 A5.5 5.5 0 0 1 21.5 43" fill="none" stroke={c.light} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M22 48 A5.5 5.5 0 0 1 12.5 51" fill="none" stroke={c.light} strokeWidth="2.4" strokeLinecap="round" />
+      <path d="M21.5 39.5 V43.5 H17.5" fill="none" stroke={c.light} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="M12.5 54.5 V50.5 H16.5" fill="none" stroke={c.light} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
   enemy_purge: ({ g }) => {
     const sword = (
       <>

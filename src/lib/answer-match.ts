@@ -163,3 +163,13 @@ export function diffChars(user: string, expected: string): Array<{ ch: string; o
   }
   return out;
 }
+
+/**
+ * Dica Arcana: a primeira letra de cada palavra, o resto vira "_".
+ * Usa a primeira alternativa, sem o complemento entre parênteses.
+ * "Eu voltarei. (O Exterminador do Futuro)" → "E_ v_______."
+ */
+export function hintMask(expected: string): string {
+  const main = stripNotes(expected).split(/\s*(?:\/|;|\|)\s*/)[0] ?? "";
+  return main.replace(/[\p{L}\p{N}]+/gu, (w) => w[0] + "_".repeat(w.length - 1));
+}

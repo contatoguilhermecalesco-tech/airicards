@@ -41,6 +41,9 @@ const POWERUP_LABELS: Record<string, string> = {
   streak_shield: "Escudo de Streak",
   double_lp: "Dobrador de LP",
   double_arlys: "Dobrador de Arlys",
+  mission_swap: "Troca de Missão",
+  hint_arcana: "Dica Arcana",
+  promo_amulet: "Amuleto da Promoção",
 };
 
 type Tab = "earn" | "prices" | "tips";
@@ -65,7 +68,17 @@ const EARN: Array<{ icon: LucideIcon; color: string; title: string; text: string
   { icon: GraduationCap, color: "#22d3ee", title: "Prova mensal", text: "Quanto melhor a nota, mais ✦", value: `+${amountFor({ kind: "exam_done" })}+` },
 ];
 
-const POWERUP_ORDER = ["enemy_purge", "second_chance", "time_warp", "streak_shield", "double_lp", "double_arlys"];
+const POWERUP_ORDER = [
+  "mission_swap",
+  "enemy_purge",
+  "hint_arcana",
+  "second_chance",
+  "time_warp",
+  "streak_shield",
+  "double_lp",
+  "double_arlys",
+  "promo_amulet",
+];
 
 export function ShopHelpDialog({ onClose }: { onClose: () => void }) {
   const [tab, setTab] = useState<Tab>("earn");

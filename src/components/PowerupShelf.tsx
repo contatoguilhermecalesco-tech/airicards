@@ -39,6 +39,7 @@ const USE_LABEL: Record<PowerupDef["use"], string> = {
   timed: "Por tempo",
   instant: "Uso imediato",
   review: "Durante a revisão",
+  missions: "Desafios diários",
 };
 
 function Emblem({ def, size = 52, dim = false }: { def: PowerupDef; size?: number; dim?: boolean }) {
@@ -196,6 +197,32 @@ export function PowerupShelf({ wallet }: { wallet: Wallet }) {
             <button className={PRIMARY} disabled={busy !== null || enemies.length === 0} onClick={() => setPurgeOpen(true)}>
               Escolher carta
             </button>
+          ),
+        };
+      case "hint_arcana":
+        return {
+          status: <Status tone="muted">Botão “Dica” aparece antes de responder</Status>,
+          button: (
+            <Link to="/review" className={GHOST}>
+              Revisar <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          ),
+        };
+      case "promo_amulet":
+        return {
+          status: (
+            <Status tone="active" icon={<ShieldCheck className="h-3 w-3" />}>
+              Protegendo sua próxima série · máx. {def.max}
+            </Status>
+          ),
+        };
+      case "mission_swap":
+        return {
+          status: <Status tone="muted">Toque em “Trocar” numa missão</Status>,
+          button: (
+            <Link to="/desafios" className={GHOST}>
+              Ver desafios <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
           ),
         };
     }

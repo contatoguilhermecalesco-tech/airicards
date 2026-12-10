@@ -5,7 +5,7 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentProfile, subscribeProfile } from "@/lib/profile";
-import { earn } from "@/lib/wallet-store";
+import { consumePowerup, earn, getWallet } from "@/lib/wallet-store";
 import { awardLp } from "@/lib/rank-store";
 
 export type MissionType =
@@ -217,7 +217,15 @@ export async function loadDailyMissions(profileId: string) {
     .maybeSingle();
 
   const saved = (data?.challenges ?? []) as DailyMission[];
-  const base = pickForDay(profileId, day);
+  // Se o dia já foi salvo (inclusive com missões trocadas pela Troca de
+  // Missão), mantém as mesmas missões; senão sorteia as do dia.
+  const savedTpls = Array.isArray(saved)
+    ? saved.map((m) => POOL.find((t) => t.id === m?.id)).filter((t): t is Template => Boolean(t))
+    : [];
+  const base =
+    savedTpls.length === 3 && Array.isArray(saved) && saved.length === 3
+      ? savedTpls.map((t) => ({ ...t, progress: 0, claimed: false }))
+      : pickForDay(profileId, day);
   const missions = base.map((m) => {
     const prev = Array.isArray(saved) ? saved.find((s) => s.id === m.id) : undefined;
     return {
@@ -316,6 +324,35 @@ export async function claimMission(id: string): Promise<boolean> {
     }
   });
   return true;
+}
+
+/**
+ * Troca de Missão: substitui uma missão ainda não coletada por outra de um
+ * tipo que não está no dia. Gasta 1 carga do power-up.
+ */
+export function swapCandidates(id: string): Template[] {
+  const m = state.missions.find((x) => x.id === id);
+  if (!m || m.claimed) return [];
+  const usedTypes = new Set(state.missions.map((x) => x.type));
+  return POOL.filter((t) => !usedTypes.has(t.type));
+}
+
+export async function swapMission(id: string): Promise<DailyMission | null> {
+  if (!state.loaded) return null;
+  const options = swapCandidates(id);
+  if (options.length === 0) return null;
+  if ((getWallet().powerups.mission_swap ?? 0) <= 0) return null;
+  const ok = await consumePowerup("mission_swap");
+  if (!ok) return null;
+  // Pode ter mudado enquanto a carteira gravava.
+  const fresh = swapCandidates(id);
+  const pool = fresh.length ? fresh : options;
+  const tpl = pool[Math.floor(Math.random() * pool.length)];
+  const next: DailyMission = { ...tpl, progress: 0, claimed: false };
+  state.missions = state.missions.map((x) => (x.id === id ? next : x));
+  emit();
+  await persist();
+  return next;
 }
 
 export async function claimDailyChest(): Promise<boolean> {

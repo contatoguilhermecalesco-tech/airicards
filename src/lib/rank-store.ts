@@ -4,6 +4,8 @@ import { useSyncExternalStore } from "react";
 import { getCurrentProfile, subscribeProfile, PROFILES } from "@/lib/profile";
 import { supabase } from "@/integrations/supabase/client";
 import { pickCanonicalRank } from "@/lib/rank-override";
+import { consumePowerup, getWallet } from "@/lib/wallet-store";
+import { toast } from "sonner";
 import { seasonFor, isPreSeasonId, softReset, seasonReward, placementDelta, createSeasonTransition, PLACEMENT_EVENTS, type SeasonRecord, type SeasonTransition } from "@/lib/season-engine";
 
 /** Aplica a virada de temporada se o estado for de um split anterior. */
@@ -474,6 +476,7 @@ export function awardLp(delta: number, reason: string, multiplier = 1): {
   let promoStarted = false;
   let promoWon = false;
   let promoLost = false;
+  let promoSaved = false;
 
   if (isElite(next.tier)) {
     // Elite: LP livre, sem promo/rebaixamento entre master/gm/challenger é automático por faixa.
@@ -506,7 +509,10 @@ export function awardLp(delta: number, reason: string, multiplier = 1): {
       }
     } else if (delta < 0) {
       const p = { ...promo, losses: promo.losses + 1 };
-      if (p.losses >= p.maxLosses) {
+      if (p.losses >= p.maxLosses && spendAmulet()) {
+        // Amuleto da Promoção: a derrota decisiva não conta — a série continua.
+        promoSaved = true;
+      } else if (p.losses >= p.maxLosses) {
         // falhou na promo — volta pra 75 LP
         next = { ...next, promo: null, lp: 75 };
         promoLost = true;
@@ -559,7 +565,25 @@ export function awardLp(delta: number, reason: string, multiplier = 1): {
     });
   }
 
+  if (promoSaved && typeof window !== "undefined") {
+    toast.success("Amuleto da Promoção usado!", {
+      description: "Essa derrota não contou. Sua série de promoção continua.",
+      duration: 6000,
+    });
+  }
+
   return { state: next, promoted, demoted, promoStarted, promoWon, promoLost };
+}
+
+/**
+ * Gasta 1 Amuleto da Promoção, se houver (decisão síncrona: a carga sai da
+ * carteira em memória na hora; a gravação no banco segue em segundo plano).
+ */
+function spendAmulet(): boolean {
+  const w = getWallet();
+  if (!w.loaded || (w.powerups.promo_amulet ?? 0) <= 0) return false;
+  void consumePowerup("promo_amulet");
+  return true;
 }
 
 
