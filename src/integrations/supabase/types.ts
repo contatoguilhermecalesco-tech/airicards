@@ -584,6 +584,25 @@ export type Database = {
         }
         Relationships: []
       }
+      notification_automations: {
+        Row: {
+          enabled: boolean
+          key: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          key: string
+          updated_at?: string
+        }
+        Update: {
+          enabled?: boolean
+          key?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       notification_reads: {
         Row: {
           notification_id: string
@@ -637,6 +656,7 @@ export type Database = {
         Row: {
           action_label: string | null
           action_route: string | null
+          auto_key: string | null
           body: string
           created_at: string
           icon: string | null
@@ -648,6 +668,7 @@ export type Database = {
         Insert: {
           action_label?: string | null
           action_route?: string | null
+          auto_key?: string | null
           body: string
           created_at?: string
           icon?: string | null
@@ -658,6 +679,7 @@ export type Database = {
         Update: {
           action_label?: string | null
           action_route?: string | null
+          auto_key?: string | null
           body?: string
           created_at?: string
           icon?: string | null
@@ -1341,6 +1363,20 @@ export type Database = {
           id: string
           is_linked: boolean
         }[]
+      }
+      notification_automation_enabled: {
+        Args: { p_key: string }
+        Returns: boolean
+      }
+      post_duel_notification: {
+        Args: {
+          p_action_label: string
+          p_body: string
+          p_duel_id: string
+          p_kind: string
+          p_title: string
+        }
+        Returns: boolean
       }
       set_profile_pin: {
         Args: { _new_pin: string; _profile_id: string }
