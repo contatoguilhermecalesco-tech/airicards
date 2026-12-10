@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Crown, Coins, Mail, Send } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
-import { earn, spend, useWallet } from "@/lib/wallet-store";
+import { earn, refundCrystals, spend, useWallet } from "@/lib/wallet-store";
 import { currentWeekKey, hasFinished, profileMeta, useDuelHistory, useDuelResults, useRival, useWeeklyDuel, type ProfileId } from "@/lib/social-store";
 import { BET_MAX, BET_MIN, SECRET_CARD_REWARD, betPayout, headToHead, isValidBet, resolveDuelMood, type BetRow, type DuelMood } from "@/lib/duel-extras-rules";
 import champion from "@/assets/airi-emotes/airi-duel-champion.png";
@@ -100,7 +100,7 @@ export function DuelBetCard({ meId }: { meId: ProfileId }) {
     const ok = await spend(amount, "Aposta no duelo");
     if (!ok) { setBusy(false); return toast.error("Saldo insuficiente."); }
     const { error } = await sb.from("duel_bets").insert({ duel_id: open.id, profile_id: meId, amount });
-    if (error) { await earn(amount, "Aposta devolvida"); toast.error("Não deu pra registrar a aposta."); }
+    if (error) { await refundCrystals(amount, "Aposta devolvida"); toast.error("Não deu pra registrar a aposta."); }
     else toast.success(`Aposta de ${amount} ✦ feita!`);
     setBusy(false);
     load();
