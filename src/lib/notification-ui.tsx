@@ -24,6 +24,7 @@ import {
   Rocket,
   Clock,
   Star,
+  ChevronRight,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -202,7 +203,7 @@ export function NotificationVisual({
   size?: number;
 }) {
   const kind = inferKind(n);
-  const accent = tag?.color ?? "hsl(var(--primary))";
+  const accent = tag?.color ?? "var(--primary)";
   const SelectedIcon = iconFromKey(n.icon);
   const isSystemTag = Boolean(tag && !/social|presente|duelo/i.test(tag.name));
 
@@ -211,7 +212,7 @@ export function NotificationVisual({
   if (SelectedIcon) {
     return (
       <div
-        className="flex shrink-0 items-center justify-center rounded-2xl border"
+        className="flex shrink-0 items-center justify-center rounded-full border"
         style={{
           width: size,
           height: size,
@@ -219,7 +220,7 @@ export function NotificationVisual({
           borderColor: `color-mix(in oklab, ${accent} 30%, transparent)`,
         }}
       >
-        <SelectedIcon className="h-5 w-5" style={{ color: accent }} strokeWidth={2.2} />
+        <SelectedIcon className="h-[16px] w-[16px]" style={{ color: accent }} strokeWidth={2.2} />
       </div>
     );
   }
@@ -227,8 +228,8 @@ export function NotificationVisual({
   if (isSystemTag) {
     const FallbackIcon = kind === "event" ? Calendar : kind === "study" ? GraduationCap : Bell;
     return (
-      <div className="flex shrink-0 items-center justify-center rounded-2xl border" style={{ width: size, height: size, background: `color-mix(in oklab, ${accent} 14%, transparent)`, borderColor: `color-mix(in oklab, ${accent} 30%, transparent)` }}>
-        <FallbackIcon className="h-5 w-5" style={{ color: accent }} strokeWidth={2.2} />
+      <div className="flex shrink-0 items-center justify-center rounded-full border" style={{ width: size, height: size, background: `color-mix(in oklab, ${accent} 14%, transparent)`, borderColor: `color-mix(in oklab, ${accent} 30%, transparent)` }}>
+        <FallbackIcon className="h-[16px] w-[16px]" style={{ color: accent }} strokeWidth={2.2} />
       </div>
     );
   }
@@ -238,7 +239,7 @@ export function NotificationVisual({
     const art = cosmeticId ? getEquippedArt(cosmeticId) : null;
     return (
       <div
-        className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.08]"
+        className="relative flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/[0.08]"
         style={{ width: size, height: size, background: `color-mix(in oklab, ${accent} 12%, transparent)` }}
       >
         {art ? (
@@ -395,68 +396,59 @@ export function NotificationRow({
   isRead,
   onClick,
   compact = false,
+  last = false,
 }: {
   n: Notification;
   tag?: NotificationTag | null;
   isRead: boolean;
   onClick?: () => void;
   compact?: boolean;
+  /** Último item da lista compacta: sem a linha da linha do tempo. */
+  last?: boolean;
 }) {
   const kind = inferKind(n);
-  const accent = tag?.color ?? "hsl(var(--primary))";
+  const accent = tag?.color ?? "var(--primary)";
   const route = parseRoute(n.action_route);
   const me = useCurrentProfile();
 
   const body = (
     <div
-      className={`group relative flex w-full items-start gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors duration-150 hover:bg-white/[0.04] active:bg-white/[0.06] ${
-        isRead ? "opacity-75" : "opacity-100"
-      } ${compact ? "" : "sm:px-4 sm:py-3"}`}
+      className={`group flex w-full items-start gap-3 text-left transition hover:bg-white/[0.035] ${
+        compact ? "px-4 py-3.5" : "rounded-2xl px-3 py-3 sm:px-4"
+      }`}
     >
-      <div className="relative mt-0.5 shrink-0">
-        <NotificationVisual n={n} tag={tag} size={compact ? 40 : 48} />
-        {!isRead && (
-          <span
-            className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-[oklch(0.19_0.02_290)]"
-            style={{ background: accent, boxShadow: `0 0 6px ${accent}` }}
-            aria-hidden
-          />
+      <span className="relative flex shrink-0 justify-center" style={{ width: compact ? 36 : 44 }}>
+        {compact && !last && (
+          <span aria-hidden className="absolute left-1/2 top-9 h-[calc(100%+14px)] w-px -translate-x-1/2 bg-white/[0.09]" />
         )}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <p
-            className={`truncate ${compact ? "text-[13px]" : "text-[14px]"} font-semibold tracking-tight ${
-              isRead ? "text-foreground/80" : "text-foreground"
-            }`}
-          >
+        <span className="relative z-[1]">
+          <NotificationVisual n={n} tag={tag} size={compact ? 36 : 44} />
+        </span>
+      </span>
+      <div className="min-w-0 flex-1 pt-0.5">
+        <div className="flex items-center gap-2">
+          <p className={`min-w-0 flex-1 truncate ${compact ? "text-[12.5px]" : "text-[13.5px]"} font-semibold ${isRead ? "text-foreground/75" : "text-foreground"}`}>
             {personalize(n.title, me?.name)}
           </p>
-          <span className="shrink-0 text-[11px] font-medium tabular-nums text-foreground/50">
-            {timeAgo(n.created_at)}
-          </span>
+          {!isRead && <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-primary" aria-label="Não lida" />}
         </div>
-        <p
-          className={`mt-0.5 line-clamp-2 ${compact ? "text-[11.5px]" : "text-[12.5px]"} leading-relaxed text-foreground/70`}
-        >
+        <p className={`mt-1 line-clamp-2 ${compact ? "text-[11px]" : "text-[12px]"} leading-[1.55] text-foreground/55`}>
           {personalize(n.body, me?.name)}
         </p>
-        <div className="mt-1.5 flex flex-wrap items-center gap-2">
-          {tag && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: tag.color }} aria-hidden />
-              <span
-                className="text-[10.5px] font-semibold uppercase tracking-[0.08em]"
-                style={{ color: tag.color }}
-              >
-                {tag.name}
-              </span>
-            </span>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[9px] font-semibold uppercase tracking-wide">
+          <span style={{ color: accent }}>{tag?.name ?? kindLabel(kind)}</span>
+          {tag && tag.name.trim().toLowerCase() !== kindLabel(kind).toLowerCase() && (
+            <>
+              <span className="text-foreground/25">·</span>
+              <span className="text-foreground/40">{kindLabel(kind)}</span>
+            </>
           )}
-          <span className="text-[10px] font-medium text-foreground/40">· {kindLabel(kind)}</span>
+          <span className="text-foreground/30">·</span>
+          <span className="font-medium normal-case tracking-normal text-foreground/35">{timeAgo(n.created_at)}</span>
           {n.action_route && (
-            <span className="ml-auto inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/15 px-2 py-0.5 text-[10.5px] font-semibold text-primary">
+            <span className="ml-auto inline-flex items-center gap-0.5 normal-case tracking-normal text-[10.5px] font-medium text-foreground/50 transition group-hover:text-foreground">
               {n.action_label?.trim() || "Abrir"}
+              <ChevronRight className="h-3 w-3" strokeWidth={2.25} />
             </span>
           )}
         </div>

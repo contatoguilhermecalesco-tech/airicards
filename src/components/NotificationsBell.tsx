@@ -107,9 +107,27 @@ export function NotificationsBell() {
     setOpen(false);
   };
 
+  const rows = (list: Notification[], isRead: boolean) =>
+    list.map((n, index) => (
+      <NotificationRow
+        key={n.id}
+        n={n}
+        tag={n.tag_id ? tagMap.get(n.tag_id) ?? null : null}
+        isRead={isRead}
+        onClick={() => handleClick(n)}
+        compact
+        last={index === list.length - 1}
+      />
+    ));
+
+  const label = (text: string) => (
+    <p className="px-4 pb-0.5 pt-2.5 text-[9.5px] font-semibold uppercase tracking-[0.14em] text-foreground/35">{text}</p>
+  );
+
   return (
     <div ref={ref} className="relative">
       <button
+        type="button"
         onClick={() => setOpen((o) => !o)}
         className={`relative inline-flex h-9 w-9 items-center justify-center rounded-full transition ${
           unread > 0
@@ -117,11 +135,12 @@ export function NotificationsBell() {
             : "text-muted-foreground hover:bg-accent hover:text-foreground"
         }`}
         aria-label={`Notificações${unread > 0 ? ` (${unread} não lidas)` : ""}`}
+        aria-expanded={open}
       >
         {quiet ? (
-          <BellOff className="h-[18px] w-[18px]" strokeWidth={2.25} />
+          <BellOff className="h-[18px] w-[18px]" strokeWidth={2.2} />
         ) : (
-          <Bell className="h-[18px] w-[18px]" strokeWidth={2.25} />
+          <Bell className="h-[18px] w-[18px]" strokeWidth={2.2} />
         )}
         {unread > 0 && (
           <span className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-primary ring-2 ring-background" />
@@ -129,121 +148,88 @@ export function NotificationsBell() {
       </button>
 
       {open && (
-        <div className="fixed left-1/2 top-[64px] z-50 w-[min(94vw,420px)] -translate-x-1/2 overflow-hidden rounded-[26px] border border-white/[0.08] bg-[oklch(0.19_0.02_290/0.92)] shadow-[0_24px_60px_-20px_rgba(0,0,0,0.7)] backdrop-blur-2xl sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:translate-x-0">
+        <div className="fixed left-1/2 top-[64px] z-50 flex max-h-[min(78vh,620px)] w-[min(94vw,390px)] -translate-x-1/2 flex-col overflow-hidden rounded-[22px] border border-white/[0.09] bg-[oklch(0.17_0.018_290/0.97)] shadow-[0_24px_70px_-22px_rgba(0,0,0,0.8)] backdrop-blur-2xl sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:translate-x-0">
           {/* Header */}
-          <div className="flex items-center justify-between px-4 pb-2 pt-3.5">
-            <div>
-              <p className="text-[15px] font-semibold tracking-tight text-foreground">Notificações</p>
-              <p className="mt-0.5 text-[11.5px] text-foreground/55">
-                {unread > 0 ? `${unread} nova${unread > 1 ? "s" : ""}` : "Tudo em dia"}
+          <div className="flex items-center justify-between gap-3 px-4 py-3.5">
+            <div className="min-w-0">
+              <p className="text-[14px] font-semibold tracking-tight text-foreground">Notificações</p>
+              <p className="mt-0.5 text-[11px] text-foreground/50">
+                {unread > 0 ? `${unread} notificaç${unread === 1 ? "ão nova" : "ões novas"}` : "Você está em dia"}
                 {prefs.essentialOnly && " · só essenciais"}
-                {quiet && " · silencioso"}
               </p>
             </div>
-            <div className="flex items-center gap-0.5">
+            <div className="flex shrink-0 items-center gap-0.5">
               {unread > 0 && (
                 <button
+                  type="button"
                   onClick={() => void markAllAsRead()}
-                  className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[11px] font-medium text-foreground/80 transition hover:bg-white/[0.06] hover:text-foreground"
-                  title="Marcar todas como lidas"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full px-2.5 text-[10.5px] font-medium text-foreground/65 transition hover:bg-white/[0.07] hover:text-foreground"
                 >
-                  <CheckCheck className="h-3.5 w-3.5" strokeWidth={2.25} />
-                  Marcar tudo
+                  <CheckCheck className="h-3.5 w-3.5" /> Marcar tudo
                 </button>
               )}
               <Link
                 to="/settings"
                 onClick={() => setOpen(false)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground/70 transition hover:bg-white/[0.06] hover:text-foreground"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-foreground/55 transition hover:bg-white/[0.07] hover:text-foreground"
                 title="Preferências"
               >
-                <Settings2 className="h-4 w-4" strokeWidth={2.25} />
+                <Settings2 className="h-4 w-4" strokeWidth={2.1} />
               </Link>
             </div>
           </div>
-
+          <div className="h-px shrink-0 bg-white/[0.07]" />
           {quiet && (
-            <div className="mx-3 mb-2 flex items-center gap-2 rounded-2xl border border-white/[0.06] bg-white/[0.03] px-3 py-2 text-[11.5px] text-foreground/70">
-              <Moon className="h-3.5 w-3.5 text-primary/80" strokeWidth={2.25} />
-              Modo silencioso ativo — sem som nem vibração agora.
+            <div className="flex items-center gap-2 border-b border-white/[0.05] bg-primary/[0.05] px-4 py-2">
+              <Moon className="h-3.5 w-3.5 shrink-0 text-primary" />
+              <p className="text-[10px] text-foreground/65">Modo silencioso ativo — sem som nem vibração agora</p>
             </div>
           )}
 
-          <div className="h-px bg-white/[0.06]" />
-
           {/* Body */}
-          <div className="max-h-[65vh] overflow-y-auto p-1.5">
+          <div className="min-h-0 flex-1 overflow-y-auto py-1">
             {visible.length === 0 ? (
-              <div className="flex flex-col items-center justify-center gap-2 px-6 py-10 text-center">
-                <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white/[0.04]">
-                  <Inbox className="h-5 w-5 text-foreground/50" strokeWidth={2} />
-                </div>
-                <p className="mt-1 text-[13px] font-semibold text-foreground/90">Sua caixa está limpa</p>
-                <p className="text-[11.5px] text-foreground/55">
+              <div className="flex flex-col items-center gap-2 px-6 py-10 text-center">
+                <span className="grid h-11 w-11 place-items-center rounded-full border border-white/[0.1] bg-white/[0.04]">
+                  <Inbox className="h-5 w-5 text-foreground/55" />
+                </span>
+                <p className="text-[12px] font-semibold text-foreground/90">Sua caixa está limpa</p>
+                <p className="text-[11px] text-foreground/45">
                   {prefs.essentialOnly
                     ? "Nenhuma notificação essencial no momento."
-                    : "Volte mais tarde para novidades."}
+                    : "Presentes, duelos e novidades aparecerão nesta área."}
                 </p>
               </div>
             ) : (
               <>
                 {news.length > 0 && (
-                  <div>
-                    <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground/40">
-                      Novas
-                    </p>
-                    <ul className="space-y-0.5">
-                      {news.slice(0, 5).map((n) => (
-                        <li key={n.id}>
-                          <NotificationRow
-                            n={n}
-                            tag={n.tag_id ? tagMap.get(n.tag_id) ?? null : null}
-                            isRead={false}
-                            onClick={() => handleClick(n)}
-                            compact
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  <>
+                    {older.length > 0 && label("Novas")}
+                    {rows(news.slice(0, 5), false)}
+                  </>
                 )}
                 {older.length > 0 && (
-                  <div>
-                    {news.length > 0 && <div className="mx-3 my-1 h-px bg-white/[0.05]" />}
-                    <p className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-foreground/40">
-                      Anteriores
-                    </p>
-                    <ul className="space-y-0.5">
-                      {older.slice(0, 4).map((n) => (
-                        <li key={n.id}>
-                          <NotificationRow
-                            n={n}
-                            tag={n.tag_id ? tagMap.get(n.tag_id) ?? null : null}
-                            isRead={true}
-                            onClick={() => handleClick(n)}
-                            compact
-                          />
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
+                  <>
+                    {news.length > 0 && <div className="mx-4 my-1 h-px bg-white/[0.05]" />}
+                    {label("Anteriores")}
+                    {rows(older.slice(0, 4), true)}
+                  </>
                 )}
               </>
             )}
           </div>
 
           {/* Footer */}
-          <div className="border-t border-white/[0.06] px-3 py-2.5">
+          <div className="shrink-0 border-t border-white/[0.07] px-3 py-2">
             <Link
               to="/notificacoes"
               onClick={() => setOpen(false)}
-              className="flex items-center justify-between rounded-xl px-2 py-1.5 text-[12px] font-medium text-foreground/70 transition hover:bg-white/[0.04] hover:text-foreground"
+              className="flex items-center justify-between rounded-xl px-2 py-2 text-[11px] font-medium text-foreground/65 transition hover:bg-white/[0.045] hover:text-foreground"
             >
-              <span className="inline-flex items-center gap-1.5">
-                <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={2.25} />
-                Ver central completa
+              <span className="inline-flex items-center gap-2">
+                <ArrowUpRight className="h-3.5 w-3.5" /> Ver central completa
               </span>
-              <ChevronRight className="h-4 w-4 text-foreground/40" strokeWidth={2.25} />
+              <ChevronRight className="h-4 w-4 text-foreground/35" />
             </Link>
           </div>
         </div>
