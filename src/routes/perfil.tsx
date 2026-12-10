@@ -33,6 +33,9 @@ import {
   TrendingUp,
   IdCard,
 } from "lucide-react";
+import { Pencil as PencilIcon, ImagePlus } from "lucide-react";
+import { ProfileStatRow, ProfileStatusLine, PROFILE_ACCENT, StudyProgress } from "@/components/profile/ProfileBits";
+import { useProfileSnapshot } from "@/lib/profile-view";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
 
@@ -398,7 +401,9 @@ function MiniProfilePreview({
   nameplateArt,
   title,
   playerCard,
+  onViewCard,
 }: {
+  onViewCard?: () => void;
   name: string;
   initial: string;
   avatarUrl?: string;
@@ -427,33 +432,42 @@ function MiniProfilePreview({
         {veilArt && (
           <img src={veilArt} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-60 mix-blend-screen" />
         )}
+        {playerCard && <PlayerCardCover card={playerCard} />}
         {showSakura && <SakuraPetals density="normal" seed={19} withHalo />}
         {isChristmasSnow(overlayKey) && <ChristmasSnow />}
         <EquippedDynamicOverlay walletKey={overlayKey} />
         {showCrimsonPetals && <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />}
         {overlayArt && <img src={overlayArt} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover opacity-80" />}
-        <span className="absolute left-2 top-2 rounded-md bg-black/45 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-white/80">
+        <span className="absolute right-2 top-2 z-[2] rounded-md bg-black/45 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-wider text-white/80">
           Prévia
         </span>
       </div>
-      <div className="relative flex items-end gap-3 px-3 pb-3">
-        <div className="relative -mt-8 shrink-0 rounded-full p-1" style={{ background: "var(--profile-base)" }}>
-          <DiscordAvatar size={64} ring={ring} showDecoration={showDecoration} initial={initial} avatarUrl={avatarUrl} aura={aura} />
-          {crownArt ? <AvatarCrown crown={crownArt} size={64} /> : nameplateArt ? <NameplateTopCrown art={nameplateArt} size={64} /> : null}
-        </div>
-        <div className="min-w-0 flex-1 pb-0.5">
-          <p className="truncate text-[15px] font-bold text-white">{name}</p>
+      <div className={`relative flex gap-3 px-3 pb-3 ${playerCard ? "items-start" : "items-end"}`}>
+        {!playerCard && (
+          <div className="relative -mt-8 shrink-0 rounded-full p-1" style={{ background: "var(--profile-base)" }}>
+            <DiscordAvatar size={64} ring={ring} showDecoration={showDecoration} initial={initial} avatarUrl={avatarUrl} aura={aura} />
+            {crownArt ? <AvatarCrown crown={crownArt} size={64} /> : nameplateArt ? <NameplateTopCrown art={nameplateArt} size={64} /> : null}
+          </div>
+        )}
+        <div className={`min-w-0 flex-1 pb-0.5 ${playerCard ? "flex flex-col items-center pt-0 text-center" : ""}`}>
+          {playerCard && (
+            <div className="relative z-[2] -mt-8 rounded-full p-1" style={{ background: "var(--profile-base)" }}>
+              <DiscordAvatar size={56} ring={ring} showDecoration={showDecoration} initial={initial} avatarUrl={avatarUrl} aura={aura} />
+              {crownArt ? <AvatarCrown crown={crownArt} size={56} /> : nameplateArt ? <NameplateTopCrown art={nameplateArt} size={56} /> : null}
+            </div>
+          )}
+          <p className="max-w-full truncate text-[15px] font-bold text-white">{name}</p>
           {title && (
-            <div className="mt-1 origin-left scale-90">
+            <div className={`mt-1 scale-90 ${playerCard ? "origin-center" : "origin-left"}`}>
               <CosmeticTitle theme={title} />
             </div>
           )}
+          {playerCard && (
+            <div className="mt-2">
+              <PlayerCardViewButton card={playerCard} onClick={onViewCard ?? (() => {})} />
+            </div>
+          )}
         </div>
-        {playerCard && (
-          <div className="shrink-0">
-            <PlayerCardTall card={playerCard} name={name} subtitle="Prévia" width={92} />
-          </div>
-        )}
       </div>
     </div>
   );
@@ -466,6 +480,8 @@ function PerfilPage() {
   // Link vindo da loja ("Ver no inventário"): /perfil?inv=<slot> ou ?inv=novo.
   const [invParam, setInvParam] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
+  const [photoMenu, setPhotoMenu] = useState(false);
+  const { snapshot: mySnap } = useProfileSnapshot(profile?.id);
   useEffect(() => {
     if (typeof window === "undefined") return;
     setInvParam(new URLSearchParams(window.location.search).get("inv"));
@@ -619,6 +635,7 @@ function PerfilPage() {
 
   const cosmeticTitle = titleFromEquipped(look);
   const playerCard = playerCardByKey(look.player_card);
+  const accent = playerCard?.accent ?? PROFILE_ACCENT;
   const nameplate = lookItem.nameplate;
   const decoration = lookItem.decoration;
   const badge = lookItem.badge;
@@ -826,19 +843,6 @@ function PerfilPage() {
             </div>
           )}
 
-          {/* Status pill flutuante (top-right) */}
-           <div className="absolute right-4 top-4 flex items-center gap-1.5 rounded-md border border-border bg-profile-base/80 px-2.5 py-1 backdrop-blur-md">
-            <span
-              className="relative inline-flex h-1.5 w-1.5"
-              aria-hidden
-            >
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
-              <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            </span>
-            <span className="text-[10px] font-semibold uppercase tracking-wider text-white/90">
-              {statusLabel}
-            </span>
-          </div>
         </div>
 
         {/* Avatar + upload */}
@@ -890,16 +894,46 @@ function PerfilPage() {
               className="hidden"
               onChange={onPickAvatar}
             />
-            {wallet.avatarUrl && (
-              <button
-                type="button"
-                onClick={onRemoveAvatar}
-                disabled={uploadingAvatar}
-                aria-label="Remover foto"
-                className="absolute -right-1 -top-1 z-20 grid h-7 w-7 place-items-center rounded-full border border-white/20 bg-black/70 text-white shadow-lg backdrop-blur transition hover:bg-red-500/80 disabled:opacity-40"
-              >
-                <Trash2 className="h-3 w-3" strokeWidth={2.5} />
-              </button>
+            <button
+              type="button"
+              onClick={() => setPhotoMenu((v) => !v)}
+              disabled={uploadingAvatar}
+              aria-label="Editar foto de perfil"
+              aria-expanded={photoMenu}
+              className="absolute bottom-1 right-1 z-20 grid h-7 w-7 place-items-center rounded-full border border-white/20 bg-black/70 text-white/85 shadow-lg backdrop-blur transition hover:text-white disabled:opacity-40"
+            >
+              <PencilIcon className="h-3 w-3" strokeWidth={2.5} />
+            </button>
+            {photoMenu && (
+              <>
+                <button type="button" aria-label="Fechar" className="fixed inset-0 z-30 cursor-default" onClick={() => setPhotoMenu(false)} />
+                <div className="absolute left-[calc(100%-18px)] top-[calc(100%-10px)] z-40 w-40 overflow-hidden rounded-xl border border-white/10 bg-[#18171c] p-1 text-left shadow-2xl">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPhotoMenu(false);
+                      fileInputRef.current?.click();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] font-semibold text-white/85 transition hover:bg-white/[0.06]"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5" strokeWidth={2.25} />
+                    {wallet.avatarUrl ? "Trocar foto" : "Enviar foto"}
+                  </button>
+                  {wallet.avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhotoMenu(false);
+                        onRemoveAvatar();
+                      }}
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-[12px] font-semibold text-rose-300 transition hover:bg-rose-500/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" strokeWidth={2.25} />
+                      Remover foto
+                    </button>
+                  )}
+                </div>
+              </>
             )}
             {/* Coroa (nameplate) — apoiada no topo do avatar */}
             {crownArt ? (
@@ -954,6 +988,7 @@ function PerfilPage() {
            <div>
             <div className="text-center">
             <div className="flex flex-wrap items-center justify-center gap-2">
+              {rank && <RankEmblem tier={rank.tier} division={rank.division} size={26} />}
               <p className="text-[20px] font-bold leading-tight text-white sm:text-[22px]">
                 {profile?.name ?? "…"}
               </p>
@@ -988,6 +1023,7 @@ function PerfilPage() {
               <span className="text-white/80">{handleUser}</span>
               <span className="text-white/40">{handleSuffix}</span>
             </p>
+            <ProfileStatusLine online label="online agora" streak={streak?.current} />
             {cosmeticTitle && (
               <div className="mt-1.5">
                 <CosmeticTitle theme={cosmeticTitle} />
@@ -1019,16 +1055,20 @@ function PerfilPage() {
             />
             </div>
 
-            <div className="mt-4 h-px w-full bg-border" />
+            <div
+              className="mt-4 h-px w-full"
+              style={{ background: `linear-gradient(90deg, transparent, ${accent}55, transparent)` }}
+            />
 
             <div className="mt-3 flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-white/80">
+              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: `${accent}dd` }}>
                 Sobre mim
               </p>
               {!editingBio && (
                 <button
                   onClick={() => setEditingBio(true)}
-                  className="text-[11px] font-semibold text-violet-300 transition hover:text-violet-200"
+                  className="text-[11px] font-semibold transition hover:opacity-80"
+                  style={{ color: accent }}
                 >
                   Editar
                 </button>
@@ -1080,36 +1120,28 @@ function PerfilPage() {
             )}
 
 
-            <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-white/80">
-              Membro airi
-            </p>
-             <div className="mt-2 grid grid-cols-2 divide-x divide-y divide-border overflow-hidden rounded-md border border-border bg-profile-base">
-              <StatChip
-                label={rank ? TIER_LABEL[rank.tier] : "Sem rank"}
-                value={rank && rank.division !== null ? DIVISION_ROMAN[rank.division] : ""}
-                color={rank ? TIER_COLORS[rank.tier].ring : "#fbbf24"}
-                accent
-                 flat
-                render={
-                  rank ? (
-                    <RankEmblem tier={rank.tier} division={rank.division} size={44} />
-                  ) : null
-                }
+            <div className="mt-4">
+              <ProfileStatRow
+                accent={accent}
+                stats={[
+                  {
+                    value: rank
+                      ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
+                      : "—",
+                    label: "Rank",
+                  },
+                  { value: rank ? rank.lp : "—", label: "LP" },
+                  { value: wallet.crystals, label: "Arlys ✦" },
+                  { value: `${totalEquipped}/${totalOwned}`, label: "Itens" },
+                ]}
               />
-               <StatChip icon={ArlysIcon} label="Arlys ✦" value={wallet.crystals.toString()} color="#a78bfa" accent flat />
-              <StatChip
-                icon={Sparkles}
-                label="Cosméticos"
-                value={`${totalEquipped}/${totalOwned}`}
-                color="#38bdf8"
-                 flat
-              />
-              <StatChip
-                icon={Flame}
-                label="LP"
-                value={rank ? `${rank.lp}` : "—"}
-                color="#f87171"
-                 flat
+            </div>
+            <div className="mt-3 text-left">
+              <StudyProgress
+                cards={mySnap?.cardsTotal ?? 0}
+                mastered={mySnap?.mastered ?? 0}
+                enemies={mySnap?.enemies ?? 0}
+                accent={accent}
               />
             </div>
           </div>
@@ -1206,7 +1238,8 @@ function PerfilPage() {
               crownArt={crownArt}
               nameplateArt={nameplateArt}
               title={cosmeticTitle}
-              playerCard={tryOn?.slot === "player_card" ? playerCard : null}
+              playerCard={playerCard}
+              onViewCard={() => setCardOpen(true)}
             />
           }
           profileId={profile?.id ?? null}

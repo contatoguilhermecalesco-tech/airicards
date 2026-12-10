@@ -47,6 +47,13 @@ import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
+import {
+  EquippedShowcase,
+  PROFILE_ACCENT,
+  ProfileStatRow,
+  ProfileStatusLine,
+  StudyProgress,
+} from "@/components/profile/ProfileBits";
 
 export const Route = createFileRoute("/perfil_/$id")({
   head: () => ({
@@ -97,6 +104,18 @@ function PerfilViewer() {
 
   useEffect(() => {
     listCosmeticCatalog().then(setItems);
+  }, []);
+
+  // Largura da barra de rolagem: a capa vai de ponta a ponta sem rolar de lado.
+  useEffect(() => {
+    const set = () =>
+      document.documentElement.style.setProperty(
+        "--sbw",
+        `${Math.max(0, window.innerWidth - document.documentElement.clientWidth)}px`,
+      );
+    set();
+    window.addEventListener("resize", set);
+    return () => window.removeEventListener("resize", set);
   }, []);
 
   const byKey = useMemo(() => {
@@ -167,6 +186,8 @@ function PerfilViewer() {
   const streak = snapshot?.streak;
   const bio = snapshot?.wallet.bio?.trim();
   const playerCard = playerCardByKey(equipped.player_card);
+  const accent = playerCard?.accent ?? PROFILE_ACCENT;
+  const presence = formatPresence(snapshot?.lastSeenAt);
   const rankLabel = rank
     ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
     : "Sem rank";
@@ -208,7 +229,7 @@ function PerfilViewer() {
           />
         )}
         <div
-          className={`relative h-40 overflow-hidden sm:h-44 ${playerCard ? "-mx-4 sm:-mx-6" : ""} ${showBanner ? "cosmetic-banner-animated" : ""}`}
+          className={`relative h-40 overflow-hidden sm:h-44 ${playerCard ? "max-lg:left-1/2 max-lg:w-[calc(100vw-var(--sbw,0px))] max-lg:-translate-x-1/2 lg:-mx-6" : ""} ${showBanner ? "cosmetic-banner-animated" : ""}`}
           style={{
             background: showBanner ? heroPalette.gradient : "linear-gradient(135deg,#16121d 0%,#0d0a12 100%)",
           }}
@@ -254,12 +275,8 @@ function PerfilViewer() {
         </div>
 
         <div className="relative px-5 pb-5">
-          <div className={playerCard ? "sm:flex sm:items-start sm:gap-6" : ""}>
-          {/* Computador: cartão ao lado das informações, subindo sobre a capa */}
-          {playerCard && (
-            <div className="relative z-10 hidden shrink-0 sm:-mt-24 sm:block">{renderCard(170)}</div>
-          )}
-          <div className="min-w-0 flex-1">
+          <div>
+          <div className="min-w-0">
           <div className="relative -mt-12 flex items-end justify-center">
             <div
               className={`relative grid place-items-center ${showDecoration ? "cosmetic-avatar-float" : ""}`}
@@ -337,6 +354,7 @@ function PerfilViewer() {
 
           <div className="mt-3 text-center">
             <div className="flex flex-wrap items-center justify-center gap-2">
+              {rank && <RankEmblem tier={rank.tier} division={rank.division} size={26} />}
               <h1 className="text-[22px] font-semibold text-white">{profile.name}</h1>
               {badge && (
                 <span
@@ -351,70 +369,41 @@ function PerfilViewer() {
                   <span className="relative">{badge.name.toUpperCase()}</span>
                 </span>
               )}
-              {(() => {
-                const pres = formatPresence(snapshot?.lastSeenAt);
-                return (
-                  <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${
-                      pres.online
-                        ? "border-emerald-400/30 bg-emerald-400/10 text-emerald-300"
-                        : "border-white/10 bg-white/[0.04] text-white/50"
-                    }`}
-                  >
-                    <span
-                      className={`h-1.5 w-1.5 rounded-full ${
-                        pres.online ? "bg-emerald-400 animate-pulse" : "bg-white/40"
-                      }`}
-                    />
-                    {loading ? "…" : pres.label}
-                  </span>
-                );
-              })()}
             </div>
             <p className="text-[13px] leading-tight text-white/60">
               <span className="text-white/80">{handleUser}</span>
               <span className="text-white/40">{handleSuffix}</span>
             </p>
+            <ProfileStatusLine online={presence.online} label={loading ? "…" : presence.label} streak={streak?.current} />
 
-            {/* Celular: o cartão abre em tela cheia */}
+            {/* O cartão abre em tela cheia (mesmo padrão do seu perfil) */}
             {playerCard && (
-              <div className="mt-3 flex justify-center sm:hidden">
+              <div className="mt-3 flex justify-center">
                 <PlayerCardViewButton card={playerCard} onClick={() => setCardOpen(true)} />
               </div>
             )}
 
-            <div className="mt-3 h-px w-full" style={{ background: "#2b2d31" }} />
+            <div
+              className="mt-3 h-px w-full"
+              style={{ background: `linear-gradient(90deg, transparent, ${accent}55, transparent)` }}
+            />
 
-            <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-white/80">Sobre</p>
+            <p className="mt-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: `${accent}dd` }}>
+              Sobre
+            </p>
             <p className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-white/80">
               {loading ? "Carregando…" : bio || "Este perfil ainda não escreveu uma bio."}
             </p>
 
-            <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-white/80">Membro airi</p>
-            <div className={`mt-1 grid grid-cols-2 gap-2 ${playerCard ? "" : "sm:grid-cols-4"}`}>
-              <StatChip
-                label={rank ? TIER_LABEL[rank.tier] : "Sem rank"}
-                value={rank && rank.division !== null ? DIVISION_ROMAN[rank.division] : ""}
-                color={rank ? TIER_COLORS[rank.tier].ring : "#fbbf24"}
-                accent
-                render={
-                  rank ? (
-                    <RankEmblem tier={rank.tier} division={rank.division} size={44} />
-                  ) : null
-                }
-              />
-              <StatChip icon={ArlysIcon} label="Arlys ✦" value={(snapshot?.wallet.crystals ?? 0).toString()} color="#a78bfa" accent />
-              <StatChip
-                icon={Flame}
-                label="Streak"
-                value={streak ? `${streak.current}d` : "—"}
-                color="#f87171"
-              />
-              <StatChip
-                icon={Sparkles}
-                label="Cosméticos"
-                value={`${snapshot?.wallet.cosmetics.length ?? 0}`}
-                color="#38bdf8"
+            <div className="mt-4">
+              <ProfileStatRow
+                accent={accent}
+                stats={[
+                  { value: rankLabel, label: "Rank" },
+                  { value: rank ? rank.lp : "—", label: "LP" },
+                  { value: snapshot?.wallet.crystals ?? 0, label: "Arlys ✦" },
+                  { value: snapshot?.wallet.cosmetics.length ?? 0, label: "Itens" },
+                ]}
               />
             </div>
           </div>
@@ -424,49 +413,23 @@ function PerfilViewer() {
         <PlayerCardLightbox open={cardOpen} onClose={() => setCardOpen(false)} render={renderCard} />
       </section>
 
-      {/* STUDY STATS */}
-      <section className="mt-5 grid grid-cols-3 gap-2">
-        <MiniStat icon={BookOpen} label="Cartas" value={snapshot?.cardsTotal ?? 0} tone="#a78bfa" />
-        <MiniStat icon={Star} label="Domínio" value={snapshot?.mastered ?? 0} tone="#34d399" />
-        <MiniStat icon={Swords} label="Inimigas" value={snapshot?.enemies ?? 0} tone="#f87171" />
-      </section>
+      {/* PROGRESSO DE ESTUDO */}
+      <div className="mt-5">
+        <StudyProgress
+          cards={snapshot?.cardsTotal ?? 0}
+          mastered={snapshot?.mastered ?? 0}
+          enemies={snapshot?.enemies ?? 0}
+          accent={accent}
+        />
+      </div>
 
-      {/* EQUIPPED SHOWCASE */}
-      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-        <p className="text-[11px] font-bold uppercase tracking-wider text-white/60">Cosméticos equipados</p>
-        <ul className="mt-3 space-y-2">
-          {(["nameplate", "decoration", "badge", "effect", "overlay"] as CosmeticSlot[]).map((s) => {
-            const it = equippedItems[s];
-            const label =
-              s === "nameplate" ? "Nameplate" : s === "decoration" ? "Decoração" : s === "badge" ? "Badge" : s === "effect" ? "Capa" : "Efeito";
-            if (!it) {
-              return (
-                <li key={s} className="flex items-center justify-between rounded-xl border border-dashed border-white/10 bg-white/[0.02] px-3 py-2 text-[12px] text-white/50">
-                  <span>{label}</span>
-                  <span>Nada equipado</span>
-                </li>
-              );
-            }
-            const p = paletteFor(it.accent);
-            const Icon = ICONS[it.icon] ?? Sparkles;
-            return (
-              <li
-                key={s}
-                className="flex items-center gap-3 rounded-xl p-2.5"
-                style={{ background: p.gradient }}
-              >
-                <span className="grid h-9 w-9 place-items-center rounded-lg bg-black/25 text-white">
-                  <Icon className="h-4 w-4" strokeWidth={2.5} />
-                </span>
-                <div className="min-w-0 flex-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-white/85">{label}</p>
-                  <p className="truncate text-[13px] font-semibold text-white">{it.name}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
+      {/* VITRINE */}
+      <div className="mt-4">
+        <EquippedShowcase
+          accent={accent}
+          items={Object.values(equippedItems).filter((it): it is ShopItem => !!it)}
+        />
+      </div>
 
       <section className="mt-6">
         <div className="mb-3">

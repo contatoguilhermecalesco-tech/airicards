@@ -144,29 +144,41 @@ const MOCK_LABEL = "text-[9px] font-semibold uppercase tracking-[0.16em] text-wh
 /** Miniatura do perfil no modo novo: capa de borda a borda + cartão ao lado. */
 function ProfileMock({ card, name }: { card: PlayerCardDef; name: string }) {
   return (
-    <div className="relative w-full">
-      <div className="relative h-20 overflow-hidden">
-        <PlayerCardCover card={card} />
-        <span className="absolute right-2 top-2 rounded-md border border-white/15 bg-black/50 px-1.5 py-0.5 text-[8px] font-semibold uppercase tracking-wider text-white/85">
-          Streak 12d
-        </span>
-      </div>
-      <div className="relative mx-3 flex gap-3 rounded-b-xl border border-t-0 border-white/10 bg-[#1e1f22] px-3 pb-3">
-        <div className="relative z-10 -mt-14 shrink-0">
-          <PlayerCardTall card={card} name={name} subtitle="Ouro II" width={84} />
+    <div className="flex items-start gap-3">
+      <div className="min-w-0 flex-1">
+        <div className="relative h-16 overflow-hidden">
+          <PlayerCardCover card={card} />
         </div>
-        <div className="min-w-0 flex-1 pt-1 text-center">
-          <span className="relative mx-auto -mt-7 block h-12 w-12 rounded-full border-[3px] border-[#1e1f22] bg-gradient-to-br from-[#6d5bd0] to-[#2a2350]" />
+        <div className="relative mx-2 rounded-b-xl border border-t-0 border-white/10 bg-[#1e1f22] px-3 pb-3 text-center">
+          <span className="relative mx-auto -mt-6 block h-11 w-11 rounded-full border-[3px] border-[#1e1f22] bg-gradient-to-br from-[#6d5bd0] to-[#2a2350]" />
           <p className="mt-1 truncate text-[12px] font-semibold text-white">{name}</p>
-          <p className="text-[9px] text-white/45">online agora</p>
-          <div className="mt-2 grid grid-cols-2 gap-1">
-            {["Ouro II", "128 ✦", "12d", "6"].map((v) => (
-              <span key={v} className="rounded-md border border-white/10 bg-white/[0.04] py-1 text-[9px] font-semibold text-white/70">
-                {v}
+          <div className="mt-1 flex justify-center gap-1">
+            <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-1.5 py-px text-[8px] font-semibold text-emerald-300">online agora</span>
+            <span className="rounded-full border border-orange-400/30 bg-orange-400/10 px-1.5 py-px text-[8px] font-semibold text-orange-200">12 dias seguidos</span>
+          </div>
+          <div className="mt-2 flex justify-center">
+            <span className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.05] py-0.5 pl-0.5 pr-2 text-[9px] font-semibold text-white/85">
+              <span className="relative h-4 w-[11px] overflow-hidden rounded-[2px]" style={{ boxShadow: `0 0 0 1px ${card.accent}` }}>
+                {card.art && (
+                  <img src={card.art} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ objectPosition: `${card.tallX}% ${card.tallY}%` }} />
+                )}
+              </span>
+              Ver cartão
+            </span>
+          </div>
+          <div className="mt-2 grid grid-cols-4 divide-x divide-white/[0.07] rounded-lg border border-white/[0.08]">
+            {[["Ouro II", "Rank"], ["64", "LP"], ["128", "Arlys"], ["6", "Itens"]].map(([v, l]) => (
+              <span key={l} className="py-1">
+                <span className="block text-[9.5px] font-bold text-white">{v}</span>
+                <span className="block text-[7px] font-semibold uppercase" style={{ color: `${card.accent}cc` }}>{l}</span>
               </span>
             ))}
           </div>
         </div>
+      </div>
+      <div className="shrink-0 text-center">
+        <PlayerCardTall card={card} name={name} subtitle="Ouro II" width={92} />
+        <p className="mt-1 text-[8.5px] text-white/40">ao tocar em Ver cartão</p>
       </div>
     </div>
   );
@@ -177,7 +189,7 @@ export function PlayerCardStage({ card, name = "Você" }: { card: PlayerCardDef;
   return (
     <div className="flex w-full flex-col gap-3">
       <div>
-        <p className={`${MOCK_LABEL} mb-1.5`}>Perfil · capa e cartão ao lado</p>
+        <p className={`${MOCK_LABEL} mb-1.5`}>Perfil · capa e botão Ver cartão</p>
         <ProfileMock card={card} name={name} />
       </div>
       <div className="flex flex-wrap items-start gap-3">
