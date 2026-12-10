@@ -38,6 +38,8 @@ export type PowerupDef = {
   max?: number;
   /** Duração (timed). */
   durationH?: number;
+  /** Detalhes mostrados antes da compra. */
+  notes: string[];
 };
 
 export const POWERUPS: Record<PowerupId, PowerupDef> = {
@@ -50,6 +52,11 @@ export const POWERUPS: Record<PowerupId, PowerupDef> = {
     accent: "sky",
     icon: "shield",
     max: 3,
+    notes: [
+      "Cada escudo cobre 1 dia sem estudar.",
+      "É gasto sozinho, só quando você precisa.",
+      "Você pode guardar até 3.",
+    ],
   },
   double_lp: {
     id: "double_lp",
@@ -59,6 +66,11 @@ export const POWERUPS: Record<PowerupId, PowerupDef> = {
     use: "session",
     accent: "violet",
     icon: "zap",
+    notes: [
+      "Vale para todos os acertos da próxima revisão.",
+      "Os erros não dobram: a perda de LP continua igual.",
+      "Acaba quando a revisão termina.",
+    ],
   },
   double_arlys: {
     id: "double_arlys",
@@ -69,6 +81,11 @@ export const POWERUPS: Record<PowerupId, PowerupDef> = {
     accent: "amber",
     icon: "sparkles",
     durationH: 24,
+    notes: [
+      "Vale para todo Arlys ganho: missões, streak, rank, duelos e provas.",
+      "Começa a contar quando você ativa.",
+      "Ativar outro soma mais 24h.",
+    ],
   },
   second_chance: {
     id: "second_chance",
@@ -78,6 +95,11 @@ export const POWERUPS: Record<PowerupId, PowerupDef> = {
     use: "review",
     accent: "pink",
     icon: "heart",
+    notes: [
+      "Cada compra traz 3 usos.",
+      "O botão aparece na revisão quando você erra.",
+      "Você escolhe se quer usar ou não.",
+    ],
   },
   time_warp: {
     id: "time_warp",
@@ -89,6 +111,11 @@ export const POWERUPS: Record<PowerupId, PowerupDef> = {
     accent: "lavender",
     icon: "moon",
     durationH: 72,
+    notes: [
+      "Ideal para viagens ou semanas cheias.",
+      "Ativar outro soma mais 72h.",
+      "Não protege a sequência de dias: para isso use o Escudo de Streak.",
+    ],
   },
   enemy_purge: {
     id: "enemy_purge",
@@ -98,6 +125,11 @@ export const POWERUPS: Record<PowerupId, PowerupDef> = {
     use: "instant",
     accent: "emerald",
     icon: "swords",
+    notes: [
+      "Você escolhe qual carta inimiga limpar.",
+      "A carta continua no baralho, como carta comum.",
+      "Gasta 1 Purga por carta.",
+    ],
   },
 };
 

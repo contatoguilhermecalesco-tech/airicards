@@ -77,6 +77,8 @@ import {
 import { SHOP_ASSET_OVERRIDES } from "@/lib/shop-asset-overrides";
 import { payloadArt, payloadSplash } from "@/lib/shop-upload";
 import { ItemPreviewModal } from "@/components/shop/ItemPreviewModal";
+import { PowerupDetailModal } from "@/components/shop/PowerupDetailModal";
+import { canonicalPowerup } from "@/lib/powerups";
 import { AiriShopMascot, AIRI_SHOP_EMOTES } from "@/components/shop/AiriShopMascot";
 import { resolveShopMascotVariant } from "@/lib/airi-shop-mood";
 import { useAppSettings } from "@/lib/app-settings";
@@ -201,6 +203,8 @@ function ShopPage() {
   const [preview, setPreview] = useState<UnifiedItem | null>(null);
 
   const [bundleOpen, setBundleOpen] = useState<ShopItem | null>(null);
+  /** Power-up aberto na tela de detalhes (a compra só acontece lá). */
+  const [powerupOpen, setPowerupOpen] = useState<UnifiedItem | null>(null);
   const [tryOn, setTryOn] = useState<{ root: ShopItem; focusId: string | null } | null>(null);
   const [featuredSlots, setFeaturedSlots] = useState<FeaturedSlotRow[]>([]);
   const [celebration, setCelebration] = useState<PurchaseCelebration | null>(null);
@@ -587,8 +591,13 @@ function ShopPage() {
     });
   }
 
-  async function handleBuyUnified(u: UnifiedItem) {
+  async function handleBuyUnified(u: UnifiedItem, confirmed = false) {
     if (!profile || busy) return;
+    // Power-ups mostram o que fazem antes — a compra é confirmada na tela de detalhes.
+    if (u.kind === "powerup" && !confirmed) {
+      setPowerupOpen(u);
+      return;
+    }
     // Bundles show a detail modal first — never buy silently.
     if (u.kind === "bundle" && !u.isBundled) {
       setBundleOpen(u.raw as ShopItem);
@@ -910,7 +919,7 @@ function ShopPage() {
                   : null;
               const stack =
                 u.kind === "powerup"
-                  ? (wallet.powerups[String((u.raw as ShopItem).payload.effect ?? u.id)] ?? 0)
+                  ? (wallet.powerups[canonicalPowerup(String((u.raw as ShopItem).payload.effect ?? u.id)) ?? u.id] ?? 0)
                   : 0;
               const isMineDeck =
                 u.kind === "decks" && profile?.id === (u.raw as PublishedDeckRow).owner_profile_id;
@@ -947,7 +956,7 @@ function ShopPage() {
                   owned={ownedIds.has(u.id)}
                   stack={
                     u.kind === "powerup"
-                      ? (wallet.powerups[String((u.raw as ShopItem).payload.effect ?? u.id)] ?? 0)
+                      ? (wallet.powerups[canonicalPowerup(String((u.raw as ShopItem).payload.effect ?? u.id)) ?? u.id] ?? 0)
                       : 0
                   }
                   isMineDeck={
@@ -996,6 +1005,20 @@ function ShopPage() {
           setWishOnly(false);
         }}
       />
+      {powerupOpen && (
+        <PowerupDetailModal
+          item={powerupOpen.raw as ShopItem}
+          owned={wallet.powerups[canonicalPowerup(String((powerupOpen.raw as ShopItem).payload?.effect ?? powerupOpen.id)) ?? ""] ?? 0}
+          balance={wallet.crystals}
+          busy={busy === powerupOpen.id}
+          onBuy={() => {
+            const target = powerupOpen;
+            setPowerupOpen(null);
+            void handleBuyUnified(target, true);
+          }}
+          onClose={() => setPowerupOpen(null)}
+        />
+      )}
       {preview && (
         <ItemPreviewModal
           item={preview.raw as ShopItem}
