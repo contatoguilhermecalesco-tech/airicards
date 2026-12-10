@@ -17,7 +17,7 @@ import {
   type PowerupDef,
   type PowerupId,
 } from "@/lib/powerups";
-import { isDefeated, isEnemy, isLearned, purgeEnemy, useStore, warpDueCards } from "@/lib/flashcards-store";
+import { isDefeated, isEnemy, isLearned, purgeEnemy, useStore } from "@/lib/flashcards-store";
 import { PowerupEmblem } from "@/components/shop/ShopEmblems";
 import { powerupPalette } from "@/components/shop/shop-visuals";
 
@@ -36,7 +36,7 @@ function useNow(every = 30_000) {
 const USE_LABEL: Record<PowerupDef["use"], string> = {
   auto: "Automático",
   session: "Próxima revisão",
-  timed: "24 horas",
+  timed: "Por tempo",
   instant: "Uso imediato",
   review: "Durante a revisão",
 };
@@ -70,18 +70,16 @@ export function PowerupShelf({ wallet }: { wallet: Wallet }) {
   const arlysUntil = wallet.boosts.double_arlys_until ?? 0;
   const arlysActive = arlysUntil > now;
   const shields = count("streak_shield");
+  const freezeUntil = wallet.boosts.time_freeze_until ?? 0;
+  const frozen = freezeUntil > now;
 
   const enemies = useMemo(
     () => cards.filter((c) => isEnemy(c) && !isDefeated(c) && !isLearned(c)),
     [cards],
   );
-  const warpable = useMemo(() => {
-    const limit = now + 24 * 3_600_000;
-    return cards.filter((c) => !isLearned(c) && c.dueAt > now && c.dueAt <= limit).length;
-  }, [cards, now]);
 
   const owned = POWERUP_ORDER.filter(
-    (id) => count(id) > 0 || (id === "double_lp" && lpActive) || (id === "double_arlys" && arlysActive),
+    (id) => count(id) > 0 || (id === "double_lp" && lpActive) || (id === "double_arlys" && arlysActive) || (id === "time_warp" && frozen),
   );
   const missing = POWERUP_ORDER.filter((id) => !owned.includes(id));
 
@@ -89,26 +87,15 @@ export function PowerupShelf({ wallet }: { wallet: Wallet }) {
     const def = POWERUPS[id];
     setBusy(id);
     try {
-      if (id === "time_warp") {
-        if (warpable === 0) {
-          toast("Nada para antecipar agora", { description: "Todas as suas cartas já estão na fila." });
-          return;
-        }
-        const ok = await consumePowerup(id);
-        if (!ok) throw new Error("no_charge");
-        const moved = warpDueCards(24);
-        toast.success(`Portal aberto: ${moved} carta${moved === 1 ? "" : "s"} na fila agora`, {
-          action: { label: "Revisar", onClick: () => window.location.assign("/review") },
-        });
-        return;
-      }
       const ok = await activatePowerup(id);
       if (!ok) throw new Error("not_activated");
       toast.success(`${def.name} ativado!`, {
         description:
           id === "double_lp"
             ? "Vale na sua próxima sessão de revisão."
-            : "Todo Arlys ganho nas próximas 24h vem em dobro.",
+            : id === "time_warp"
+              ? "Tempo congelado por 72h: nada de perder LP por ficar sem estudar."
+              : "Todo Arlys ganho nas próximas 24h vem em dobro.",
       });
     } catch {
       toast.error("Não foi possível usar agora", { description: "Confira se ainda há unidades no inventário." });
@@ -184,18 +171,17 @@ export function PowerupShelf({ wallet }: { wallet: Wallet }) {
         };
       case "time_warp":
         return {
-          status: (
-            <Status tone="muted">
-              {warpable === 0
-                ? "Nenhuma carta para antecipar agora"
-                : `${warpable} carta${warpable === 1 ? "" : "s"} vence${warpable === 1 ? "" : "m"} nas próximas 24h`}
+          status: frozen ? (
+            <Status tone="active" icon={<Clock className="h-3 w-3" />}>
+              Tempo congelado · {formatRemaining(freezeUntil - now)} restantes
             </Status>
-          ),
-          button: (
-            <button className={PRIMARY} disabled={busy !== null || warpable === 0} onClick={() => setConfirm(def.id)}>
-              Usar
-            </button>
-          ),
+          ) : undefined,
+          button:
+            n > 0 ? (
+              <button className={frozen ? GHOST : PRIMARY} disabled={busy !== null} onClick={() => setConfirm(def.id)}>
+                {frozen ? "+72h" : "Ativar"}
+              </button>
+            ) : undefined,
         };
       case "enemy_purge":
         return {
@@ -218,6 +204,7 @@ export function PowerupShelf({ wallet }: { wallet: Wallet }) {
   const activeChips = [
     lpActive && { key: "lp", def: POWERUPS.double_lp, text: "LP em dobro na próxima revisão" },
     arlysActive && { key: "arlys", def: POWERUPS.double_arlys, text: `Arlys em dobro · ${formatRemaining(arlysUntil - now)}` },
+    frozen && { key: "freeze", def: POWERUPS.time_warp, text: `Tempo congelado · ${formatRemaining(freezeUntil - now)}` },
     shields > 0 && {
       key: "shield",
       def: POWERUPS.streak_shield,
@@ -329,13 +316,13 @@ export function PowerupShelf({ wallet }: { wallet: Wallet }) {
               <DialogHeader className="items-center text-center">
                 <Emblem def={confirmDef} size={64} />
                 <DialogTitle className="pt-2 text-[17px]">
-                  {confirmDef.id === "time_warp" ? "Abrir o Portal Temporal?" : `Ativar ${confirmDef.name}?`}
+                  Ativar {confirmDef.name}?
                 </DialogTitle>
                 <DialogDescription className="text-[12.5px] leading-relaxed">
-                  {confirmDef.id === "time_warp"
-                    ? `${warpable} carta${warpable === 1 ? "" : "s"} que venceriam nas próximas 24h entram na fila agora.`
-                    : confirmDef.id === "double_arlys" && arlysActive
-                      ? `Soma mais 24h ao bônus (hoje faltam ${formatRemaining(arlysUntil - now)}).`
+                  {confirmDef.id === "double_arlys" && arlysActive
+                    ? `Soma mais 24h ao bônus (hoje faltam ${formatRemaining(arlysUntil - now)}).`
+                    : confirmDef.id === "time_warp" && frozen
+                      ? `Soma mais 72h ao tempo congelado (hoje faltam ${formatRemaining(freezeUntil - now)}).`
                       : confirmDef.effect}
                   <span className="mt-2 block text-foreground/45">Gasta 1 unidade. Depois de usado, não dá para desfazer.</span>
                 </DialogDescription>
@@ -346,7 +333,7 @@ export function PowerupShelf({ wallet }: { wallet: Wallet }) {
                   disabled={busy !== null}
                   onClick={() => void run(confirmDef.id)}
                 >
-                  {confirmDef.id === "time_warp" ? "Abrir portal" : "Ativar"}
+                  Ativar
                 </button>
                 <button
                   className="h-10 rounded-full text-[12.5px] font-medium text-foreground/60 transition hover:bg-white/[0.05] hover:text-foreground"

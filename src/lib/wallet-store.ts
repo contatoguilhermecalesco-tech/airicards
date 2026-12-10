@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { ProfileId } from "@/lib/social-store";
-import { POWERUPS, canonicalPowerup, normalizePowerups, powerupDef } from "@/lib/powerups";
+import { BOOST_KEY, POWERUPS, canonicalPowerup, normalizePowerups, powerupDef } from "@/lib/powerups";
 
 export type Cosmetic = string; // key identifier (e.g. "deck_frame:aurora")
 
@@ -47,7 +47,7 @@ export type WalletState = {
   loaded: boolean;
 };
 
-export type Boosts = { double_arlys_until?: number };
+export type Boosts = { double_arlys_until?: number; time_freeze_until?: number };
 
 export type LedgerEntry = { at: number; amount: number; reason: string; balance: number };
 const LEDGER_MAX = 150;
@@ -155,6 +155,15 @@ function repairEquipped(equipped: EquippedMap, owned: string[]): EquippedMap {
   return next;
 }
 
+function cleanBoosts(raw: unknown): Boosts {
+  const out: Boosts = {};
+  if (!raw || typeof raw !== "object") return out;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.double_arlys_until === "number") out.double_arlys_until = r.double_arlys_until;
+  if (typeof r.time_freeze_until === "number") out.time_freeze_until = r.time_freeze_until;
+  return out;
+}
+
 function normalize(row: WalletRow, profileId: string): WalletState {
   const inv = row.inventory ?? {};
   const cosmetics = Array.isArray(inv.cosmetics) ? inv.cosmetics : [];
@@ -169,10 +178,7 @@ function normalize(row: WalletRow, profileId: string): WalletState {
     powerups: normalizePowerups(inv.powerups),
     activePowerup:
       typeof inv.activePowerup === "string" ? canonicalPowerup(inv.activePowerup) ?? inv.activePowerup : null,
-    boosts:
-      inv.boosts && typeof inv.boosts === "object" && typeof inv.boosts.double_arlys_until === "number"
-        ? { double_arlys_until: inv.boosts.double_arlys_until }
-        : {},
+    boosts: cleanBoosts(inv.boosts),
     bio: typeof inv.bio === "string" ? inv.bio : "",
     avatarUrl: typeof inv.avatarUrl === "string" ? inv.avatarUrl : "",
     wishlist: Array.isArray(inv.wishlist)
@@ -377,6 +383,11 @@ function record(s: WalletState, amount: number, reason: string) {
   );
 }
 
+/** Portal Temporal ligado agora (tempo congelado para as punições)? */
+export function isTimeFrozen(at = Date.now()): boolean {
+  return (state.boosts.time_freeze_until ?? 0) > at;
+}
+
 /** Dobrador de Arlys ligado agora? */
 export function isArlysDoubled(at = Date.now()): boolean {
   return (state.boosts.double_arlys_until ?? 0) > at;
@@ -539,9 +550,11 @@ export async function activatePowerup(effect: string): Promise<boolean> {
       if (s.activePowerup) return false;
       s.activePowerup = id;
     } else if (def.use === "timed") {
+      const key = BOOST_KEY[id as keyof typeof BOOST_KEY];
+      if (!key) return false;
       const now = Date.now();
-      const from = Math.max(now, s.boosts.double_arlys_until ?? 0);
-      s.boosts = { ...s.boosts, double_arlys_until: from + (def.durationH ?? 24) * 3_600_000 };
+      const from = Math.max(now, s.boosts[key] ?? 0);
+      s.boosts = { ...s.boosts, [key]: from + (def.durationH ?? 24) * 3_600_000 };
     } else {
       return false;
     }

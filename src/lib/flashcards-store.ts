@@ -1070,8 +1070,18 @@ function runDailyPunishments() {
   // 1) Streak quebrado — cobre o caso de ainda não termos chamado getStreak.
   maybePenalizeBrokenStreak(computeStreak());
 
+  // Portal Temporal: precisa da carteira deste perfil para saber se o tempo
+  // está congelado. Enquanto congelado, os dias passam sem punição.
+  const wallet = getWallet();
+  if (!wallet.loaded || wallet.profileId !== activeProfile) return;
+  const freezeUntil = wallet.boosts.time_freeze_until ?? 0;
+  const frozen = freezeUntil > Date.now();
+
   // 2) Inimigos ignorados: cartas inimigas com vencimento > 24h atrás.
-  if (punishments.enemyPenaltyDay !== today) {
+  if (punishments.enemyPenaltyDay !== today && frozen) {
+    punishments.enemyPenaltyDay = today;
+    changed = true;
+  } else if (punishments.enemyPenaltyDay !== today) {
     const dayMs = 86_400_000;
     const cutoff = Date.now() - dayMs;
     const overdueEnemies = state.cards.filter(
@@ -1093,9 +1103,10 @@ function runDailyPunishments() {
   const rank = getRank();
   if (isDecayEligible(rank.tier) && punishments.decayLastDay !== today) {
     const lastDay = home.streak?.lastDay;
-    if (lastDay) {
+    if (lastDay && !frozen) {
       const [ly, lm, ld] = lastDay.split("-").map(Number);
-      const last = new Date(ly, lm - 1, ld).getTime();
+      // Os dias congelados pelo Portal Temporal não contam como inatividade.
+      const last = Math.max(new Date(ly, lm - 1, ld).getTime(), freezeUntil);
       const now = Date.now();
       const daysIdle = Math.floor((now - last) / 86_400_000);
       const extra = daysIdle - 3;
@@ -1136,26 +1147,6 @@ export function getEnemyCards(deckId?: string): Card[] {
   return state.cards.filter(
     (c) => isEnemy(c) && !isLearned(c) && (deckId ? c.deckId === deckId : true),
   );
-}
-
-/** Portal Temporal: traz para agora as cartas que venceriam nas próximas `hours`. */
-export function warpDueCards(hours = 24): number {
-  const now = Date.now();
-  const limit = now + hours * 3_600_000;
-  let moved = 0;
-  state = {
-    ...state,
-    cards: state.cards.map((c) => {
-      if (isLearned(c) || c.dueAt <= now || c.dueAt > limit) return c;
-      moved += 1;
-      return { ...c, dueAt: now };
-    }),
-  };
-  if (moved > 0) {
-    emit();
-    scheduleSave();
-  }
-  return moved;
 }
 
 /** Cartas inimigas ainda não derrotadas (alvo da Purga Inimiga). */
@@ -1315,6 +1306,6 @@ if (typeof window !== "undefined") {
     if (!hydrated || !activeProfile) return;
     const w = getWallet();
     if (!w.loaded || w.profileId !== activeProfile) return;
-    maybePenalizeBrokenStreak(computeStreak());
+    runDailyPunishments();
   });
 }

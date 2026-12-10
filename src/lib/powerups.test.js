@@ -34,9 +34,16 @@ describe("power-ups", () => {
     expect(missedDays("2026-12-06", "2026-12-10", days)).toBe(3);
   });
 
+  it("Portal Temporal congela por 72h", () => {
+    expect(POWERUPS.time_warp.use).toBe("timed");
+    expect(POWERUPS.time_warp.durationH).toBe(72);
+  });
+
   it("tempo restante legível", () => {
     expect(formatRemaining(23 * 3_600_000 + 10 * 60_000)).toBe("23h 10min");
     expect(formatRemaining(45 * 60_000)).toBe("45 min");
     expect(formatRemaining(0)).toBe("acabou");
+    expect(formatRemaining(71 * 3_600_000 + 50 * 60_000)).toBe("2d 23h");
+    expect(formatRemaining(72 * 3_600_000)).toBe("3d");
   });
 });

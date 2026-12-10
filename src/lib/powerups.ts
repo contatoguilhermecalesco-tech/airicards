@@ -2,8 +2,8 @@
  * Catálogo único dos power-ups. Cada um diz COMO é usado:
  * - auto:     age sozinho quando precisa (Escudo de Streak);
  * - session:  ativado no inventário, vale na próxima sessão de revisão (Dobrador de LP);
- * - timed:    ativado no inventário, vale por um tempo (Dobrador de Arlys);
- * - instant:  usado na hora, no inventário (Portal Temporal, Purga Inimiga);
+ * - timed:    ativado no inventário, vale por um tempo (Dobrador de Arlys, Portal Temporal);
+ * - instant:  usado na hora, no inventário (Purga Inimiga);
  * - review:   usado durante a revisão, no momento do erro (Segunda Chance).
  */
 export type PowerupId =
@@ -15,6 +15,13 @@ export type PowerupId =
   | "enemy_purge";
 
 export type PowerupUse = "auto" | "session" | "timed" | "instant" | "review";
+
+/** Campo de prazo (em Boosts da carteira) de cada power-up com tempo. */
+export const BOOST_KEY = {
+  double_arlys: "double_arlys_until",
+  time_warp: "time_freeze_until",
+} as const;
+export type BoostKey = (typeof BOOST_KEY)[keyof typeof BOOST_KEY];
 
 export type PowerupDef = {
   id: PowerupId;
@@ -75,11 +82,13 @@ export const POWERUPS: Record<PowerupId, PowerupDef> = {
   time_warp: {
     id: "time_warp",
     name: "Portal Temporal",
-    effect: "Traz para agora todas as revisões das próximas 24 horas.",
-    how: "Use aqui; as cartas entram na fila na hora.",
-    use: "instant",
+    effect:
+      "Congela o tempo por 72 horas: você não perde LP por ficar sem estudar nem por cartas inimigas esquecidas.",
+    how: "Ative antes de uma viagem ou semana cheia.",
+    use: "timed",
     accent: "lavender",
     icon: "moon",
+    durationH: 72,
   },
   enemy_purge: {
     id: "enemy_purge",
@@ -157,5 +166,10 @@ export function formatRemaining(ms: number): string {
   const h = Math.floor(totalMin / 60);
   const m = totalMin % 60;
   if (h <= 0) return `${m} min`;
+  if (h >= 24) {
+    const d = Math.floor(h / 24);
+    const rh = h % 24;
+    return rh ? `${d}d ${rh}h` : `${d}d`;
+  }
   return m ? `${h}h ${m}min` : `${h}h`;
 }
