@@ -25,3 +25,4 @@
 - Catalog read policies require a linked application profile; retain inactive cosmetic/bundle reads for owned inventory and shared cosmetic rendering.
 - Non-admin featured-slot reads enforce active state and the configured schedule in the database, not only the UI.
 - Public patch-note reads enforce the publication timestamp; keep anonymous reads for stable shared links and admin access for future entries.
+- Notification automation reads require a linked application profile or administrator; keep writes administrator-only and preserve server-side delivery checks so unlinked sessions cannot enumerate controls.
