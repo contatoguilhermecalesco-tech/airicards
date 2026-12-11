@@ -1057,7 +1057,10 @@ const SLOT_ICON: Record<DynamicSlot, string> = {
 
 /* ------------------------------ Prévia ao vivo ------------------------------ */
 
-function PreviewAvatar({ size, crown }: { size: number; crown: CrownArt | null }) {
+/** No perfil o adereço é desenhado em 112px sobre uma foto de 88px. */
+const PROFILE_CROWN_RATIO = 112 / 88;
+
+function PreviewAvatar({ size, crown, crownSize = size }: { size: number; crown: CrownArt | null; crownSize?: number }) {
   return (
     <div className="relative shrink-0" style={{ width: size, height: size }}>
       <div
@@ -1070,7 +1073,7 @@ function PreviewAvatar({ size, crown }: { size: number; crown: CrownArt | null }
       >
         A
       </div>
-      {crown && <AvatarCrown crown={crown} size={size} />}
+      {crown && <AvatarCrown crown={crown} size={crownSize} />}
     </div>
   );
 }
@@ -1117,12 +1120,13 @@ export function Preview({
     return (
       <div className={box}>
         <div className="flex items-end gap-8 pt-10">
+          {/* Mesmas proporções do perfil (foto 88 · adereço 112), ampliadas 1,25× */}
           {hatEdit && crown ? (
-            <HatDragArea size={96} edit={hatEdit}>
-              <PreviewAvatar size={96} crown={crown} />
+            <HatDragArea size={110 * PROFILE_CROWN_RATIO} edit={hatEdit}>
+              <PreviewAvatar size={110} crown={crown} crownSize={110 * PROFILE_CROWN_RATIO} />
             </HatDragArea>
           ) : (
-            <PreviewAvatar size={96} crown={crown} />
+            <PreviewAvatar size={110} crown={crown} crownSize={110 * PROFILE_CROWN_RATIO} />
           )}
           <div className="flex flex-col items-center gap-5 pb-2">
             <PreviewAvatar size={40} crown={crown} />

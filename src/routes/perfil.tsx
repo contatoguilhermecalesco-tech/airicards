@@ -34,8 +34,10 @@ import {
   IdCard,
 } from "lucide-react";
 import { Pencil as PencilIcon, ImagePlus } from "lucide-react";
-import { ProfileStatRow, ProfileStatusLine, PROFILE_ACCENT, StudyProgress } from "@/components/profile/ProfileBits";
+import { PROFILE_ACCENT, ProfileBadgeStrip, ProfileRows, type BadgeEntry } from "@/components/profile/ProfileBits";
 import { useProfileSnapshot } from "@/lib/profile-view";
+import { useShowcaseStats } from "@/lib/app-settings";
+import { ActivityJournal } from "@/components/profile/ActivityJournal";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
 
@@ -481,7 +483,9 @@ function PerfilPage() {
   const [invParam, setInvParam] = useState<string | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
   const [photoMenu, setPhotoMenu] = useState(false);
-  const { snapshot: mySnap } = useProfileSnapshot(profile?.id);
+  const { snapshot: realSnap } = useProfileSnapshot(profile?.id);
+  const showcase = useShowcaseStats(profile?.id);
+  const mySnap = realSnap && showcase ? { ...realSnap, ...showcase } : realSnap;
   useEffect(() => {
     if (typeof window === "undefined") return;
     setInvParam(new URLSearchParams(window.location.search).get("inv"));
@@ -708,6 +712,20 @@ function PerfilPage() {
   }
 
   const totalOwned = wallet.cosmetics.length;
+  const myRankLabel = rank
+    ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
+    : "Sem rank";
+  const myEquippedItems = Object.values(wallet.equipped)
+    .map((k) => (k ? byKey.get(k) : undefined))
+    .filter((it): it is ShopItem => !!it);
+  const badges: BadgeEntry[] = [
+    ...(rank ? [{ key: "rank", title: myRankLabel, node: <RankEmblem tier={rank.tier} division={rank.division} size={22} /> }] : []),
+    ...(streak?.current
+      ? [{ key: "streak", title: `${streak.current} dias seguidos`, node: <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-orange-300"><Flame className="h-3.5 w-3.5" strokeWidth={2.5} />{streak.current}</span> }]
+      : []),
+    { key: "arlys", title: "Arlys ✦", node: <span className="text-[11px] font-bold text-violet-200">✦{wallet.crystals}</span> },
+    ...((mySnap?.mastered ?? 0) >= 50 ? [{ key: "mastery", title: "50+ cartas dominadas", node: <Star className="h-4 w-4 text-emerald-300" strokeWidth={2.5} /> }] : []),
+  ];
   const totalEquipped = Object.keys(wallet.equipped).length;
 
   return (
@@ -729,20 +747,16 @@ function PerfilPage() {
       <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
       {/* ============ PROFILE PREVIEW ============ */}
       <section
-        className={`relative bg-profile-panel shadow-[0_24px_60px_-32px_var(--profile-shadow)] lg:sticky lg:top-24 ${
-          playerCard ? "rounded-b-lg max-lg:overflow-visible lg:overflow-hidden" : "overflow-hidden rounded-lg border border-border"
-        }`}
+        className="relative rounded-b-lg bg-profile-panel shadow-[0_24px_60px_-32px_var(--profile-shadow)] max-lg:overflow-visible lg:sticky lg:top-24 lg:overflow-hidden"
       >
-        {/* Com cartão, a arte vai de borda a borda: a moldura começa abaixo da capa */}
-        {playerCard && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 top-[128px] z-[1] rounded-b-lg border border-t-0 border-border sm:top-[144px]"
-          />
-        )}
+        {/* A capa vai de borda a borda: a moldura começa abaixo dela */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 top-[128px] z-[1] rounded-b-lg border border-t-0 border-border sm:top-[144px]"
+        />
         <div
           className={`relative h-[128px] overflow-hidden sm:h-[144px] ${
-            playerCard ? "max-lg:mx-[calc(-1*clamp(0.75rem,4vw,1.5rem))] lg:w-full" : "w-full"
+            "max-lg:mx-[calc(-1*clamp(0.75rem,4vw,1.5rem))] lg:w-full"
           } ${
             showBanner ? "cosmetic-banner-animated" : ""
           }`}
@@ -848,7 +862,7 @@ function PerfilPage() {
         {/* Avatar + upload */}
         <div className="relative px-5 sm:px-6">
           <div
-             className={`group absolute -top-[52px] left-0 right-0 mx-auto w-fit rounded-full ${
+             className={`group absolute -top-[52px] left-5 w-fit rounded-full sm:left-6 ${
               showDecoration ? "cosmetic-avatar-float" : ""
             }`}
             style={{
@@ -984,11 +998,10 @@ function PerfilPage() {
 
 
         {/* Info */}
-         <div className="px-5 pb-6 pt-12 sm:px-6 sm:pt-14">
+         <div className="px-5 pb-6 pt-16 sm:px-6">
            <div>
-            <div className="text-center">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {rank && <RankEmblem tier={rank.tier} division={rank.division} size={26} />}
+            <div className="text-left">
+            <div className="flex flex-wrap items-center gap-2">
               <p className="text-[20px] font-bold leading-tight text-white sm:text-[22px]">
                 {profile?.name ?? "…"}
               </p>
@@ -1019,19 +1032,21 @@ function PerfilPage() {
                 </span>
               )}
             </div>
-            <p className="text-[13px] leading-tight text-white/60">
-              <span className="text-white/80">{handleUser}</span>
-              <span className="text-white/40">{handleSuffix}</span>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-tight text-white/60">
+              <span>
+                <span className="text-white/85">{handleUser}</span>
+                <span className="text-white/40">{handleSuffix}</span>
+              </span>
+              <span className="text-white/30">•</span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                online agora
+              </span>
             </p>
-            <ProfileStatusLine online label="online agora" streak={streak?.current} />
+            <ProfileBadgeStrip badges={badges} />
             {cosmeticTitle && (
               <div className="mt-1.5">
                 <CosmeticTitle theme={cosmeticTitle} />
-              </div>
-            )}
-            {playerCard && (
-              <div className="mt-3 flex justify-center">
-                <PlayerCardViewButton card={playerCard} onClick={() => setCardOpen(true)} />
               </div>
             )}
             <PlayerCardLightbox
@@ -1055,13 +1070,8 @@ function PerfilPage() {
             />
             </div>
 
-            <div
-              className="mt-4 h-px w-full"
-              style={{ background: `linear-gradient(90deg, transparent, ${accent}55, transparent)` }}
-            />
-
             <div className="mt-3 flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider" style={{ color: `${accent}dd` }}>
+              <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">
                 Sobre mim
               </p>
               {!editingBio && (
@@ -1121,27 +1131,17 @@ function PerfilPage() {
 
 
             <div className="mt-4">
-              <ProfileStatRow
+              <ProfileRows
                 accent={accent}
-                stats={[
-                  {
-                    value: rank
-                      ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
-                      : "—",
-                    label: "Rank",
-                  },
-                  { value: rank ? rank.lp : "—", label: "LP" },
-                  { value: wallet.crystals, label: "Arlys ✦" },
-                  { value: `${totalEquipped}/${totalOwned}`, label: "Itens" },
-                ]}
-              />
-            </div>
-            <div className="mt-3 text-left">
-              <StudyProgress
+                emblem={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={30} /> : null}
+                rankLabel={myRankLabel}
+                lp={rank ? rank.lp : null}
                 cards={mySnap?.cardsTotal ?? 0}
                 mastered={mySnap?.mastered ?? 0}
                 enemies={mySnap?.enemies ?? 0}
-                accent={accent}
+                items={myEquippedItems}
+                card={playerCard}
+                onViewCard={() => setCardOpen(true)}
               />
             </div>
           </div>
@@ -1170,12 +1170,12 @@ function PerfilPage() {
        {tab === "atividade" ? (
          <section className="min-w-0">
            <h2 className="text-[18px] font-semibold tracking-tight text-foreground sm:text-[20px]">
-             Atividade recente
+             Seu diário de estudo
            </h2>
            <p className="mt-0.5 mb-4 text-[12px] text-muted-foreground">
-             Linha do tempo dos seus últimos passos no airi.
+             Como foi sua semana, quando você estudou e o que vem a seguir.
            </p>
-           {profile ? <ProfileActivityFeed profileId={profile.id} limit={30} /> : null}
+           <ActivityJournal profileId={profile?.id} streak={streak} mastered={mySnap?.mastered ?? 0} accent={accent} />
          </section>
        ) : tab === "desempenho" ? (
          <PerformancePage embedded />

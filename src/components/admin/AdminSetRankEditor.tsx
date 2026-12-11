@@ -6,6 +6,7 @@ import { DIVISION_ROMAN, TIER_COLORS, TIER_LABEL, readRankForProfile, refreshAll
 import { ADMIN_TIERS, ELITE_LP_RANGE, isEliteTier, normalizeRankTarget } from "@/lib/rank-override";
 import { adminSetRankFn } from "@/lib/admin.functions";
 import { RankEmblem } from "@/components/RankBadge";
+import { setSetting, useAppSettings } from "@/lib/app-settings";
 
 const DIVISIONS: Exclude<Division, null>[] = [4, 3, 2, 1];
 
@@ -155,6 +156,58 @@ export function AdminSetRankEditor() {
       <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
         O pico da temporada passa a ser o elo definido, e a calibração é encerrada. LP ganho e histórico são mantidos.
       </p>
+      <ShowcaseStatsEditor profileId={profileId} profileName={profile?.name ?? "Perfil"} />
     </section>
+  );
+}
+
+/** Números de vitrine do perfil: o que aparece em cartas, dominadas e inimigas. */
+function ShowcaseStatsEditor({ profileId, profileName }: { profileId: string; profileName: string }) {
+  const settings = useAppSettings();
+  const current = settings.profile_showcase[profileId];
+  const [cards, setCards] = useState("");
+  const [mastered, setMastered] = useState("");
+  const [enemies, setEnemies] = useState("");
+  const [msg, setMsg] = useState<string | null>(null);
+  const [lastId, setLastId] = useState("");
+  if (lastId !== profileId) {
+    setLastId(profileId);
+    setCards(current ? String(current.cardsTotal) : "");
+    setMastered(current ? String(current.mastered) : "");
+    setEnemies(current ? String(current.enemies) : "");
+    setMsg(null);
+  }
+  async function save(clear: boolean) {
+    const next = { ...settings.profile_showcase };
+    if (clear) delete next[profileId];
+    else next[profileId] = { cardsTotal: Number(cards) || 0, mastered: Number(mastered) || 0, enemies: Number(enemies) || 0 };
+    try {
+      await setSetting("profile_showcase", next);
+      setMsg(clear ? "Voltou aos números reais." : "Números de vitrine salvos.");
+      if (clear) { setCards(""); setMastered(""); setEnemies(""); }
+    } catch {
+      setMsg("Não foi possível salvar.");
+    }
+  }
+  const field = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm tabular-nums outline-none focus:border-primary";
+  return (
+    <div className="mt-5 border-t border-border pt-4">
+      <h3 className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">Números de vitrine · {profileName}</h3>
+      <p className="mt-1 text-[11px] text-muted-foreground">
+        Substituem cartas, dominadas e inimigas mostradas no perfil. As cartas e revisões reais não mudam.
+      </p>
+      <div className="mt-3 grid grid-cols-3 gap-2">
+        <label className="text-[11px] text-muted-foreground">Cartas<input inputMode="numeric" value={cards} onChange={(e) => setCards(e.target.value.replace(/\D/g, ""))} className={field} /></label>
+        <label className="text-[11px] text-muted-foreground">Dominadas<input inputMode="numeric" value={mastered} onChange={(e) => setMastered(e.target.value.replace(/\D/g, ""))} className={field} /></label>
+        <label className="text-[11px] text-muted-foreground">Inimigas<input inputMode="numeric" value={enemies} onChange={(e) => setEnemies(e.target.value.replace(/\D/g, ""))} className={field} /></label>
+      </div>
+      <div className="mt-2 flex gap-2">
+        <button type="button" onClick={() => void save(false)} className="min-h-10 flex-1 rounded-xl bg-primary px-3 text-sm font-semibold text-primary-foreground hover:opacity-90">Salvar números</button>
+        {current && (
+          <button type="button" onClick={() => void save(true)} className="min-h-10 rounded-xl border border-border px-3 text-sm font-semibold hover:bg-accent">Usar reais</button>
+        )}
+      </div>
+      {msg && <p className="mt-2 text-center text-xs text-muted-foreground">{msg}</p>}
+    </div>
   );
 }

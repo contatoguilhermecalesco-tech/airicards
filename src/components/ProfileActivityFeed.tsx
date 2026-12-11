@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { useProfileTimeline, type ActivityEvent } from "@/lib/social-store";
 
-type FeedRow = {
+export type FeedRow = {
   id: string;
   when: number;
   icon: React.ComponentType<{ className?: string; strokeWidth?: number }>;
@@ -35,6 +35,21 @@ function relTime(ts: number): string {
   return `há ${mo}mês`;
 }
 
+const TIER_NAMES: Record<string, string> = {
+  iron: "Ferro", bronze: "Bronze", silver: "Prata", gold: "Ouro", platinum: "Platina",
+  emerald: "Esmeralda", diamond: "Diamante", master: "Mestre", grandmaster: "Grão-Mestre", challenger: "Desafiante",
+};
+const ROMAN: Record<number, string> = { 1: "I", 2: "II", 3: "III", 4: "IV" };
+function tierName(t: unknown) {
+  return typeof t === "string" ? TIER_NAMES[t] ?? t : "";
+}
+function rankTitle(p: Record<string, unknown>) {
+  const name = tierName(p.toTier);
+  if (!name) return "Subiu de rank";
+  const div = typeof p.toDivision === "number" ? ` ${ROMAN[p.toDivision] ?? ""}` : "";
+  return `Subiu para ${name}${div}`;
+}
+
 function fromEvent(e: ActivityEvent): FeedRow {
   const p = e.payload as Record<string, unknown>;
   const when = new Date(e.createdAt).getTime();
@@ -45,8 +60,8 @@ function fromEvent(e: ActivityEvent): FeedRow {
         when,
         icon: Trophy,
         tone: "#fbbf24",
-        title: "Subiu de rank",
-        detail: p.kind === "tier" ? "Novo tier conquistado ✦" : "Promovido de divisão",
+        title: rankTitle(p),
+        detail: p.kind === "tier" ? `Novo tier conquistado ✦${p.fromTier ? ` · antes ${tierName(p.fromTier)}` : ""}` : "Promovido de divisão",
       };
     case "streak_milestone":
       return {
@@ -87,19 +102,25 @@ function fromEvent(e: ActivityEvent): FeedRow {
   }
 }
 
-export function ProfileActivityFeed({
-  profileId,
-  limit = 12,
-}: {
-  profileId: string;
-  limit?: number;
-}) {
+/** Todos os eventos do perfil (rank, streak, duelos, presentes), mais novos primeiro. */
+export function useActivityRows(profileId: string | undefined): FeedRow[] {
   const { events, duels, gifts } = useProfileTimeline(profileId);
-
-  const rows = useMemo<FeedRow[]>(() => {
+  return useMemo<FeedRow[]>(() => {
+    if (!profileId) return [];
     const list: FeedRow[] = [];
 
-    for (const e of events) list.push(fromEvent(e));
+    // Subidas de rank repetidas (ex.: elo redefinido no Admin): mostra só a primeira vez.
+    const seenRank = new Set<string>();
+    const ordered = [...events].sort((x, y) => x.createdAt.localeCompare(y.createdAt));
+    for (const e of ordered) {
+      if (e.kind === "rank_up") {
+        const p = e.payload as Record<string, unknown>;
+        const k = `${String(p.toTier)}:${String(p.toDivision)}`;
+        if (seenRank.has(k)) continue;
+        seenRank.add(k);
+      }
+      list.push(fromEvent(e));
+    }
 
     for (const d of duels) {
       const when = new Date(d.completedAt ?? d.createdAt).getTime();
@@ -135,8 +156,19 @@ export function ProfileActivityFeed({
     }
 
     list.sort((a, b) => b.when - a.when);
-    return list.slice(0, limit);
-  }, [events, duels, gifts, profileId, limit]);
+    return list;
+  }, [events, duels, gifts, profileId]);
+}
+
+export function ProfileActivityFeed({
+  profileId,
+  limit = 12,
+}: {
+  profileId: string;
+  limit?: number;
+}) {
+  const all = useActivityRows(profileId);
+  const rows = all.slice(0, limit);
 
   if (rows.length === 0) {
     return (

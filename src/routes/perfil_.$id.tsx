@@ -27,6 +27,7 @@ import {
 import { StatChip, ArlysIcon } from "@/components/StatChip";
 import { PROFILES } from "@/lib/profile";
 import { useProfileSnapshot } from "@/lib/profile-view";
+import { useShowcaseStats } from "@/lib/app-settings";
 import { listCosmeticCatalog, type ShopItem } from "@/lib/shop";
 import { slotOf, type CosmeticSlot } from "@/lib/wallet-store";
 import { TIER_LABEL, DIVISION_ROMAN, TIER_COLORS } from "@/lib/rank-store";
@@ -47,13 +48,7 @@ import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
-import {
-  EquippedShowcase,
-  PROFILE_ACCENT,
-  ProfileStatRow,
-  ProfileStatusLine,
-  StudyProgress,
-} from "@/components/profile/ProfileBits";
+import { PROFILE_ACCENT, ProfileBadgeStrip, ProfileRows, type BadgeEntry } from "@/components/profile/ProfileBits";
 
 export const Route = createFileRoute("/perfil_/$id")({
   head: () => ({
@@ -96,7 +91,9 @@ function keyOf(item: ShopItem) {
 function PerfilViewer() {
   const { id } = useParams({ from: "/perfil_/$id" });
   const profile = useMemo(() => PROFILES.find((p) => p.id === id) ?? null, [id]);
-  const { snapshot, loading } = useProfileSnapshot(profile?.id);
+  const { snapshot: realSnap, loading } = useProfileSnapshot(profile?.id);
+  const showcase = useShowcaseStats(profile?.id);
+  const snapshot = realSnap && showcase ? { ...realSnap, ...showcase } : realSnap;
   const [items, setItems] = useState<ShopItem[] | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
   // Redesenha quando chegam os cosméticos criados no Admin.
@@ -188,6 +185,17 @@ function PerfilViewer() {
   const playerCard = playerCardByKey(equipped.player_card);
   const accent = playerCard?.accent ?? PROFILE_ACCENT;
   const presence = formatPresence(snapshot?.lastSeenAt);
+  const badges: BadgeEntry[] = [
+    ...(rank ? [{ key: "rank", title: rankLabel0(), node: <RankEmblem tier={rank.tier} division={rank.division} size={22} /> }] : []),
+    ...(streak?.current
+      ? [{ key: "streak", title: `${streak.current} dias seguidos`, node: <span className="inline-flex items-center gap-0.5 text-[11px] font-bold text-orange-300"><Flame className="h-3.5 w-3.5" strokeWidth={2.5} />{streak.current}</span> }]
+      : []),
+    { key: "arlys", title: "Arlys ✦", node: <span className="text-[11px] font-bold text-violet-200">✦{snapshot?.wallet.crystals ?? 0}</span> },
+    ...((snapshot?.mastered ?? 0) >= 50 ? [{ key: "mastery", title: "50+ cartas dominadas", node: <Star className="h-4 w-4 text-emerald-300" strokeWidth={2.5} /> }] : []),
+  ];
+  function rankLabel0() {
+    return rank ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}` : "Sem rank";
+  }
   const rankLabel = rank
     ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
     : "Sem rank";
@@ -218,18 +226,16 @@ function PerfilViewer() {
 
       {/* HERO */}
       <section
-        className={`relative ${playerCard ? "rounded-b-3xl" : "overflow-hidden rounded-3xl border border-white/10"}`}
+        className="relative rounded-b-3xl"
         style={{ background: "#1e1f22" }}
       >
-        {/* Com cartão, a arte vai de borda a borda: a moldura começa abaixo da capa */}
-        {playerCard && (
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 top-40 z-[1] rounded-b-3xl border border-t-0 border-white/10 sm:top-44"
-          />
-        )}
+        {/* A capa vai de borda a borda: a moldura começa abaixo dela */}
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-x-0 bottom-0 top-40 z-[1] rounded-b-3xl border border-t-0 border-white/10 sm:top-44"
+        />
         <div
-          className={`relative h-40 overflow-hidden sm:h-44 ${playerCard ? "max-lg:left-1/2 max-lg:w-[calc(100vw-var(--sbw,0px))] max-lg:-translate-x-1/2 lg:-mx-6" : ""} ${showBanner ? "cosmetic-banner-animated" : ""}`}
+          className={`relative h-40 overflow-hidden sm:h-44 max-lg:left-1/2 max-lg:w-[calc(100vw-var(--sbw,0px))] max-lg:-translate-x-1/2 lg:-mx-6 ${showBanner ? "cosmetic-banner-animated" : ""}`}
           style={{
             background: showBanner ? heroPalette.gradient : "linear-gradient(135deg,#16121d 0%,#0d0a12 100%)",
           }}
@@ -277,7 +283,7 @@ function PerfilViewer() {
         <div className="relative px-5 pb-5">
           <div>
           <div className="min-w-0">
-          <div className="relative -mt-12 flex items-end justify-center">
+          <div className="relative -mt-12 flex items-end justify-start">
             <div
               className={`relative grid place-items-center ${showDecoration ? "cosmetic-avatar-float" : ""}`}
               style={{ width: 88, height: 88 }}
@@ -352,10 +358,9 @@ function PerfilViewer() {
           </div>
 
 
-          <div className="mt-3 text-center">
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {rank && <RankEmblem tier={rank.tier} division={rank.division} size={26} />}
-              <h1 className="text-[22px] font-semibold text-white">{profile.name}</h1>
+          <div className="mt-3 text-left">
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-[22px] font-bold leading-tight text-white">{profile.name}</h1>
               {badge && (
                 <span
                   className="relative inline-flex items-center gap-1 overflow-hidden rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
@@ -370,40 +375,35 @@ function PerfilViewer() {
                 </span>
               )}
             </div>
-            <p className="text-[13px] leading-tight text-white/60">
-              <span className="text-white/80">{handleUser}</span>
-              <span className="text-white/40">{handleSuffix}</span>
+            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-tight text-white/60">
+              <span>
+                <span className="text-white/85">{handleUser}</span>
+                <span className="text-white/40">{handleSuffix}</span>
+              </span>
+              <span className="text-white/30">•</span>
+              <span className="inline-flex items-center gap-1">
+                {presence.online && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
+                {loading ? "…" : presence.label}
+              </span>
             </p>
-            <ProfileStatusLine online={presence.online} label={loading ? "…" : presence.label} streak={streak?.current} />
+            <ProfileBadgeStrip badges={badges} />
 
-            {/* O cartão abre em tela cheia (mesmo padrão do seu perfil) */}
-            {playerCard && (
-              <div className="mt-3 flex justify-center">
-                <PlayerCardViewButton card={playerCard} onClick={() => setCardOpen(true)} />
-              </div>
-            )}
-
-            <div
-              className="mt-3 h-px w-full"
-              style={{ background: `linear-gradient(90deg, transparent, ${accent}55, transparent)` }}
-            />
-
-            <p className="mt-3 text-[11px] font-bold uppercase tracking-wider" style={{ color: `${accent}dd` }}>
-              Sobre
-            </p>
-            <p className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-white/80">
+            <p className="mt-3 whitespace-pre-wrap text-[13.5px] leading-snug text-white/85">
               {loading ? "Carregando…" : bio || "Este perfil ainda não escreveu uma bio."}
             </p>
 
             <div className="mt-4">
-              <ProfileStatRow
+              <ProfileRows
                 accent={accent}
-                stats={[
-                  { value: rankLabel, label: "Rank" },
-                  { value: rank ? rank.lp : "—", label: "LP" },
-                  { value: snapshot?.wallet.crystals ?? 0, label: "Arlys ✦" },
-                  { value: snapshot?.wallet.cosmetics.length ?? 0, label: "Itens" },
-                ]}
+                emblem={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={30} /> : null}
+                rankLabel={rankLabel}
+                lp={rank ? rank.lp : null}
+                cards={snapshot?.cardsTotal ?? 0}
+                mastered={snapshot?.mastered ?? 0}
+                enemies={snapshot?.enemies ?? 0}
+                items={Object.values(equippedItems).filter((it): it is ShopItem => !!it)}
+                card={playerCard}
+                onViewCard={() => setCardOpen(true)}
               />
             </div>
           </div>
@@ -412,24 +412,6 @@ function PerfilViewer() {
         </div>
         <PlayerCardLightbox open={cardOpen} onClose={() => setCardOpen(false)} render={renderCard} />
       </section>
-
-      {/* PROGRESSO DE ESTUDO */}
-      <div className="mt-5">
-        <StudyProgress
-          cards={snapshot?.cardsTotal ?? 0}
-          mastered={snapshot?.mastered ?? 0}
-          enemies={snapshot?.enemies ?? 0}
-          accent={accent}
-        />
-      </div>
-
-      {/* VITRINE */}
-      <div className="mt-4">
-        <EquippedShowcase
-          accent={accent}
-          items={Object.values(equippedItems).filter((it): it is ShopItem => !!it)}
-        />
-      </div>
 
       <section className="mt-6">
         <div className="mb-3">
@@ -440,7 +422,7 @@ function PerfilViewer() {
             Últimos passos de {profile.name} no airi.
           </p>
         </div>
-        <ProfileActivityFeed profileId={id} />
+        <ProfileActivityFeed profileId={id} limit={3} />
       </section>
 
 
