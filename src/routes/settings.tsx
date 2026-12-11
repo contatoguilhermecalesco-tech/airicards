@@ -2,7 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { enablePush, disablePush, getPushState, type PushState } from "@/lib/push";
 import type { ProfileId } from "@/lib/social-store";
-import { ChevronLeft, Volume2, Smartphone, Star, Moon, Bell, Play, Sparkles, ChevronRight } from "lucide-react";
+import { ChevronLeft, Volume2, Smartphone, Star, Moon, Bell, Play, Sparkles, ChevronRight, Info } from "lucide-react";
+import { APP_VERSION } from "@/lib/app-version";
 import {
   DEFAULT_PREFS,
   setPrefs,
@@ -259,6 +260,15 @@ function SettingsPage() {
               )}
               <ChevronRight className="h-4 w-4 text-foreground/40" strokeWidth={2.25} />
             </div>
+          </Row>
+        </Link>
+        <Link to="/sobre" className="block">
+          <Row
+            icon={<Info className="h-4 w-4" strokeWidth={2.25} />}
+            title="Sobre o airi"
+            subtitle={`Versão ${APP_VERSION}`}
+          >
+            <ChevronRight className="h-4 w-4 text-foreground/40" strokeWidth={2.25} />
           </Row>
         </Link>
       </Group>

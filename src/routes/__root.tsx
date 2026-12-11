@@ -12,7 +12,7 @@ import {
 import { useEffect, useState, useRef, Suspense, lazy, type ReactNode } from "react";
 import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
 import { createPortal } from "react-dom";
-import { Home, Library, LogOut, Shield, GraduationCap, Settings2, Swords, Target, Trophy, Users2, MoreHorizontal, Sparkles, X, ChevronRight, ChevronDown, ShoppingBag, UserRound, Package, Wallet } from "lucide-react";
+import { Info, Home, Library, LogOut, Shield, GraduationCap, Settings2, Swords, Target, Trophy, Users2, MoreHorizontal, Sparkles, X, ChevronRight, ChevronDown, ShoppingBag, UserRound, Package, Wallet } from "lucide-react";
 import { useChangelogUnread, initChangelog } from "../lib/changelog-store";
 
 import appCss from "../styles.css?url";
@@ -343,6 +343,14 @@ const MORE_ITEMS = [
     icon: Settings2,
     color: "#60a5fa",
     matcher: (p: string) => p.startsWith("/settings"),
+  },
+  {
+    to: "/sobre",
+    label: "Sobre o airi",
+    description: "Versão do app e informações",
+    icon: Info,
+    color: "#94a3b8",
+    matcher: (p: string) => p.startsWith("/sobre"),
   },
 ] as const;
 
