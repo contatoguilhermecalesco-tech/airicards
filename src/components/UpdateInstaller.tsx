@@ -4,8 +4,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Download, Sparkles } from "lucide-react";
 
-import installingImg from "@/assets/airi-emotes/airi-focus-writing.png";
-import doneImg from "@/assets/airi-emotes/airi-shop-success.png";
+import installingImg from "@/assets/airi-emotes/airi-update-wrench.webp";
+import doneImg from "@/assets/airi-emotes/airi-update-done.webp";
 import { useAppVersion } from "@/lib/app-version";
 import { appSettingsLoaded, useAppSettings } from "@/lib/app-settings";
 import { playSuccessSound } from "@/lib/notification-sound";
