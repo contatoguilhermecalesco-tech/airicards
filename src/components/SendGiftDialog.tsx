@@ -1,3 +1,5 @@
+import { playSuccessSound } from "@/lib/notification-sound";
+import { confirmAction } from "@/components/ConfirmAction";
 import { useState } from "react";
 import { Gift, X } from "lucide-react";
 import { useCurrentProfile, PROFILES } from "@/lib/profile";
@@ -24,6 +26,12 @@ export function SendGiftDialog({
 
   async function handleSend() {
     if (!me) return;
+    const okSend = await confirmAction({
+      title: `Enviar esta carta para ${toProfile.name}?`,
+      confirmLabel: "Enviar",
+      kind: "gift",
+    });
+    if (!okSend) return;
     setSending(true);
     await sendCardGift({
       from: me.id as ProfileId,
@@ -34,6 +42,7 @@ export function SendGiftDialog({
       note,
     });
     setSent(true);
+    playSuccessSound();
     setSending(false);
     setTimeout(onClose, 900);
   }

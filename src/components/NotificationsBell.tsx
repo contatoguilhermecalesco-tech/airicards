@@ -21,7 +21,7 @@ import {
 } from "@/lib/notifications-store";
 import { subscribeProfile } from "@/lib/profile";
 import { isQuietNow, useNotificationPrefs } from "@/lib/notification-prefs";
-import { playChime, vibratePulse } from "@/lib/notification-sound";
+import { playChime, preloadChime, vibratePulse } from "@/lib/notification-sound";
 import { NotificationRow, inferKind } from "@/lib/notification-ui";
 
 function isSocial(n: Notification) {
@@ -34,6 +34,10 @@ export function NotificationsBell() {
   const ref = useRef<HTMLDivElement>(null);
   const { notifications, tags, readIds } = useNotifications();
   const prefs = useNotificationPrefs();
+  // Baixa o som de notificação cedo, para a primeira tocar sem atraso.
+  useEffect(() => {
+    preloadChime();
+  }, []);
 
   useEffect(() => {
     void initNotifications();

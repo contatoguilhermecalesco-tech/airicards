@@ -1,3 +1,4 @@
+import { playSuccessSound } from "@/lib/notification-sound";
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 // Prévia unificada da loja — mostra o cosmético no contexto real onde ele
 // aparece (perfil, mesa de revisão, home, arena, duelo) + a arte em alta,
@@ -25,7 +26,9 @@ import type { LucideProps } from "lucide-react";
 
 import { buyShopItem, getBundleContents, listChromas, shortLabel, type ShopItem } from "@/lib/shop";
 import { useCurrentProfile, useViewerProfile } from "@/lib/profile";
-import { loadWallet } from "@/lib/wallet-store";
+import { getWallet, loadWallet } from "@/lib/wallet-store";
+import { confirmAction } from "@/components/ConfirmAction";
+
 import { ArlysIcon } from "@/components/StatChip";
 import { AiriShopFundsNotice } from "@/components/shop/AiriShopMascot";
 import { slotOf, useWallet } from "@/lib/wallet-store";
@@ -243,12 +246,24 @@ export function ItemPreviewModal({
 
   async function buyChroma() {
     if (!chroma || !profile || chromaBusy) return;
+    const okBuy = await confirmAction({
+      title: `Comprar a croma ${chroma.name}?`,
+      subject: chroma.name,
+      thumb: chroma,
+      description: "Uma nova cor para este item.",
+      cost: chroma.price,
+      balance: getWallet().crystals,
+      confirmLabel: "Comprar",
+      kind: "buy",
+    });
+    if (!okBuy) return;
     setChromaBusy(true);
     setChromaMsg(null);
     const r = await buyShopItem(profile.id, chroma);
     setChromaBusy(false);
     if (r.ok) {
       setChromaMsg("Croma liberada! Equipe no seu perfil.");
+      playSuccessSound();
       void loadWallet(profile.id);
     } else {
       setChromaMsg(

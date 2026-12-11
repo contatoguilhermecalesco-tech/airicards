@@ -1,3 +1,4 @@
+import { playSuccessSound } from "@/lib/notification-sound";
 import { ArlysIcon } from "@/components/StatChip";
 import type { ShopPromo } from "@/lib/shop-promo";
 import { PromoBadge, PromoStrike } from "@/components/shop/PromoBadge";
@@ -27,6 +28,8 @@ import {
 } from "lucide-react";
 import { PROFILES, useCurrentProfile } from "@/lib/profile";
 import { useWallet, loadWallet, getWallet } from "@/lib/wallet-store";
+import { confirmAction } from "@/components/ConfirmAction";
+
 import { useFriendInventories } from "@/lib/friend-inventory";
 import { WishlistButton } from "@/components/shop/WishlistButton";
 import { FriendsWearing } from "@/components/shop/FriendsWearing";
@@ -575,6 +578,7 @@ function ShopPage() {
   }
 
   function celebrate(u: UnifiedItem, message: string) {
+    playSuccessSound();
     const override = SHOP_ASSET_OVERRIDES[u.id] ?? BUNDLE_ASSET_OVERRIDES[u.id];
     setCelebration({
       name: u.name,
@@ -607,6 +611,19 @@ function ShopPage() {
       setBundleOpen(u.raw as ShopItem);
       return;
     }
+    const okBuy = await confirmAction({
+      title: `Comprar ${u.name}?`,
+      subject: u.name,
+      thumb: u.kind === "cosmetic" ? (u.raw as ShopItem) : undefined,
+      image: (SHOP_ASSET_OVERRIDES[u.id] ?? BUNDLE_ASSET_OVERRIDES[u.id])?.art ?? null,
+      accent: RARITY_META[u.rarity]?.ring,
+      description: u.kind === "decks" ? "O deck entra na sua biblioteca." : "O item vai para o seu inventário.",
+      cost: u.price,
+      balance: getWallet().crystals,
+      confirmLabel: "Comprar",
+      kind: "buy",
+    });
+    if (!okBuy) return;
     setBusy(u.id);
     if (u.kind === "decks") {
       const r = await buyPublishedDeck(profile.id, u.raw as PublishedDeckRow);
@@ -668,6 +685,18 @@ function ShopPage() {
 
   async function handleBuyItemFromBundle(item: ShopItem) {
     if (!profile || busy) return;
+    const okBuy = await confirmAction({
+      title: `Comprar ${item.name}?`,
+      subject: item.name,
+      thumb: item,
+      accent: RARITY_META[rarityOfItem(item)]?.ring,
+      description: "Só este item, fora do bundle.",
+      cost: item.price,
+      balance: getWallet().crystals,
+      confirmLabel: "Comprar",
+      kind: "buy",
+    });
+    if (!okBuy) return;
     setBusy(item.id);
     const r = await buyShopItem(profile.id, item);
     setBusy(null);
@@ -693,6 +722,18 @@ function ShopPage() {
 
   async function confirmBuyBundle(item: ShopItem) {
     if (!profile || busy) return;
+    const okBuy = await confirmAction({
+      title: `Comprar o bundle ${item.name}?`,
+      subject: item.name,
+      image: (BUNDLE_ASSET_OVERRIDES[item.id] ?? SHOP_ASSET_OVERRIDES[item.id])?.art ?? null,
+      accent: RARITY_META[rarityOfItem(item)]?.ring,
+      description: "Todos os itens que faltam vão para o seu inventário.",
+      cost: unified.find((x) => x.id === item.id)?.price ?? item.price,
+      balance: getWallet().crystals,
+      confirmLabel: "Comprar bundle",
+      kind: "buy",
+    });
+    if (!okBuy) return;
     setBusy(item.id);
     const r = await buyShopItem(profile.id, item);
     setBusy(null);

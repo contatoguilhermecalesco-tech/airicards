@@ -1,5 +1,6 @@
 // Presentear direto da loja: escolhe o amigo, vê se ele já tem o item e paga.
 // No bundle, o preço é só do que falta para quem vai receber.
+import { playSuccessSound } from "@/lib/notification-sound";
 import { useEffect, useMemo, useState } from "react";
 import { Gift, Loader2, X } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
@@ -14,6 +15,8 @@ import {
   type ShopItem,
 } from "@/lib/shop";
 import { sendShopGift } from "@/lib/shop-gifts";
+import { confirmAction } from "@/components/ConfirmAction";
+
 import { useWallet } from "@/lib/wallet-store";
 
 export function ShopGiftDialog({
@@ -85,11 +88,23 @@ export function ShopGiftDialog({
 
   async function send() {
     if (!friend || !offer || disabled) return;
+    const okSend = await confirmAction({
+      title: `Presentear ${friend.name} com ${item.name}?`,
+      subject: `${item.name} para ${friend.name}`,
+      thumb: item.kind === "cosmetic" ? item : undefined,
+      description: "O presente vai direto para o inventário e não dá para desfazer.",
+      cost: offer.price,
+      balance: wallet.crystals,
+      confirmLabel: "Enviar presente",
+      kind: "gift",
+    });
+    if (!okSend) return;
     setBusy(true);
     setErr(null);
     const r = await sendShopGift({ from: meId, to: friend.id, item, price: offer.price, note });
     setBusy(false);
     if (r.ok) {
+      playSuccessSound();
       onSent?.(friend.name);
       onClose();
     } else {

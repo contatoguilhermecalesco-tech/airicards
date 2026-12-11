@@ -1,4 +1,6 @@
 // Enviar 1 fragmento de presente para o outro perfil.
+import { playSuccessSound } from "@/lib/notification-sound";
+import { confirmAction } from "@/components/ConfirmAction";
 import { useState } from "react";
 import { Gift, X, Send } from "lucide-react";
 import { toast } from "sonner";
@@ -27,6 +29,13 @@ export function ShardGiftDialog({
   const partner = { id: partnerProfile.id, name: partnerProfile.name };
 
   async function send() {
+    const okSend = await confirmAction({
+      title: `Enviar este fragmento para ${partner.name}?`,
+      description: "Ele sai da sua Forja e vai para a dela.",
+      confirmLabel: "Enviar",
+      kind: "gift",
+    });
+    if (!okSend) return;
     setBusy(true);
     const res = await sendShardGift({
       from: myId,
@@ -39,6 +48,7 @@ export function ShardGiftDialog({
       toast.error(res.error);
       return;
     }
+    playSuccessSound();
     toast.success(`Fragmento enviado para ${partner.name}.`);
     onClose();
   }

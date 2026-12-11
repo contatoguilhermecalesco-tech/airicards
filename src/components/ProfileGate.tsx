@@ -9,6 +9,8 @@ import {
   type ProfileMeta,
 } from "@/lib/profile";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { getPrefs } from "@/lib/notification-prefs";
+import { playIntro } from "@/lib/notification-sound";
 import airiLogo from "@/assets/airi-horizontal-transparent.png.asset.json";
 
 const HEADING_FONT = { fontFamily: "'Sora', 'Inter', sans-serif" };
@@ -60,6 +62,11 @@ export function ProfileGate({ children }: { children: ReactNode }) {
 
 function WelcomeSplash() {
   const [message, setMessage] = useState("Preparando seu espaço de estudos");
+
+  useEffect(() => {
+    // Som da abertura junto com o logo (respeita o "som" das notificações).
+    if (getPrefs().sound) playIntro();
+  }, []);
 
   useEffect(() => {
     const a = window.setTimeout(() => setMessage("Organizando sua experiência"), 850);

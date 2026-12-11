@@ -1,3 +1,5 @@
+import { getPrefs } from "@/lib/notification-prefs";
+import { playConfirmSound, playSuccessSound } from "@/lib/notification-sound";
 import { ArlysIcon } from "@/components/StatChip";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -63,6 +65,10 @@ function MarketplacePage() {
   const [imported, setImported] = useState<Record<string, string>>({});
   const [preview, setPreview] = useState<PublishedDeckRow | null>(null);
   const [confirmBuy, setConfirmBuy] = useState<PublishedDeckRow | null>(null);
+  // Mesmo som de aviso das outras confirmações de compra.
+  useEffect(() => {
+    if (confirmBuy && getPrefs().sound) playConfirmSound();
+  }, [confirmBuy]);
   const [howOpen, setHowOpen] = useState(false);
   const [toast, setToast] = useState<{ kind: "ok" | "err"; text: string } | null>(null);
 
@@ -117,6 +123,7 @@ function MarketplacePage() {
     setImporting(null);
     setConfirmBuy(null);
     if (r.ok && r.deckId) {
+      playSuccessSound();
       setImported((s) => ({ ...s, [row.id]: r.deckId! }));
       // Bump local imports count optimistically so o ranking reflete
       setDecks((prev) =>

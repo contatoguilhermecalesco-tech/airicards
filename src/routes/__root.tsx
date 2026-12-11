@@ -31,6 +31,7 @@ import { getEquippedArt } from "../lib/shop-asset-overrides";
 import { AvatarMedal, getCrownArt, hatStyle } from "@/components/profile/AvatarCrown";
 import { SyncIndicator } from "../components/SyncIndicator";
 import { Toaster } from "@/components/ui/sonner";
+import { ConfirmActionHost } from "@/components/ConfirmAction";
 import "@/lib/presence";
 
 // Overlays só aparecem sob eventos raros (subiu de rank, streak milestone,
@@ -974,6 +975,7 @@ function RootComponent() {
         </div>
       </ProfileGate>
       <Toaster />
+      <ConfirmActionHost />
     </QueryClientProvider>
   );
 }
