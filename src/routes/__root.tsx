@@ -32,6 +32,7 @@ import { AvatarMedal, getCrownArt, hatStyle } from "@/components/profile/AvatarC
 import { SyncIndicator } from "../components/SyncIndicator";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmActionHost } from "@/components/ConfirmAction";
+import { UpdateInstaller } from "@/components/UpdateInstaller";
 import { useForgeEnabled } from "@/lib/app-settings";
 import "@/lib/presence";
 
@@ -989,6 +990,7 @@ function RootComponent() {
             <ShopGiftClaimer />
             <PokeOverlay />
           </Suspense>
+          <UpdateInstaller />
         </div>
       </ProfileGate>
       <Toaster />

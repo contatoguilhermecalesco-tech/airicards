@@ -26,6 +26,7 @@ import { Gift,
   Wrench,
   Zap,
   Sparkles,
+  Download,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -59,6 +60,7 @@ import { RankAdminSection } from "@/components/admin/RankAdminSection";
 import { ProfilesRankOverview } from "@/components/admin/ProfilesRankOverview";
 import { ExamAdminSection } from "@/components/admin/ExamAdminSection";
 import { FeaturesAdminSection } from "@/components/admin/FeaturesAdminSection";
+import { UpdateScreenAdminSection } from "@/components/admin/UpdateScreenAdminSection";
 import { ArlysAdminSection } from "@/components/admin/ArlysAdminSection";
 import { DuelsAdminSection } from "@/components/admin/DuelsAdminSection";
 import { PinAdminSection } from "@/components/admin/PinAdminSection";
@@ -119,6 +121,7 @@ function AdminGate() {
 }
 
 type PanelKey =
+  | "update-screen"
   | "features"
   | "players"
   | "gifts"
@@ -188,6 +191,7 @@ const ADMIN_PANELS: PanelDef[] = [
   { key: "changelog", label: "Patch notes", hint: "Publicar / editar novidades", Icon: ScrollText, color: "#c084fc", wide: true, group: "comunicacao", keywords: "novidades changelog atualizacao" },
   { key: "system-updates", label: "Atualizações", hint: "Informar estado dos recursos", Icon: AlertTriangle, color: "#f59e0b", wide: true, group: "comunicacao", keywords: "status recurso problema" },
   { key: "tags", label: "Tags", hint: "Criar tags de notificação", Icon: TagIcon, color: "#60a5fa", group: "comunicacao", keywords: "etiqueta" },
+  { key: "update-screen", label: "Tela de atualização", hint: "Versão do app e a tela Instalar atualização", Icon: Download, color: "#a78bfa", group: "sistema", keywords: "versao atualizacao instalar lancar tela airi" },
   { key: "features", label: "Recursos do app", hint: "Ligar ou desligar Duelos, Marketplace, Presentes e Forja", Icon: Sparkles, color: "#d8b4fe", group: "sistema", keywords: "forja fragmentos duelo aposta marketplace presente desativar desligar funcao recurso" },
   { key: "maintenance", label: "Manutenção", hint: "Bloquear temporariamente áreas do app", Icon: Wrench, color: "#f59e0b", wide: true, group: "sistema", keywords: "bloquear area fora do ar" },
   { key: "backup", label: "Backup", hint: "Exportar / importar decks (JSON)", Icon: Database, color: "#38bdf8", wide: true, group: "sistema", keywords: "exportar importar json decks" },
@@ -487,6 +491,7 @@ function AdminPage() {
                 {openPanel === "rank-all" && <ProfilesRankOverview />}
                 {openPanel === "exam" && <ExamAdminSection />}
                 {openPanel === "features" && <FeaturesAdminSection />}
+                {openPanel === "update-screen" && <UpdateScreenAdminSection />}
                 {openPanel === "arlys" && <ArlysAdminSection />}
                 {openPanel === "duels" && <DuelsAdminSection />}
                 {openPanel === "pin" && <PinAdminSection />}

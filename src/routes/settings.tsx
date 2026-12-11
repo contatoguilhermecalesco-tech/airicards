@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { enablePush, disablePush, getPushState, type PushState } from "@/lib/push";
 import type { ProfileId } from "@/lib/social-store";
 import { ChevronLeft, Volume2, Smartphone, Star, Moon, Bell, Play, Sparkles, ChevronRight, Info } from "lucide-react";
-import { APP_VERSION } from "@/lib/app-version";
+import { useAppVersion } from "@/lib/app-version";
 import {
   DEFAULT_PREFS,
   setPrefs,
@@ -98,6 +98,7 @@ function Group({ label, children }: { label?: string; children: React.ReactNode 
 }
 
 function SettingsPage() {
+  const appVersion = useAppVersion();
   const profile = useCurrentProfile();
   const prefs = useNotificationPrefs();
   const quiet = isQuietNow(prefs);
@@ -266,7 +267,7 @@ function SettingsPage() {
           <Row
             icon={<Info className="h-4 w-4" strokeWidth={2.25} />}
             title="Sobre o airi"
-            subtitle={`Versão ${APP_VERSION}`}
+            subtitle={`Versão ${appVersion}`}
           >
             <ChevronRight className="h-4 w-4 text-foreground/40" strokeWidth={2.25} />
           </Row>

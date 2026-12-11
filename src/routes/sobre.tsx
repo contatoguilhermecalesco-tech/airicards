@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { Check, ChevronRight, Copy } from "lucide-react";
 import { useState } from "react";
 
-import { APP_VERSION } from "@/lib/app-version";
+import { APP_VERSION, useAppVersion } from "@/lib/app-version";
 import { useCurrentProfile } from "@/lib/profile";
 
 export const Route = createFileRoute("/sobre")({
@@ -24,6 +24,7 @@ const SKILLS: { label: string; color: string }[] = [
 ];
 
 function AboutPage() {
+  const version = useAppVersion();
   const profile = useCurrentProfile();
   const [copied, setCopied] = useState(false);
 
@@ -44,7 +45,7 @@ function AboutPage() {
 
   async function copyInfo() {
     const text = [
-      `airi v${APP_VERSION}`,
+      `airi v${version}`,
       `Perfil: ${profile?.name ?? "—"}`,
       `Aparelho: ${deviceName()}${installed ? " (app instalado)" : " (navegador)"}`,
       `Data: ${new Date().toLocaleString("pt-BR")}`,
@@ -66,7 +67,7 @@ function AboutPage() {
         <h1 className="mt-4 text-[26px] font-semibold tracking-tight text-foreground">airi</h1>
         <p className="mt-1 text-[13px] text-muted-foreground">Seu espaço de estudos de inglês</p>
         <span className="mt-3 rounded-full bg-primary/12 px-3 py-1 text-[12px] font-semibold tabular-nums text-primary ring-1 ring-primary/25">
-          Versão {APP_VERSION}
+          Versão {version}
         </span>
       </div>
 
@@ -91,7 +92,7 @@ function AboutPage() {
       <section className="mt-10">
         <h2 className="text-[13px] font-medium text-muted-foreground">Informações</h2>
         <dl className="mt-2 divide-y divide-white/[0.06] border-y border-white/[0.06]">
-          <InfoRow label="Versão" value={`v${APP_VERSION}`} />
+          <InfoRow label="Versão" value={`v${version}`} />
           <InfoRow label="Perfil" value={profile?.name ?? "—"} />
           <InfoRow label="Aparelho" value={`${deviceName()} · ${installed ? "app instalado" : "navegador"}`} />
           <InfoRow label="Seus dados" value="Salvos na nuvem" />
@@ -117,7 +118,7 @@ function AboutPage() {
       </section>
 
       <p className="mt-12 text-center text-[11.5px] text-muted-foreground/60">
-        airi · v{APP_VERSION} · feito com carinho 💜
+        airi · v{version} · feito com carinho 💜
       </p>
     </main>
   );

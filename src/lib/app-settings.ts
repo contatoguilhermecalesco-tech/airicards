@@ -18,7 +18,26 @@ export type AppSettings = {
   marketplace_enabled: boolean;
   /** Presentes entre jogadores ligados (Admin → Recursos). */
   gifts_enabled: boolean;
+  /** Tela "Instalar atualização" (Admin → Tela de atualização). */
+  update_screen: UpdateScreenControl;
 };
+
+export type UpdateScreenControl = {
+  /** Mostra a tela ao abrir o app numa versão nova. */
+  enabled: boolean;
+  /** Versão anunciada (vazio = a do código, src/lib/app-version.ts). */
+  version: string;
+  /** Muda quando o Admin pede para mostrar de novo para todos. */
+  nonce: number;
+};
+function parseUpdateScreen(v: unknown): UpdateScreenControl {
+  const o = (v && typeof v === "object" ? v : {}) as Record<string, unknown>;
+  return {
+    enabled: o.enabled !== false,
+    version: typeof o.version === "string" ? o.version.trim().replace(/^v/i, "") : "",
+    nonce: typeof o.nonce === "number" ? o.nonce : 0,
+  };
+}
 
 export type ShowcaseStats = { cardsTotal: number; mastered: number; enemies: number };
 function parseShowcase(v: unknown): Record<string, ShowcaseStats> {
@@ -59,6 +78,7 @@ const DEFAULTS: AppSettings = {
   duels_enabled: true,
   marketplace_enabled: true,
   gifts_enabled: true,
+  update_screen: { enabled: true, version: "", nonce: 0 },
 };
 
 let state: AppSettings = { ...DEFAULTS };
@@ -86,6 +106,8 @@ async function fetchAll() {
       next.shop_mascot = parseShopMascot(row.value);
     } else if (row.key === "profile_showcase") {
       next.profile_showcase = parseShowcase(row.value);
+    } else if (row.key === "update_screen") {
+      next.update_screen = parseUpdateScreen(row.value);
     } else if (row.key === "forge_enabled" || row.key === "duels_enabled" || row.key === "marketplace_enabled" || row.key === "gifts_enabled") {
       next[row.key] = !(row.value === false || row.value === "false");
     }
@@ -163,6 +185,11 @@ export function useForgeEnabled(): boolean {
 export function isForgeEnabled(): boolean {
   ensureBootstrap();
   return loaded && state.forge_enabled;
+}
+
+/** Já leu as configurações do banco? (chame dentro de um componente que usa useAppSettings) */
+export function appSettingsLoaded(): boolean {
+  return loaded;
 }
 
 export { channel as __appSettingsChannel };

@@ -1,4 +1,4 @@
-import { APP_VERSION } from "@/lib/app-version";
+import { useAppVersion } from "@/lib/app-version";
 import { useMemo, useState } from "react";
 import { PROFILE_IDS } from "@/lib/profile";
 import type { ProfileId } from "@/lib/social-store";
@@ -77,9 +77,9 @@ function presetDate(minutes: number) {
 function dateLabel(value: string) {
   return new Intl.DateTimeFormat("pt-BR", { dateStyle: "short", timeStyle: "short" }).format(new Date(value));
 }
-function fillArea(text: string, area: string) {
+function fillArea(text: string, area: string, version = "") {
   const name = area === "Geral" ? "O app" : area;
-  return text.split("{area}").join(name).split("{versao}").join(APP_VERSION);
+  return text.split("{area}").join(name).split("{versao}").join(version);
 }
 
 const STATUS_EMOJI: Record<SystemUpdateStatus, string> = {
@@ -92,6 +92,7 @@ function pushTitle(status: SystemUpdateStatus, title: string) {
 const FIELD = "w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2.5 text-sm text-foreground outline-none transition focus:border-primary/60";
 
 export function SystemUpdatesSection() {
+  const appVersion = useAppVersion();
   const { updates, loading } = useSystemUpdates();
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = updates.find((item) => item.id === editingId) ?? null;
@@ -131,8 +132,8 @@ export function SystemUpdatesSection() {
     if (next.key === "resolved" && !relatedUpdateId && activeUpdates.length) setRelatedUpdateId(activeUpdates[0].id);
   }
   function applyTemplate(t: { name: string; title: string; body: string }) {
-    setTitle(fillArea(t.title, affectedArea));
-    setBody(fillArea(t.body, affectedArea));
+    setTitle(fillArea(t.title, affectedArea, appVersion));
+    setBody(fillArea(t.body, affectedArea, appVersion));
   }
   function startEdit(update: SystemUpdate) {
     setEditingId(update.id); setTitle(update.title); setBody(update.body);
