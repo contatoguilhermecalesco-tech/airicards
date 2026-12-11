@@ -1,10 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { ChevronRight, Eye, Flame, Gift, Users } from "lucide-react";
-import { useState } from "react";
+import { ChevronRight, Eye, Flame, Gift, Layers, Package, Swords, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { ShopGiftDialog } from "@/components/shop/ShopGiftDialog";
+import { ArlysIcon } from "@/components/StatChip";
+import { isBundleExpired } from "@/lib/bundle-expiry";
+import { listShopItems, type ShopItem } from "@/lib/shop";
 
 import { PokeButton } from "@/components/PokeButton";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
-import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -47,12 +52,30 @@ export function FriendsList({ friends }: { friends: Profile[] }) {
 function FriendRow({ friend }: { friend: Profile }) {
   const me = useCurrentProfile();
   const [open, setOpen] = useState(false);
+  const [giftStep, setGiftStep] = useState<null | "pick" | "bundle">(null);
+  const [giftBundle, setGiftBundle] = useState<ShopItem | null>(null);
+  const [bundles, setBundles] = useState<ShopItem[] | null>(null);
+  useEffect(() => {
+    if (!open) setGiftStep(null);
+  }, [open]);
+  useEffect(() => {
+    if (giftStep !== "bundle" || bundles) return;
+    let alive = true;
+    void listShopItems().then((items) => {
+      if (!alive) return;
+      setBundles(items.filter((it) => it.kind === "bundle" && it.active !== false && !isBundleExpired(it.payload)));
+    });
+    return () => {
+      alive = false;
+    };
+  }, [giftStep, bundles]);
   const { snapshot, loading } = useProfileSnapshot(friend.id);
   const presence = formatPresence(snapshot?.lastSeenAt);
   const streakDays = snapshot?.streak?.current ?? 0;
   const showcase = useShowcaseStats(friend.id);
   const equipped = snapshot?.wallet.equipped ?? {};
   const accent = friendAccent(equipped);
+  const tone = { "--act": accent ?? "#a78bfa" } as React.CSSProperties;
   const title = titleFromEquipped(equipped);
   const raw = snapshot?.rank;
   const rank = raw && raw.tier && raw.tier in TIER_LABEL ? raw : null;
@@ -130,7 +153,6 @@ function FriendRow({ friend }: { friend: Profile }) {
             >
               <span className="font-medium" style={{ color: accent ?? "var(--foreground)" }}>
                 {rankLabel}
-                {rank ? ` · ${rank.lp} LP` : ""}
               </span>
               <span className="flex items-center gap-1 text-muted-foreground">
                 <Flame className="h-3.5 w-3.5 text-orange-400" strokeWidth={2.25} />
@@ -139,36 +161,117 @@ function FriendRow({ friend }: { friend: Profile }) {
               <span className="text-muted-foreground">{showcase?.cardsTotal ?? snapshot?.cardsTotal ?? 0} cartas</span>
             </div>
 
-            <div className="mt-4 grid grid-cols-3 gap-2">
-              <Button asChild variant="secondary" className="h-14 flex-col gap-1 px-1 text-[11px]">
-                <Link to="/perfil/$id" params={{ id: friend.id }} onClick={() => setOpen(false)}>
-                  <Eye className="h-4 w-4" />
-                  Ver perfil
+            {giftStep === "pick" ? (
+              <div className="mt-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[12px] font-semibold text-foreground">Presentear {friend.name}</p>
+                  <button type="button" onClick={() => setGiftStep(null)} className="text-[11px] text-muted-foreground hover:text-foreground">
+                    Voltar
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/library"
+                    onClick={() => {
+                      // Cartas vão para o rival selecionado: escolhe este amigo.
+                      if (me) setRival(me.id, friend.id);
+                      setOpen(false);
+                    }}
+                    className="flex flex-col items-start gap-1 rounded-lg border border-border bg-secondary p-3 transition hover:bg-profile-raised"
+                  >
+                    <Layers className="h-4 w-4 text-primary" />
+                    <span className="text-[12.5px] font-semibold text-foreground">Carta</span>
+                    <span className="text-[10.5px] leading-snug text-muted-foreground">Uma carta da sua biblioteca</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setGiftStep("bundle")}
+                    className="flex flex-col items-start gap-1 rounded-lg border border-border bg-secondary p-3 text-left transition hover:bg-profile-raised"
+                  >
+                    <Package className="h-4 w-4 text-primary" />
+                    <span className="text-[12.5px] font-semibold text-foreground">Bundle</span>
+                    <span className="text-[10.5px] leading-snug text-muted-foreground">Um conjunto da loja, pago com Arlys</span>
+                  </button>
+                </div>
+              </div>
+            ) : giftStep === "bundle" ? (
+              <div className="mt-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <p className="text-[12px] font-semibold text-foreground">Escolha o bundle</p>
+                  <button type="button" onClick={() => setGiftStep("pick")} className="text-[11px] text-muted-foreground hover:text-foreground">
+                    Voltar
+                  </button>
+                </div>
+                {bundles === null ? (
+                  <p className="py-4 text-center text-[12px] text-muted-foreground">Carregando…</p>
+                ) : bundles.length === 0 ? (
+                  <p className="py-4 text-center text-[12px] text-muted-foreground">Nenhum bundle na loja agora.</p>
+                ) : (
+                  <div className="grid max-h-56 gap-1.5 overflow-y-auto pr-1">
+                    {bundles.map((it) => (
+                      <button
+                        key={it.id}
+                        type="button"
+                        onClick={() => {
+                          setOpen(false);
+                          setGiftBundle(it);
+                        }}
+                        className="flex items-center gap-3 rounded-lg border border-border bg-secondary px-3 py-2.5 text-left transition hover:bg-profile-raised"
+                      >
+                        <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md" style={{ background: `${it.accent || "#a78bfa"}26`, color: it.accent || "#a78bfa" }}>
+                          <Package className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-foreground">{it.name}</span>
+                        <span className="flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-foreground/80">
+                          <ArlysIcon className="h-3.5 w-3.5" />
+                          {it.price}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-4 gap-2">
+                <Link to="/perfil/$id" params={{ id: friend.id }} onClick={() => setOpen(false)} className={ACTION} style={tone}>
+                  {actionIcon(<Eye className="h-4 w-4" strokeWidth={2.25} />)}
+                  <span>Ver perfil</span>
                 </Link>
-              </Button>
-              <Button asChild variant="secondary" className="h-14 flex-col gap-1 px-1 text-[11px]">
+                <button type="button" onClick={() => setGiftStep("pick")} className={ACTION} style={tone}>
+                  {actionIcon(<Gift className="h-4 w-4" strokeWidth={2.25} />)}
+                  <span>Presentear</span>
+                </button>
                 <Link
-                  to="/library"
+                  to="/duel"
                   onClick={() => {
-                    // Presentes vão para o rival selecionado: escolhe este amigo.
+                    // O duelo é contra o rival selecionado: escolhe este amigo.
                     if (me) setRival(me.id, friend.id);
                     setOpen(false);
                   }}
+                  className={ACTION}
+                  style={tone}
                 >
-                  <Gift className="h-4 w-4" />
-                  Presentear
+                  {actionIcon(<Swords className="h-4 w-4" strokeWidth={2.25} />)}
+                  <span>Duelar</span>
                 </Link>
-              </Button>
-              <div className="flex h-14 items-center justify-center rounded-md bg-secondary">
-                <PokeButton targetId={friend.id as ProfileId} />
+                <span className="contents" style={tone}>
+                  <PokeButton targetId={friend.id as ProfileId} variant="tile" tileClassName={ACTION} tileIcon={actionIcon} />
+                </span>
               </div>
-            </div>
-            <p className="mt-3 text-center text-[10px] text-muted-foreground">
-              Para presentear, escolha uma carta da sua biblioteca.
-            </p>
+            )}
           </div>
         </DialogContent>
       </Dialog>
+
+      {giftBundle && me && (
+        <ShopGiftDialog
+          item={giftBundle}
+          meId={me.id}
+          initialTo={friend.id}
+          onClose={() => setGiftBundle(null)}
+          onSent={(name) => toast.success(`Presente enviado para ${name}! 🎁`)}
+        />
+      )}
     </>
   );
 }
@@ -192,4 +295,16 @@ function describeLastStep(streak: { current?: number; lastDay?: string } | null 
   }
   if (last) return `${last.title} · ${ago(last.when)}`;
   return "Sem atividade recente";
+}
+
+/** Botão de ação da prévia do amigo: bloco escuro, ícone num círculo na cor do cartão. */
+const ACTION =
+  "group/act flex h-[68px] flex-col items-center justify-center gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.035] text-[11px] font-semibold text-white/80 transition hover:-translate-y-0.5 hover:border-[color-mix(in_oklab,var(--act)_55%,transparent)] hover:bg-[color-mix(in_oklab,var(--act)_10%,transparent)] hover:text-white active:translate-y-0 disabled:pointer-events-none disabled:opacity-45";
+
+function actionIcon(icon: React.ReactNode) {
+  return (
+    <span className="grid h-8 w-8 place-items-center rounded-full bg-[color-mix(in_oklab,var(--act)_16%,transparent)] text-[var(--act)] ring-1 ring-[color-mix(in_oklab,var(--act)_30%,transparent)] transition group-hover/act:bg-[color-mix(in_oklab,var(--act)_26%,transparent)]">
+      {icon}
+    </span>
+  );
 }

@@ -9,9 +9,15 @@ import { pokeCooldownLeft, sendPoke, usePokesSync } from "@/lib/pokes";
 export function PokeButton({
   targetId,
   variant = "pill",
+  tileClassName,
+  tileIcon,
 }: {
   targetId?: ProfileId;
-  variant?: "pill" | "icon";
+  variant?: "pill" | "icon" | "tile";
+  /** Classe do bloco no modo tile (para combinar com os botões vizinhos). */
+  tileClassName?: string;
+  /** Ícone já estilizado no modo tile. */
+  tileIcon?: (icon: React.ReactNode) => React.ReactNode;
 }) {
   usePokesSync();
   const me = useCurrentProfile();
@@ -43,6 +49,16 @@ export function PokeButton({
       toast.error("Não foi possível cutucar agora", { duration: 2000 });
     }
   };
+
+  if (variant === "tile") {
+    const icon = <Hand className="h-4 w-4" strokeWidth={2.25} />;
+    return (
+      <button type="button" onClick={handle} disabled={disabled} className={tileClassName} title={`Cutucar ${target.name}`}>
+        {tileIcon ? tileIcon(icon) : icon}
+        <span>{cooldown > 0 ? `${cooldown}s` : "Cutucar"}</span>
+      </button>
+    );
+  }
 
   if (variant === "icon") {
     return (

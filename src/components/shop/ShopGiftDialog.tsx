@@ -21,16 +21,19 @@ export function ShopGiftDialog({
   meId,
   onClose,
   onSent,
+  initialTo,
 }: {
   item: ShopItem;
   meId: string;
+  /** Amigo já escolhido (ex.: aberto pela prévia do amigo). */
+  initialTo?: string;
   onClose: () => void;
   onSent?: (toName: string) => void;
 }) {
   const wallet = useWallet();
   const invs = useFriendInventories(meId);
   const friends = PROFILES.filter((p) => p.id !== meId);
-  const [to, setTo] = useState<string>(friends[0]?.id ?? "");
+  const [to, setTo] = useState<string>(initialTo ?? friends[0]?.id ?? "");
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
