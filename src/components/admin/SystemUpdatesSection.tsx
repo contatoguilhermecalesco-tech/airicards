@@ -2,14 +2,15 @@ import { useAppVersion } from "@/lib/app-version";
 import { useMemo, useState } from "react";
 import { PROFILE_IDS } from "@/lib/profile";
 import type { ProfileId } from "@/lib/social-store";
-import { AlertTriangle, Check, CheckCircle2, Clock3, Loader2, Pencil, Search, Send, Trash2, X } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, Clock3, Loader2, Pencil, Search, Send, Smartphone, Trash2, X } from "lucide-react";
 import { NOTIFICATION_ICONS, iconFromKey, type NotificationIconKey } from "@/lib/notification-icons";
 import {
   createSystemUpdate, deleteSystemUpdate, updateSystemUpdate, useSystemUpdates,
   type SystemUpdate, type SystemUpdateStatus,
 } from "@/lib/system-updates-store";
 import { IPhonePushPreview, NOTIFICATION_ROUTES } from "@/components/admin/NotificationsSection";
-import { notifyPhones } from "@/lib/push";
+import { describePushResult, sendPushNow } from "@/lib/push";
+import { useCurrentProfile } from "@/lib/profile";
 import { confirmAction } from "@/components/ConfirmAction";
 
 const STATUSES: Array<{ key: SystemUpdateStatus; label: string; hint: string; color: string; icon: NotificationIconKey }> = [
@@ -93,6 +94,8 @@ const FIELD = "w-full rounded-xl border border-white/[0.08] bg-white/[0.03] px-3
 
 export function SystemUpdatesSection() {
   const appVersion = useAppVersion();
+  const me = useCurrentProfile();
+  const [testing, setTesting] = useState(false);
   const { updates, loading } = useSystemUpdates();
   const [editingId, setEditingId] = useState<string | null>(null);
   const editing = updates.find((item) => item.id === editingId) ?? null;
@@ -158,15 +161,17 @@ export function SystemUpdatesSection() {
       };
       if (editingId) await updateSystemUpdate(editingId, payload);
       else await createSystemUpdate(payload);
+      let pushMsg = "";
       if (pushPhones) {
-        notifyPhones({
+        const r = await sendPushNow({
           to: PROFILE_IDS as ProfileId[],
           title: pushTitle(status, payload.title),
           body: payload.body,
           url: actionRoute?.startsWith("/") ? actionRoute : "/atualizacoes",
         });
+        pushMsg = " " + describePushResult(r, "todos");
       }
-      setMessage(editingId ? "Atualização editada." : pushPhones ? "Publicada e enviada para os celulares." : "Publicada no app.");
+      setMessage((editingId ? "Atualização editada." : "Publicada no app.") + pushMsg);
       resetForm();
     } catch (error) {
       setMessage((error as Error).message);
@@ -195,11 +200,25 @@ export function SystemUpdatesSection() {
         related_update_id: update.related_update_id ?? update.id,
       };
       await createSystemUpdate(payload);
-      notifyPhones({ to: PROFILE_IDS as ProfileId[], title: pushTitle("resolved", payload.title), body: payload.body, url: "/atualizacoes" });
-      setMessage("Normalizado e avisado.");
+      const r = await sendPushNow({ to: PROFILE_IDS as ProfileId[], title: pushTitle("resolved", payload.title), body: payload.body, url: "/atualizacoes" });
+      setMessage("Normalizado. " + describePushResult(r, "todos"));
     } catch (error) {
       setMessage((error as Error).message);
     } finally { setResolvingId(null); }
+  }
+
+  /** Só o push, só para você: não publica a atualização. */
+  async function testPush() {
+    if (!me || !title.trim() || !body.trim()) return;
+    setTesting(true); setMessage(null);
+    const r = await sendPushNow({
+      to: [me.id as ProfileId],
+      title: pushTitle(status, title.trim()),
+      body: body.trim(),
+      url: actionRoute?.startsWith("/") ? actionRoute : "/atualizacoes",
+    });
+    setMessage("Teste: " + describePushResult(r, me.name));
+    setTesting(false);
   }
 
   async function remove(update: SystemUpdate) {
@@ -351,6 +370,18 @@ export function SystemUpdatesSection() {
           <input type="checkbox" checked={pushPhones} onChange={(e) => setPushPhones(e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
         </label>
         {pushPhones && <IPhonePushPreview title={title.trim() ? pushTitle(status, title.trim()) : ""} body={body} />}
+        {pushPhones && me && (
+          <button
+            type="button"
+            onClick={() => void testPush()}
+            disabled={testing || !title.trim() || !body.trim()}
+            title="Só o push, só para você. Não publica a atualização."
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-border px-4 py-2 text-xs font-medium text-muted-foreground transition hover:border-primary/40 hover:text-foreground disabled:opacity-50"
+          >
+            {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Smartphone className="h-3.5 w-3.5" />}
+            Testar no meu celular
+          </button>
+        )}
 
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p role="status" className="text-xs text-muted-foreground">{message}</p>

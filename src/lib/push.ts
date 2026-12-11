@@ -117,10 +117,31 @@ export async function syncPushSubscription(profileId: ProfileId): Promise<void> 
 
 export type PushResult = { sent: number; devices: number; failed: number; reason?: "no_key" | "disabled" | "no_devices" };
 
+/** O servidor recusa textos acima destes limites; corta antes para o push não se perder. */
+function fitPush<T extends { title: string; body?: string; url?: string }>(input: T): T {
+  const cut = (s: string, n: number) => (s.length > n ? s.slice(0, n - 1).trimEnd() + "…" : s);
+  return {
+    ...input,
+    title: cut(input.title, 120),
+    body: input.body === undefined ? undefined : cut(input.body, 400),
+    url: input.url && input.url.length <= 200 ? input.url : "/",
+  };
+}
+
+/** Texto para o Admin: chegou ou por que não chegou. */
+export function describePushResult(r: PushResult | null, who: string) {
+  if (!r) return "Não deu para falar com o servidor de push.";
+  if (r.reason === "no_key") return "O push não está configurado no servidor (falta a chave VAPID_PRIVATE_KEY no Lovable Cloud).";
+  if (r.reason === "no_devices") return `Nenhum celular de ${who} está cadastrado. Abra o app instalado no celular e ligue as notificações em Ajustes.`;
+  if (r.reason === "disabled") return "Este tipo de push está desligado em Automações.";
+  if (r.sent > 0) return `Push entregue para ${r.sent} de ${r.devices} celular(es) de ${who}.`;
+  return `O push não chegou a nenhum dos ${r.devices} celular(es) de ${who}. Abra o app no celular para ele se recadastrar.`;
+}
+
 /** Envia e espera o resultado (para o Admin mostrar se chegou). */
 export async function sendPushNow(input: { to: ProfileId[]; title: string; body?: string; url?: string }): Promise<PushResult | null> {
   try {
-    return (await sendPush({ data: { body: "", url: "/", ...input } })) as PushResult;
+    return (await sendPush({ data: fitPush({ body: "", url: "/", ...input }) })) as PushResult;
   } catch (e) {
     console.warn("push", e);
     return null;
@@ -129,7 +150,7 @@ export async function sendPushNow(input: { to: ProfileId[]; title: string; body?
 
 /** Fire-and-forget phone notification. Never throws. */
 export function notifyPhones(input: { to: ProfileId[]; title: string; body?: string; url?: string; kind?: "poke_push" | "player_gift_push" }) {
-  void sendPush({ data: { body: "", url: "/", ...input } }).catch((e) => console.warn("push", e));
+  void sendPush({ data: fitPush({ body: "", url: "/", ...input }) }).catch((e) => console.warn("push", e));
 }
 
 /** Red number on the home-screen icon (iOS 16.4+ installed app). */

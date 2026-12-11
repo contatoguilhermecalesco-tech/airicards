@@ -1,4 +1,4 @@
-import { notifyPhones, sendPushNow, type PushResult } from "@/lib/push";
+import { describePushResult, notifyPhones, sendPushNow } from "@/lib/push";
 import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -110,15 +110,6 @@ function writeJson(key: string, value: unknown) {
   } catch {
     /* armazenamento cheio ou bloqueado: ignora */
   }
-}
-
-function pushResultText(r: PushResult | null, name: string) {
-  if (!r) return "Não deu para falar com o servidor de push.";
-  if (r.reason === "no_key") return "O push não está configurado no servidor (falta a chave VAPID_PRIVATE_KEY no Lovable Cloud).";
-  if (r.reason === "no_devices") return `Nenhum celular de ${name} está cadastrado. Abra o app instalado no celular e ligue as notificações em Ajustes.`;
-  if (r.reason === "disabled") return "Este tipo de push está desligado em Automações.";
-  if (r.sent > 0) return `Push entregue para ${r.sent} de ${r.devices} celular(es) de ${name}.`;
-  return `O push não chegou a nenhum dos ${r.devices} celular(es) de ${name}. Abra o app no celular para ele se recadastrar.`;
 }
 
 function profileName(id: ProfileId) {
@@ -314,7 +305,7 @@ export function NotificationsSection() {
       body: usesName ? personalize(body.trim(), name) : body.trim(),
       url,
     });
-    const msg = pushResultText(r, me.name);
+    const msg = describePushResult(r, me.name);
     if (r && r.sent > 0) setOk(msg);
     else setErr(msg);
     void refreshDevices();
