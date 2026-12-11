@@ -1,4 +1,4 @@
-// Tela "Instalar atualização": aparece uma vez por versão ao abrir
+// Tela "Instalar atualização": aparece uma vez por versão, por perfil, ao abrir
 // o app. A barra leva ~4 s com a Airi contando o que está acontecendo. Por trás,
 // limpa o cache antigo do app instalado, para o próximo abrir já vir novinho.
 import { useEffect, useRef, useState } from "react";
@@ -9,6 +9,7 @@ import doneImg from "@/assets/airi-emotes/airi-shop-success.png";
 import { useAppVersion } from "@/lib/app-version";
 import { appSettingsLoaded, useAppSettings } from "@/lib/app-settings";
 import { playSuccessSound } from "@/lib/notification-sound";
+import { markUpdateInstalled, useWallet } from "@/lib/wallet-store";
 
 const KEY = "airi.installedVersion.v1";
 const DURATION = 4000;
@@ -53,8 +54,12 @@ export function UpdateInstaller() {
   const control = useAppSettings().update_screen;
   const ready = appSettingsLoaded();
   const version = useAppVersion();
-  // O que fica marcado no aparelho: a versão e, se o Admin pediu, a rodada.
+  // O que fica marcado no perfil: a versão e, se o Admin pediu, a rodada.
   const stamp = control.nonce ? `${version}#${control.nonce}` : version;
+  const wallet = useWallet();
+  const profileId = wallet.loaded ? wallet.profileId : "";
+  const installedOnProfile = wallet.installedUpdate?.version ?? "";
+  const localKey = profileId ? `${KEY}:${profileId}` : "";
   const [open, setOpen] = useState(false);
   const [preview, setPreview] = useState(false);
   const [phase, setPhase] = useState<Phase>("ready");
@@ -62,19 +67,35 @@ export function UpdateInstaller() {
   const raf = useRef(0);
 
   useEffect(() => {
-    // Espera as configurações do banco para não mostrar uma versão errada.
-    if (!ready || !control.enabled) return;
+    // Espera as configurações do banco (versão certa) e a carteira do perfil
+    // (quem já instalou), para valer por perfil em qualquer aparelho.
+    if (!ready || !control.enabled || !profileId) return;
+    if (installedOnProfile === stamp) {
+      // Já instalou (aqui ou em outro aparelho): não mostra.
+      setOpen((o) => (o && !preview && phase === "ready" ? false : o));
+      return;
+    }
     try {
-      if (localStorage.getItem(KEY) !== stamp) {
-        setPreview(false);
-        setPhase("ready");
-        setPct(0);
-        setOpen(true);
+      if (localStorage.getItem(localKey) === stamp) {
+        // Instalou neste aparelho mas o perfil não gravou (sem internet): grava agora.
+        void markUpdateInstalled(stamp).catch(() => undefined);
+        return;
+      }
+      if (localStorage.getItem(KEY) === stamp) {
+        // Instalou antes de a marca ir para o perfil: passa para o perfil.
+        localStorage.setItem(localKey, stamp);
+        void markUpdateInstalled(stamp).catch(() => undefined);
+        return;
       }
     } catch {
-      /* sem localStorage: não mostra */
+      /* sem localStorage: segue só pelo perfil */
     }
-  }, [ready, control.enabled, stamp]);
+    setPreview(false);
+    setPhase("ready");
+    setPct(0);
+    setOpen(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, control.enabled, profileId, installedOnProfile, stamp]);
 
   useEffect(() => {
     const onPreview = () => {
@@ -102,10 +123,12 @@ export function UpdateInstaller() {
         raf.current = requestAnimationFrame(tick);
       } else {
         try {
-          if (!preview) localStorage.setItem(KEY, stamp);
+          if (!preview && localKey) localStorage.setItem(localKey, stamp);
         } catch {
           /* ok */
         }
+        // Fica no perfil para o Admin ver quem já instalou.
+        if (!preview) void markUpdateInstalled(stamp).catch(() => undefined);
         setPhase("done");
         playSuccessSound();
       }

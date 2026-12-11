@@ -44,8 +44,19 @@ export type WalletState = {
   packs: string[];
   /** Extrato: últimos ganhos (+) e gastos (−) de Arlys, mais recente primeiro. */
   ledger: LedgerEntry[];
+  /** Última tela "Instalar atualização" concluída neste perfil (visto no Admin). */
+  installedUpdate: InstalledUpdate | null;
   loaded: boolean;
 };
+
+export type InstalledUpdate = { version: string; at: number };
+
+export function cleanInstalledUpdate(raw: unknown): InstalledUpdate | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as Record<string, unknown>;
+  if (typeof r.version !== "string" || typeof r.at !== "number") return null;
+  return { version: r.version, at: r.at };
+}
 
 export type Boosts = { double_arlys_until?: number; time_freeze_until?: number };
 
@@ -84,6 +95,7 @@ const empty = (id = ""): WalletState => ({
   wishlist: [],
   packs: [],
   ledger: [],
+  installedUpdate: null,
   loaded: false,
 });
 
@@ -135,6 +147,7 @@ type WalletRow = {
     wishlist?: string[];
     packs?: string[];
     ledger?: unknown;
+    installedUpdate?: unknown;
   } | null;
 };
 
@@ -188,6 +201,7 @@ function normalize(row: WalletRow, profileId: string): WalletState {
       ? inv.packs.filter((x): x is string => typeof x === "string")
       : [],
     ledger: cleanLedger(inv.ledger),
+    installedUpdate: cleanInstalledUpdate(inv.installedUpdate),
     loaded: true,
   };
 }
@@ -264,6 +278,7 @@ async function persistIfUnchanged(): Promise<PersistResult> {
         wishlist: state.wishlist,
         packs: state.packs,
         ledger: state.ledger,
+        installedUpdate: state.installedUpdate,
       },
     })
     .eq("profile_id", currentProfileId);
@@ -366,6 +381,14 @@ export async function markPackOwned(itemId: string) {
   await commit((s) => {
     if (s.packs.includes(itemId)) return false;
     s.packs = [...s.packs, itemId];
+  });
+}
+
+/** Registra que este perfil concluiu a tela "Instalar atualização" (versão#rodada). */
+export async function markUpdateInstalled(stamp: string) {
+  await commit((s) => {
+    if (s.installedUpdate?.version === stamp) return false;
+    s.installedUpdate = { version: stamp, at: Date.now() };
   });
 }
 

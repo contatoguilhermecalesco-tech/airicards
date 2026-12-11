@@ -1,12 +1,16 @@
 // Admin → Tela de atualização: liga/desliga a tela "Instalar atualização",
 // define a versão anunciada e pode mostrar a tela de novo para todos.
-import { Eye, Loader2, RotateCcw } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Check, Clock, Eye, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
 import { confirmAction } from "@/components/ConfirmAction";
 import { previewUpdateScreen } from "@/components/UpdateInstaller";
 import { setSetting, useAppSettings } from "@/lib/app-settings";
 import { APP_VERSION } from "@/lib/app-version";
+import { ProfileAvatar } from "@/components/ProfileAvatar";
+import { supabase } from "@/integrations/supabase/client";
+import { PROFILES } from "@/lib/profile";
+import { cleanInstalledUpdate, type InstalledUpdate } from "@/lib/wallet-store";
 
 const VERSION_RE = /^\d+(\.\d+){1,3}$/;
 
@@ -15,6 +19,111 @@ function bump(v: string, part: "patch" | "minor" | "major") {
   if (part === "major") return `${a + 1}.0.0`;
   if (part === "minor") return `${a}.${b + 1}.0`;
   return `${a}.${b}.${c + 1}`;
+}
+
+function ago(at: number) {
+  const min = Math.max(0, Math.round((Date.now() - at) / 60000));
+  if (min < 1) return "agora há pouco";
+  if (min < 60) return `há ${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `há ${h} h`;
+  const d = Math.round(h / 24);
+  return d === 1 ? "ontem" : `há ${d} dias`;
+}
+
+function when(at: number) {
+  return new Date(at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+}
+
+/** Quem já concluiu a tela "Instalar atualização" (gravado na carteira de cada perfil). */
+function InstalledList({ version, stamp, enabled }: { version: string; stamp: string; enabled: boolean }) {
+  const [rows, setRows] = useState<Record<string, InstalledUpdate | null> | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const { data } = await supabase
+        .from("wallets")
+        .select("profile_id, inventory")
+        .in("profile_id", PROFILES.map((p) => p.id));
+      const next: Record<string, InstalledUpdate | null> = {};
+      for (const r of (data ?? []) as { profile_id: string; inventory: { installedUpdate?: unknown } | null }[]) {
+        next[r.profile_id] = cleanInstalledUpdate(r.inventory?.installedUpdate);
+      }
+      setRows(next);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load, stamp]);
+
+  const done = rows ? PROFILES.filter((p) => rows[p.id]?.version === stamp).length : 0;
+
+  return (
+    <div className="border-t border-white/[0.06] pt-5">
+      <div className="flex items-baseline justify-between gap-3">
+        <p className="text-sm font-medium text-foreground">Quem já instalou a v{version}</p>
+        <button
+          type="button"
+          onClick={() => void load()}
+          aria-label="Atualizar lista"
+          className="inline-flex items-center gap-1 text-[11.5px] text-muted-foreground hover:text-foreground"
+        >
+          <RefreshCw className={`h-3 w-3 ${loading ? "animate-spin" : ""}`} />
+          {rows ? `${done} de ${PROFILES.length}` : "…"}
+        </button>
+      </div>
+      {!enabled && (
+        <p className="mt-0.5 text-xs text-muted-foreground">A tela está desligada: ninguém instala enquanto ela estiver assim.</p>
+      )}
+
+      <div className="mt-2 h-1 overflow-hidden rounded-full bg-white/[0.06]">
+        <div
+          className="h-full rounded-full bg-emerald-400 transition-all duration-500"
+          style={{ width: `${rows ? (done / PROFILES.length) * 100 : 0}%` }}
+        />
+      </div>
+
+      <ul className="mt-2 divide-y divide-white/[0.05]">
+        {PROFILES.map((p) => {
+          const r = rows?.[p.id] ?? null;
+          const ok = r?.version === stamp;
+          const old = r && !ok ? r.version.split("#")[0] : null;
+          return (
+            <li key={p.id} className="flex items-center gap-3 py-2.5">
+              <ProfileAvatar profileId={p.id} initial={p.initial} gradient={p.gradient} size={32} />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium text-foreground">{p.name}</p>
+                <p className="text-xs text-muted-foreground" title={r ? when(r.at) : undefined}>
+                  {!rows
+                    ? "Carregando…"
+                    : ok
+                      ? `Instalou ${ago(r!.at)} · ${when(r!.at)}`
+                      : old
+                        ? `Ainda não · está na v${old}`
+                        : "Ainda não instalou"}
+                </p>
+              </div>
+              {rows &&
+                (ok ? (
+                  <span className="inline-flex items-center gap-1 text-[11.5px] font-medium text-emerald-400">
+                    <Check className="h-3.5 w-3.5" /> Instalou
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-[11.5px] text-muted-foreground">
+                    <Clock className="h-3.5 w-3.5" /> Pendente
+                  </span>
+                ))}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
 }
 
 export function UpdateScreenAdminSection() {
@@ -168,6 +277,12 @@ export function UpdateScreenAdminSection() {
           </button>
         )}
       </div>
+
+      <InstalledList
+        version={current}
+        stamp={control.nonce ? `${current}#${control.nonce}` : current}
+        enabled={control.enabled}
+      />
 
       {/* Ações */}
       <div className="space-y-1 border-t border-white/[0.06] pt-5">

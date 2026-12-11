@@ -43,6 +43,7 @@ function normalizeWallet(row: {
     wishlist: [],
     packs: [],
     ledger: [],
+    installedUpdate: null,
     loaded: true,
   };
 }
