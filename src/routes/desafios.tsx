@@ -1,3 +1,4 @@
+import { useFeatureEnabled } from "@/lib/app-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
@@ -76,6 +77,7 @@ const CTA: Record<MissionType, string> = {
 };
 
 function DailyChallengesPage() {
+  const duelsOn = useFeatureEnabled("duels");
   const { missions, loaded, chestClaimed } = useDailyMissions();
   const [busy, setBusy] = useState<string | null>(null);
   const [flash, setFlash] = useState<{ title: string; reward: number; lp: number } | null>(null);
@@ -161,7 +163,7 @@ function DailyChallengesPage() {
               <li key={i} className="h-[82px] animate-pulse border-b border-white/[0.05]" />
             ))}
           {loaded &&
-            missions.map((mission) => (
+            missions.filter((m) => duelsOn || m.type !== "duel").map((mission) => (
               <MissionRow
                 key={mission.id}
                 mission={mission}

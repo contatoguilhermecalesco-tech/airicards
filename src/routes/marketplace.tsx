@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/FeatureGate";
 import { getPrefs } from "@/lib/notification-prefs";
 import { playConfirmSound, playSuccessSound } from "@/lib/notification-sound";
 import { ArlysIcon } from "@/components/StatChip";
@@ -47,11 +48,19 @@ export const Route = createFileRoute("/marketplace")({
       { name: "twitter:card", content: "summary" },
     ],
   }),
-  component: MarketplacePage,
+  component: MarketplaceGate,
 });
 
 type Filter = "all" | "free" | "premium" | "mine";
 type Sort = "popular" | "recent";
+
+function MarketplaceGate() {
+  return (
+    <FeatureGate feature="marketplace" title="O Marketplace está desativado" body="A troca de decks entre jogadores não está disponível no momento.">
+      <MarketplacePage />
+    </FeatureGate>
+  );
+}
 
 function MarketplacePage() {
   const profile = useCurrentProfile();

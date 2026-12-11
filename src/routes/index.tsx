@@ -26,6 +26,7 @@ import { AiriFocusBanner, AiriSpeech, useAiriMood, type AiriFocusMood } from "@/
 import { AiriDailyBriefing } from "@/components/AiriDailyBriefing";
 import { AiriLightningCard } from "@/components/AiriLightningChallenge";
 import { useCycleWeek, getTodayFocus } from "@/lib/cycle";
+import { TrailCard } from "@/components/home/TrailCard";
 import { useRank, TIER_LABEL, DIVISION_ROMAN, isElite } from "@/lib/rank-store";
 import { StreakRiskLine, TodayList, nextAgendaItem, streakRisk, useTodayAgenda } from "@/components/home/TodayAgenda";
 
@@ -209,21 +210,7 @@ function Home() {
             </div>
           )}
 
-          {cycle && (
-            <section aria-labelledby="home-trail-title" className="border-t border-border pt-5">
-              <div className="flex items-center justify-between gap-3"><h2 id="home-trail-title" className="text-sm font-semibold">Sua trilha de aprendizado</h2><span className="shrink-0 text-xs text-muted-foreground">{cycle.week} / 8</span></div>
-              <div className="mt-4 flex gap-1.5" aria-label={`Semana ${cycle.week} de 8`}>
-                {Array.from({ length: 8 }, (_, index) => {
-                  const step = index + 1;
-                  return <span key={step} className={`grid h-7 min-w-0 flex-1 place-items-center rounded-md text-[10px] tabular-nums ${step === cycle.week ? "bg-primary text-primary-foreground font-bold" : step < cycle.week ? "bg-primary/10 text-primary" : "bg-surface-elevated text-muted-foreground"}`}>{step < cycle.week ? <Check className="h-3 w-3" /> : step}</span>;
-                })}
-              </div>
-              <p className="mt-4 text-sm font-medium">{cycle.grammar.topic}</p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{cycle.grammar.application}</p>
-              <p className="mt-3 flex items-center gap-2 text-xs text-study-listening"><Sparkles className="h-3.5 w-3.5 shrink-0" /> Hoje · {todayFocus.label}</p>
-              <Button asChild variant="link" className="mt-2 h-11 px-0 text-xs"><Link to="/study">Ver minha trilha <ArrowRight /></Link></Button>
-            </section>
-          )}
+          {cycle && <TrailCard week={cycle.week} grammar={cycle.grammar} />}
         </div>
       </div>
 

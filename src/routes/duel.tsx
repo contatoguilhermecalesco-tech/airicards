@@ -1,3 +1,4 @@
+import { FeatureGate } from "@/components/FeatureGate";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -73,10 +74,18 @@ export const Route = createFileRoute("/duel")({
       { property: "og:description", content: "10 cartas, 4 alternativas, 10 segundos cada. Combo e velocidade valem pontos." },
     ],
   }),
-  component: DuelPage,
+  component: DuelGate,
 });
 
 type Profile = { id: string; name: string; initial: string; gradient: string };
+
+function DuelGate() {
+  return (
+    <FeatureGate feature="duels" title="Os duelos estão desativados" body="Duelos e apostas não estão disponíveis no momento.">
+      <DuelPage />
+    </FeatureGate>
+  );
+}
 
 function DuelPage() {
   const me = useCurrentProfile();

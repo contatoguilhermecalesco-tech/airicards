@@ -87,7 +87,7 @@ import { PowerupDetailModal } from "@/components/shop/PowerupDetailModal";
 import { canonicalPowerup } from "@/lib/powerups";
 import { AiriShopMascot, AIRI_SHOP_EMOTES } from "@/components/shop/AiriShopMascot";
 import { resolveShopMascotVariant } from "@/lib/airi-shop-mood";
-import { useAppSettings } from "@/lib/app-settings";
+import { useAppSettings, useFeatureEnabled } from "@/lib/app-settings";
 
 
 // Curated visual overrides — keyed by shop item id. Falls back to
@@ -236,6 +236,7 @@ function ShopPage() {
   const [affordableOnly, setAffordableOnly] = useState(false);
   const [wishOnly, setWishOnly] = useState(false);
   const [giftItem, setGiftItem] = useState<ShopItem | null>(null);
+  const giftsOn = useFeatureEnabled("gifts");
   const friendInvs = useFriendInventories(profile?.id);
 
   useEffect(() => {
@@ -1076,7 +1077,7 @@ function ShopPage() {
           owned={ownedIds.has(preview.id)}
           canAfford={wallet.crystals >= preview.price}
           wishlistId={preview.id}
-          onGift={() => setGiftItem(preview.raw as ShopItem)}
+          onGift={giftsOn ? () => setGiftItem(preview.raw as ShopItem) : undefined}
           busy={busy === preview.id}
           onBuy={() => {
             const target = preview;
@@ -1095,7 +1096,7 @@ function ShopPage() {
           busy={busy === bundleOpen.id}
           onClose={() => setBundleOpen(null)}
           onBuy={() => void confirmBuyBundle(bundleOpen)}
-          onGift={() => setGiftItem(bundleOpen)}
+          onGift={giftsOn ? () => setGiftItem(bundleOpen) : undefined}
           onPreview={(it) => setTryOn({ root: bundleOpen, focusId: it?.id ?? null })}
           splashUrl={resolveSplash(bundleOpen.id, bundleOpen, featuredSlots.find((s) => s.item_id === bundleOpen.id))}
           artUrl={resolveArt(bundleOpen.id, bundleOpen, featuredSlots.find((s) => s.item_id === bundleOpen.id))}
@@ -1124,7 +1125,7 @@ function ShopPage() {
           canAfford={wallet.crystals >= (unified.find((x) => x.id === tryOn.root.id)?.price ?? tryOn.root.price)}
           priceValue={unified.find((x) => x.id === tryOn.root.id)?.price}
           wishlistId={tryOn.root.id}
-          onGift={() => setGiftItem(tryOn.root)}
+          onGift={giftsOn ? () => setGiftItem(tryOn.root) : undefined}
           busy={busy === tryOn.root.id}
           onBuy={() => {
             const root = tryOn.root;

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useForgeEnabled } from "@/lib/app-settings";
 import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -84,7 +85,7 @@ export const Route = createFileRoute("/forja")({
       { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
-  component: ForjaPage,
+  component: ForjaGate,
 });
 
 type Filter = "todos" | "prontos" | "progresso";
@@ -97,6 +98,24 @@ const VIEWS: [View, string, typeof LayoutGrid][] = [
   ["detalhado", "Detalhado", Rows3],
 ];
 
+
+/** Admin pode desligar a Forja inteira (Admin → Recursos). */
+function ForjaGate() {
+  const on = useForgeEnabled();
+  if (on) return <ForjaPage />;
+  return (
+    <main className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center px-6 text-center">
+      <span className="grid h-14 w-14 place-items-center rounded-full bg-white/[0.05] text-white/50 ring-1 ring-white/10">
+        <Sparkles className="h-6 w-6" />
+      </span>
+      <h1 className="mt-4 text-xl font-semibold text-foreground">A Forja está desativada</h1>
+      <p className="mt-1.5 text-sm text-muted-foreground">Fragmentos e forja não estão disponíveis no momento.</p>
+      <Link to="/" className="mt-5 rounded-full bg-primary/15 px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/25">
+        Voltar ao início
+      </Link>
+    </main>
+  );
+}
 
 function ForjaPage() {
   const hunt = useHunt();

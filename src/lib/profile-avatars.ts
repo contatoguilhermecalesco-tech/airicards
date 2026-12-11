@@ -16,6 +16,40 @@ function emit() {
   listeners.forEach((l) => l());
 }
 
+/* Fotos guardadas no aparelho, para a tela de escolher perfil (antes do login). */
+const LOGIN_KEY = "airi.loginAvatars.v1";
+function readStored(): Record<string, string> {
+  try {
+    return JSON.parse(localStorage.getItem(LOGIN_KEY) || "{}") as Record<string, string>;
+  } catch {
+    return {};
+  }
+}
+function rememberAvatar(profileId: string, url: string | null) {
+  if (typeof window === "undefined") return;
+  try {
+    const all = readStored();
+    if (url && url.length < 600_000) all[profileId] = url;
+    else delete all[profileId];
+    localStorage.setItem(LOGIN_KEY, JSON.stringify(all));
+  } catch {
+    /* sem espaço: segue sem guardar */
+  }
+}
+
+/** Coloca no cache as fotos guardadas no aparelho (sem apagar as que já vieram do banco). */
+export function seedStoredAvatars() {
+  if (typeof window === "undefined") return;
+  let changed = false;
+  for (const [id, url] of Object.entries(readStored())) {
+    if (!cache[id] && url) {
+      cache[id] = url;
+      changed = true;
+    }
+  }
+  if (changed) emit();
+}
+
 /** Inventário público (undefined = não foi possível ler agora). */
 async function fetchPublicInventory(profileId: string): Promise<unknown> {
   const { data, error } = await supabase.rpc("get_public_profile_snapshot", {
@@ -41,8 +75,11 @@ async function fetchOnce(profileId: string) {
     // Sem sessão / sem acesso → não cacheia null para permitir retry após o
     // login (senão a foto do outro perfil ficaria travada como "A").
     if (inventory === undefined) {
-      delete cache[profileId];
-      emit();
+      // Mantém a foto que já estava (ex.: guardada no aparelho).
+      if (!cache[profileId]) {
+        delete cache[profileId];
+        emit();
+      }
       return;
     }
     const inv = (inventory ?? {}) as {
@@ -52,6 +89,7 @@ async function fetchOnce(profileId: string) {
     cardCache[profileId] =
       typeof inv.equipped?.player_card === "string" ? inv.equipped.player_card : null;
     cache[profileId] = typeof inv.avatarUrl === "string" && inv.avatarUrl ? inv.avatarUrl : null;
+    rememberAvatar(profileId, cache[profileId]);
     emit();
   })().finally(() => inflight.delete(profileId));
   inflight.set(profileId, p);
@@ -69,6 +107,7 @@ export function setAvatarCache(profileId: string, url: string | null) {
   const clean = url && url.length > 0 ? url : null;
   if (cache[profileId] === clean) return;
   cache[profileId] = clean;
+  rememberAvatar(profileId, clean);
   emit();
 }
 

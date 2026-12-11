@@ -1,3 +1,4 @@
+import { useFeatureEnabled } from "@/lib/app-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -81,10 +82,11 @@ function SocialContent({ meId }: { meId: ProfileId }) {
   const score = useDuelScore(meId, friendId);
   const duel = useWeeklyDuel(meId, friendId);
 
+  const duelsOn = useFeatureEnabled("duels");
   const nav = [
     { id: "feed" as const, label: "Início", icon: Home },
     { id: "gifts" as const, label: "Presentes", icon: Gift, badge: pending.length },
-    { id: "duel" as const, label: "Duelo", icon: Swords, live: duel?.status === "active" },
+    ...(duelsOn ? [{ id: "duel" as const, label: "Duelo", icon: Swords, live: duel?.status === "active" }] : []),
   ];
 
   return (
@@ -114,7 +116,7 @@ function SocialContent({ meId }: { meId: ProfileId }) {
       <div
         role="tablist"
         aria-label="Seções do Social"
-        className="mb-6 grid grid-cols-3 gap-1 rounded-full border border-border/60 bg-secondary/40 p-1"
+        className={`mb-6 grid ${duelsOn ? "grid-cols-3" : "grid-cols-2"} gap-1 rounded-full border border-border/60 bg-secondary/40 p-1`}
       >
         {nav.map(({ id, label, icon: Icon, badge, live }) => {
           const active = section === id;
@@ -150,7 +152,7 @@ function SocialContent({ meId }: { meId: ProfileId }) {
         {section === "gifts" ? (
           <Gifts pending={pending} sent={sent} friendName={friend.name} />
         ) : null}
-        {section === "duel" ? <DuelSection meId={meId} friendId={friendId} score={score} duel={duel} /> : null}
+        {section === "duel" && duelsOn ? <DuelSection meId={meId} friendId={friendId} score={score} duel={duel} /> : null}
       </section>
     </main>
   );

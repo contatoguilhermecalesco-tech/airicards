@@ -1,3 +1,4 @@
+import { useFeatureEnabled } from "@/lib/app-settings";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import {
@@ -81,6 +82,7 @@ type DeckStats = {
 };
 
 function Library() {
+  const marketOn = useFeatureEnabled("marketplace");
   const decks = useStore((s) => s.decks);
   const cards = useStore((s) => s.cards);
   const prefs = useDeckPrefs();
@@ -202,6 +204,7 @@ function Library() {
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-2">
+          {marketOn && (
           <Link
             to="/marketplace"
             className="inline-flex items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2.5 text-[15px] font-medium text-foreground/85 backdrop-blur-md transition hover:bg-white/[0.08]"
@@ -210,6 +213,7 @@ function Library() {
             <Globe className="h-4 w-4" strokeWidth={2.5} />
             <span className="hidden sm:inline">Marketplace</span>
           </Link>
+          )}
           <button
             onClick={() => setSheet({ mode: "create" })}
             className="inline-flex items-center justify-center gap-2 rounded-2xl border border-primary/30 bg-primary px-4 py-2.5 text-[15px] font-semibold text-primary-foreground shadow-[0_10px_30px_-10px_color-mix(in_oklab,var(--primary)_70%,transparent)] transition active:scale-95 hover:brightness-110"

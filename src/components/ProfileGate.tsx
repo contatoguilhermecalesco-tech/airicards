@@ -1,3 +1,5 @@
+import { seedStoredAvatars, setAvatarCache } from "@/lib/profile-avatars";
+import { getLoginAvatarsFn } from "@/lib/login-avatars.functions";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   PROFILES,
@@ -141,6 +143,23 @@ function ProfilePicker({ onLinked }: { onLinked: (p: Profile) => void }) {
   const [metas, setMetas] = useState<ProfileMeta[] | null>(null);
   const [selected, setSelected] = useState<Profile | null>(null);
   const [chosen, setChosen] = useState<Profile | null>(null);
+  // Fotos: primeiro as guardadas no aparelho (na hora), depois as do servidor.
+  useState(() => {
+    seedStoredAvatars();
+    return 0;
+  });
+  useEffect(() => {
+    let alive = true;
+    getLoginAvatarsFn()
+      .then((map) => {
+        if (!alive) return;
+        for (const [id, url] of Object.entries(map)) if (url) setAvatarCache(id, url);
+      })
+      .catch(() => undefined);
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;

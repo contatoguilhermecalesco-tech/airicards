@@ -23,6 +23,7 @@ import {
 } from "@/lib/notifications-store";
 import { useCurrentProfile } from "@/lib/profile";
 import { isQuietNow, useNotificationPrefs } from "@/lib/notification-prefs";
+import { useForgeEnabled } from "@/lib/app-settings";
 import {
   NotificationRow,
   groupLabel,
@@ -129,6 +130,7 @@ function SummaryCard({
 }
 
 function NotificationsPage() {
+  const forgeOn = useForgeEnabled();
   const profile = useCurrentProfile();
   const { notifications, tags, readIds } = useNotifications();
   const prefs = useNotificationPrefs();
@@ -215,13 +217,15 @@ function NotificationsPage() {
           subtitle="continue revisando"
           href="/review"
         />
-        <SummaryCard
-          icon={<Gift className="h-4 w-4" strokeWidth={2.25} />}
-          title="Fragmentos"
-          value="Ver"
-          subtitle="itens prontos"
-          href="/forja"
-        />
+        {forgeOn && (
+          <SummaryCard
+            icon={<Gift className="h-4 w-4" strokeWidth={2.25} />}
+            title="Fragmentos"
+            value="Ver"
+            subtitle="itens prontos"
+            href="/forja"
+          />
+        )}
       </div>
 
       {quiet && (

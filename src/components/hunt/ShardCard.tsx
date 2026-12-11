@@ -1,5 +1,6 @@
 // Cartões do inventário da Forja na linguagem visual do airi: vidro escuro,
 // cantos arredondados, acento roxo suave e detalhes por raridade.
+import { useFeatureEnabled } from "@/lib/app-settings";
 import { Hammer, Recycle, Shuffle, Gift } from "lucide-react";
 import { ShardArt } from "@/components/hunt/ShardArt";
 import {
@@ -176,6 +177,7 @@ export function ShardCard({
   onDissolve,
   onGift,
 }: CommonProps) {
+  const giftsOn = useFeatureEnabled("gifts");
   const tier = TIER_META[st.tier];
   const affordable = crystals >= FORGE_ARLYS_COST;
 
@@ -232,6 +234,7 @@ export function ShardCard({
           }
           onClick={() => onSwap(st)}
         />
+        {giftsOn && (
         <ShardButton
           icon={Gift}
           label="Enviar"
@@ -239,6 +242,7 @@ export function ShardCard({
           title={canGift ? "Enviar 1 fragmento" : "Entre com seu perfil para presentear"}
           onClick={() => onGift(st)}
         />
+        )}
         <ShardButton
           icon={Recycle}
           label={`+${st.dissolveValue}`}
@@ -271,6 +275,7 @@ export function ShardTile({
   onForge,
   onGift,
 }: Omit<CommonProps, "rerollsLeft" | "onSwap" | "onDissolve">) {
+  const giftsOn = useFeatureEnabled("gifts");
   const tier = TIER_META[st.tier];
   const affordable = crystals >= FORGE_ARLYS_COST;
 
@@ -298,6 +303,7 @@ export function ShardTile({
           label={st.ready ? "Forjar" : `Faltam ${st.missing}`}
           onClick={() => onForge(st)}
         />
+        {giftsOn && (
         <IconButton
           icon={Gift}
           label={`Presentear fragmento de ${st.name}`}
@@ -305,6 +311,7 @@ export function ShardTile({
           disabled={disabled || !canGift}
           onClick={() => onGift(st)}
         />
+        )}
       </div>
     </div>
   );
@@ -319,6 +326,7 @@ export function ShardRow({
   onForge,
   onGift,
 }: Omit<CommonProps, "rerollsLeft" | "onSwap" | "onDissolve">) {
+  const giftsOn = useFeatureEnabled("gifts");
   const tier = TIER_META[st.tier];
   const affordable = crystals >= FORGE_ARLYS_COST;
   const pct = Math.min(100, (st.count / SHARDS_PER_FORGE) * 100);
@@ -383,6 +391,7 @@ export function ShardRow({
         onClick={() => onForge(st)}
         className="sm:hidden"
       />
+      {giftsOn && (
       <IconButton
         icon={Gift}
         label={`Presentear fragmento de ${st.name}`}
@@ -390,6 +399,7 @@ export function ShardRow({
         disabled={disabled || !canGift}
         onClick={() => onGift(st)}
       />
+      )}
     </div>
   );
 }

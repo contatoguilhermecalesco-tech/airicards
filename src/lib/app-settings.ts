@@ -10,6 +10,14 @@ export type AppSettings = {
   shop_mascot: ShopMascotMode;
   /** Números de vitrine do perfil (Admin): substituem cartas/dominadas/inimigas mostradas. */
   profile_showcase: Record<string, ShowcaseStats>;
+  /** Forja e fragmentos ligados (Admin → Recursos). */
+  forge_enabled: boolean;
+  /** Duelos e apostas ligados (Admin → Recursos). */
+  duels_enabled: boolean;
+  /** Marketplace de decks ligado (Admin → Recursos). */
+  marketplace_enabled: boolean;
+  /** Presentes entre jogadores ligados (Admin → Recursos). */
+  gifts_enabled: boolean;
 };
 
 export type ShowcaseStats = { cardsTotal: number; mastered: number; enemies: number };
@@ -47,6 +55,10 @@ const DEFAULTS: AppSettings = {
   lightning: { mode: "auto", releasedAt: 0 },
   shop_mascot: "auto",
   profile_showcase: {},
+  forge_enabled: true,
+  duels_enabled: true,
+  marketplace_enabled: true,
+  gifts_enabled: true,
 };
 
 let state: AppSettings = { ...DEFAULTS };
@@ -57,6 +69,8 @@ function emit() {
 }
 
 let bootstrapped = false;
+/** Já leu as configurações do banco pelo menos uma vez. */
+let loaded = false;
 let channel: ReturnType<typeof supabase.channel> | null = null;
 
 async function fetchAll() {
@@ -72,9 +86,12 @@ async function fetchAll() {
       next.shop_mascot = parseShopMascot(row.value);
     } else if (row.key === "profile_showcase") {
       next.profile_showcase = parseShowcase(row.value);
+    } else if (row.key === "forge_enabled" || row.key === "duels_enabled" || row.key === "marketplace_enabled" || row.key === "gifts_enabled") {
+      next[row.key] = !(row.value === false || row.value === "false");
     }
   }
   state = next;
+  loaded = true;
   emit();
 }
 
@@ -117,6 +134,35 @@ export async function setSetting<K extends keyof AppSettings>(key: K, value: App
 export function useShowcaseStats(profileId: string | undefined | null): ShowcaseStats | null {
   const s = useAppSettings();
   return profileId ? s.profile_showcase[profileId] ?? null : null;
+}
+
+/** Funções que o Admin pode desligar por inteiro (Admin → Recursos do app). */
+export type FeatureKey = "forge" | "duels" | "marketplace" | "gifts";
+export const FEATURE_SETTING = {
+  forge: "forge_enabled",
+  duels: "duels_enabled",
+  marketplace: "marketplace_enabled",
+  gifts: "gifts_enabled",
+} as const satisfies Record<FeatureKey, keyof AppSettings>;
+
+/** Função ligada? (hook) */
+export function useFeatureEnabled(f: FeatureKey): boolean {
+  return useAppSettings()[FEATURE_SETTING[f]];
+}
+
+/** Forja e fragmentos ligados? (hook) */
+export function useForgeEnabled(): boolean {
+  return useAppSettings().forge_enabled;
+}
+
+/**
+ * Forja ligada, para código fora do React (ex.: sorteio de fragmentos).
+ * Enquanto as configurações não chegaram do banco, responde "desligada"
+ * para não soltar fragmento de uma função que o Admin desativou.
+ */
+export function isForgeEnabled(): boolean {
+  ensureBootstrap();
+  return loaded && state.forge_enabled;
 }
 
 export { channel as __appSettingsChannel };

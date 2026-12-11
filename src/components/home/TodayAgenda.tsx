@@ -1,5 +1,6 @@
 // Bloco "Hoje" do Início: o que falta fazer hoje, em ordem de importância.
 // O primeiro item pendente vira o botão "Continuar" do cartão principal.
+import { useFeatureEnabled } from "@/lib/app-settings";
 import { Link } from "@tanstack/react-router";
 import { BookOpen, Check, ChevronRight, FileText, Flame, Swords, Target } from "lucide-react";
 import type { ReactNode } from "react";
@@ -28,6 +29,7 @@ function myTurn(duel: Duel | null, meId: string | undefined): boolean {
 }
 
 export function useTodayAgenda({ due, reviewedToday }: { due: number; reviewedToday: number }): AgendaItem[] {
+  const duelsOn = useFeatureEnabled("duels");
   const me = useCurrentProfile();
   const rival = useRival(me?.id);
   const weekly = useWeeklyDuel(me?.id, rival);
@@ -49,7 +51,7 @@ export function useTodayAgenda({ due, reviewedToday }: { due: number; reviewedTo
 
   const duel = myTurn(weekly, me?.id) ? weekly : myTurn(friendly, me?.id) ? friendly : null;
   const lastDuel = weekly ?? friendly;
-  if (duel || lastDuel?.status === "active") {
+  if (duelsOn && (duel || lastDuel?.status === "active")) {
     const opp = (duel ?? lastDuel)!;
     const oppId = (opp.createdBy === me?.id ? opp.opponent : opp.createdBy) as ProfileId;
     const oppName = profileMeta(oppId).name;

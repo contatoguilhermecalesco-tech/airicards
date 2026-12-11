@@ -1,3 +1,4 @@
+import { useFeatureEnabled } from "@/lib/app-settings";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
@@ -981,6 +982,7 @@ function CardListItem({
   onDelete: () => void;
   onToggleLearned: () => void;
 }) {
+  const giftsOn = useFeatureEnabled("gifts");
   const enemy = isEnemy(c);
   const learned = isLearned(c);
   const isNew = (c.reps ?? 0) === 0;
@@ -1039,6 +1041,7 @@ function CardListItem({
         >
           <Pencil className="h-3.5 w-3.5" />
         </button>
+        {giftsOn && (
         <button
           onClick={onGift}
           className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-primary/15 hover:text-primary"
@@ -1047,6 +1050,7 @@ function CardListItem({
         >
           <Gift className="h-3.5 w-3.5" />
         </button>
+        )}
         <button
           onClick={onToggleLearned}
           className={`grid h-8 w-8 place-items-center rounded-full transition hover:bg-primary/15 hover:text-primary ${learned ? "text-primary" : "text-muted-foreground"}`}
@@ -1082,6 +1086,7 @@ function CardGridItem({
   onDelete: () => void;
   onToggleLearned: () => void;
 }) {
+  const giftsOn = useFeatureEnabled("gifts");
   const gradient = deckGradient(deckColor);
   const color = getDeckColor(deckColor);
   const enemy = isEnemy(c);
@@ -1148,6 +1153,7 @@ function CardGridItem({
         >
           <Pencil className="h-3.5 w-3.5" />
         </button>
+        {giftsOn && (
         <button
           onClick={onGift}
           className="grid h-8 w-8 place-items-center rounded-full text-muted-foreground transition hover:bg-primary/15 hover:text-primary"
@@ -1155,6 +1161,7 @@ function CardGridItem({
         >
           <Gift className="h-3.5 w-3.5" />
         </button>
+        )}
         <button
           onClick={onToggleLearned}
           className={`grid h-8 w-8 place-items-center rounded-full transition hover:bg-primary/15 hover:text-primary ${learned ? "text-primary" : "text-muted-foreground"}`}

@@ -47,6 +47,7 @@ import { TableSkinCardLayer, tableSkinCardStyle } from "@/components/review/Tabl
 import { enemySealFromEquipped } from "@/lib/eclipse-cosmetics";
 import { EnemySealSigil, EnemySealStamp } from "@/components/review/EnemySeal";
 import { rollShard, type ShardDrop } from "@/lib/relic-hunt";
+import { isForgeEnabled } from "@/lib/app-settings";
 import { SecretCardDrop } from "@/components/duel/DuelExtras";
 import { SECRET_CARD_AFTER } from "@/lib/duel-extras-rules";
 import { useCurrentProfile as useSecretProfile } from "@/lib/profile";
@@ -326,7 +327,7 @@ function Review() {
       const comboLevel = nextRun >= 10 && nextRun % 5 === 0 ? Math.min(4, nextRun / 5) : nextRun === 5 ? 2 : nextRun === 3 ? 1 : 0;
       if (comboLevel) playEquippedSound(wallet.equipped.sound, "combo", comboLevel);
       else playEquippedSound(wallet.equipped.sound, "hit");
-      void rollShard({
+      if (isForgeEnabled()) void rollShard({
         runStreak: runStreak + 1,
         isEnemy: isEnemy(current) && !isDefeated(current),
       }).then((drop) => {
@@ -1449,6 +1450,51 @@ function FinishedState({
 
 /* ---------------------- Type answer + Verdict ----------------------- */
 
+/**
+ * Celular: quando o teclado abre, o navegador rola até deixar o campo no meio
+ * da tela e a frase some lá em cima. Aqui o campo fica colado logo acima do
+ * teclado, o que deixa a carta inteira visível acima dele.
+ */
+function useKeepCardAboveKeyboard(inputRef: React.RefObject<HTMLInputElement | null>) {
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    const input = inputRef.current;
+    if (!vv || !input) return;
+    const touch = window.matchMedia("(pointer: coarse)").matches;
+    if (!touch) return;
+
+    let raf = 0;
+    const fit = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const el = inputRef.current;
+        if (!el || document.activeElement !== el) return;
+        // Só quando o teclado está aberto (a área visível encolheu).
+        if (vv.height > window.innerHeight * 0.85) return;
+        const box = (el.parentElement ?? el).getBoundingClientRect();
+        const visibleBottom = vv.offsetTop + vv.height - 10;
+        const delta = box.bottom - visibleBottom;
+        if (Math.abs(delta) > 4) window.scrollBy({ top: delta, behavior: "auto" });
+      });
+    };
+    const timers: number[] = [];
+    const onFocus = () => {
+      // O teclado leva ~300 ms para subir; ajusta durante e depois.
+      for (const ms of [60, 260, 480]) timers.push(window.setTimeout(fit, ms));
+    };
+
+    input.addEventListener("focus", onFocus);
+    vv.addEventListener("resize", fit);
+    if (document.activeElement === input) onFocus();
+    return () => {
+      input.removeEventListener("focus", onFocus);
+      vv.removeEventListener("resize", fit);
+      timers.forEach((t) => clearTimeout(t));
+      cancelAnimationFrame(raf);
+    };
+  }, [inputRef]);
+}
+
 function TypeAnswerPanel({
   inputRef,
   value,
@@ -1475,6 +1521,7 @@ function TypeAnswerPanel({
   hintBusy: boolean;
   onHint: () => void;
 }) {
+  useKeepCardAboveKeyboard(inputRef);
   return (
     <div className="animate-in fade-in slide-in-from-bottom-1 duration-200">
       <label className="mb-2 flex items-center justify-between px-1">

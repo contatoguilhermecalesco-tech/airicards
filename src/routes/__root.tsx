@@ -32,6 +32,7 @@ import { AvatarMedal, getCrownArt, hatStyle } from "@/components/profile/AvatarC
 import { SyncIndicator } from "../components/SyncIndicator";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmActionHost } from "@/components/ConfirmAction";
+import { useForgeEnabled } from "@/lib/app-settings";
 import "@/lib/presence";
 
 // Overlays só aparecem sob eventos raros (subiu de rank, streak milestone,
@@ -351,7 +352,14 @@ function useMoreState() {
   return { pathname, isMoreActive };
 }
 
+/** Itens do menu "Mais", sem a Forja quando o Admin desativou. */
+function useMoreItems() {
+  const forgeOn = useForgeEnabled();
+  return forgeOn ? MORE_ITEMS : MORE_ITEMS.filter((i) => i.to !== "/forja");
+}
+
 function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const moreItems = useMoreItems();
   const unreadNews = useChangelogUnread();
   const [dragY, setDragY] = useState(0);
   const dragStart = useRef<number | null>(null);
@@ -470,7 +478,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
           style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}
         >
           <ul className="grid grid-cols-2 gap-2.5">
-            {MORE_ITEMS.map(({ to, label, description, icon: Icon, color }) => {
+            {moreItems.map(({ to, label, description, icon: Icon, color }) => {
               const isNews = to === "/novidades";
               const badge = isNews && unreadNews > 0 ? unreadNews : 0;
               return (
@@ -529,6 +537,7 @@ function MoreSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
  * inativos = 50% opacity que sobe no hover.
  */
 function TopBar() {
+  const moreItems = useMoreItems();
   const { pathname, isMoreActive } = useMoreState();
   const isReview = pathname.startsWith("/review");
   const [moreOpen, setMoreOpen] = useState(false);
@@ -613,7 +622,7 @@ function TopBar() {
                 <div className="airi-mega-menu absolute left-1/2 top-full mt-3 w-[min(680px,calc(100vw-3rem))] -translate-x-1/2 overflow-hidden rounded-2xl p-3 animate-in fade-in slide-in-from-top-2 duration-200" role="menu">
                   <div className="grid grid-cols-[1.15fr_0.85fr] gap-3">
                     <div className="grid grid-cols-2 gap-1">
-                      {MORE_ITEMS.map(({ to, label, description, icon: Icon }) => (
+                      {moreItems.map(({ to, label, description, icon: Icon }) => (
                         <Link key={to} to={to} onClick={() => setMoreOpen(false)} className="group flex min-w-0 items-start gap-3 rounded-xl p-3 transition-colors hover:bg-accent" role="menuitem">
                           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-secondary text-muted-foreground transition-colors group-hover:text-primary">
                             <Icon className="h-[18px] w-[18px]" strokeWidth={2} />

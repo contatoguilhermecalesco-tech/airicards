@@ -1,3 +1,4 @@
+import { useFeatureEnabled } from "@/lib/app-settings";
 import { Link } from "@tanstack/react-router";
 import { ChevronRight, Eye, Flame, Gift, Layers, Package, Swords, Users } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -50,6 +51,8 @@ export function FriendsList({ friends }: { friends: Profile[] }) {
 }
 
 function FriendRow({ friend }: { friend: Profile }) {
+  const giftsOn = useFeatureEnabled("gifts");
+  const duelsOn = useFeatureEnabled("duels");
   const me = useCurrentProfile();
   const [open, setOpen] = useState(false);
   const [giftStep, setGiftStep] = useState<null | "pick" | "bundle">(null);
@@ -237,10 +240,13 @@ function FriendRow({ friend }: { friend: Profile }) {
                   {actionIcon(<Eye className="h-4 w-4" strokeWidth={2.25} />)}
                   <span>Ver perfil</span>
                 </Link>
+                {giftsOn && (
                 <button type="button" onClick={() => setGiftStep("pick")} className={ACTION} style={tone}>
                   {actionIcon(<Gift className="h-4 w-4" strokeWidth={2.25} />)}
                   <span>Presentear</span>
                 </button>
+                )}
+                {duelsOn && (
                 <Link
                   to="/duel"
                   onClick={() => {
@@ -254,6 +260,7 @@ function FriendRow({ friend }: { friend: Profile }) {
                   {actionIcon(<Swords className="h-4 w-4" strokeWidth={2.25} />)}
                   <span>Duelar</span>
                 </Link>
+                )}
                 <span className="contents" style={tone}>
                   <PokeButton targetId={friend.id as ProfileId} variant="tile" tileClassName={ACTION} tileIcon={actionIcon} />
                 </span>

@@ -1,3 +1,4 @@
+import { useFeatureEnabled } from "@/lib/app-settings";
 import { Link } from "@tanstack/react-router";
 import { Flame, Trophy, GraduationCap, Swords, Skull, ChevronRight } from "lucide-react";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
@@ -60,6 +61,7 @@ function labelFor(e: ActivityEvent, name: string): string {
 }
 
 export function PresenceCard() {
+  const duelsOn = useFeatureEnabled("duels");
   const me = useCurrentProfile();
   const otherId = useRival(me?.id) ?? undefined;
   const events = useActivityFeed(otherId, 4);
@@ -101,12 +103,14 @@ export function PresenceCard() {
         </div>
         <div className="flex items-center gap-2">
           <PokeButton targetId={otherId} />
-          <Link
-            to="/duel"
-            className="flex items-center gap-1 text-[13px] font-medium text-primary hover:opacity-80"
-          >
-            Duelar <ChevronRight className="h-3 w-3" />
-          </Link>
+          {duelsOn && (
+            <Link
+              to="/duel"
+              className="flex items-center gap-1 text-[13px] font-medium text-primary hover:opacity-80"
+            >
+              Duelar <ChevronRight className="h-3 w-3" />
+            </Link>
+          )}
         </div>
       </div>
 
