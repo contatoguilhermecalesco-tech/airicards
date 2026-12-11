@@ -68,6 +68,8 @@ const PokeOverlay = lazy(() =>
 import { useSocialSync } from "../lib/social-store";
 import { startActivityBridge } from "../lib/activity-bridge";
 import { loadWallet, useWallet } from "../lib/wallet-store";
+import { syncPushSubscription } from "../lib/push";
+import type { ProfileId } from "../lib/social-store";
 
 
 function NotFoundComponent() {
@@ -966,6 +968,10 @@ function RootComponent() {
   }, []);
   useEffect(() => {
     if (profile) void loadWallet(profile.id);
+  }, [profile?.id]);
+  useEffect(() => {
+    // Mantém este celular cadastrado no push do perfil atual.
+    if (profile) void syncPushSubscription(profile.id as ProfileId);
   }, [profile?.id]);
 
   return (

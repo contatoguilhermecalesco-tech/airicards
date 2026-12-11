@@ -19,7 +19,7 @@ export const sendPush = createServerFn({ method: "POST" })
   .inputValidator((d: unknown) => Input.parse(d))
   .handler(async ({ data }) => {
     const privateKey = process.env.VAPID_PRIVATE_KEY;
-    if (!privateKey) return { sent: 0 };
+    if (!privateKey) return { sent: 0, devices: 0, failed: 0, reason: "no_key" as const };
     const { buildPushPayload } = await import("@block65/webcrypto-web-push");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     if (data.kind) {
@@ -29,7 +29,7 @@ export const sendPush = createServerFn({ method: "POST" })
         .eq("key", data.kind)
         .maybeSingle();
       // Sem a tabela (migração não aplicada) segue ligado, como antes.
-      if (!error && row && row.enabled === false) return { sent: 0, disabled: true };
+      if (!error && row && row.enabled === false) return { sent: 0, devices: 0, failed: 0, disabled: true, reason: "disabled" as const };
     }
     const { data: subs } = await supabaseAdmin
       .from("push_subscriptions")
@@ -37,7 +37,9 @@ export const sendPush = createServerFn({ method: "POST" })
       .in("profile_id", data.to);
     const vapid = { subject: "https://airicards.lovable.app", publicKey: VAPID_PUBLIC_KEY, privateKey };
     const payload = JSON.stringify({ title: data.title, body: data.body, url: data.url, badge: data.badge });
+    if (!subs?.length) return { sent: 0, devices: 0, failed: 0, reason: "no_devices" as const };
     let sent = 0;
+    let failed = 0;
     await Promise.allSettled(
       (subs ?? []).map(async (s) => {
         const req = await buildPushPayload(
@@ -47,10 +49,15 @@ export const sendPush = createServerFn({ method: "POST" })
         );
         const res = await fetch(s.endpoint, req);
         if (res.status === 404 || res.status === 410) {
+          // Celular desinstalou o app ou trocou de inscrição: remove; ele se recadastra ao abrir.
+          failed++;
           await supabaseAdmin.from("push_subscriptions").delete().eq("id", s.id);
         } else if (res.ok) sent++;
-        else console.error("push failed", res.status, await res.text());
+        else {
+          failed++;
+          console.error("push failed", res.status, await res.text());
+        }
       }),
     );
-    return { sent };
+    return { sent, devices: subs.length, failed };
   });

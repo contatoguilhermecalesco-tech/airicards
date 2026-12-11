@@ -69,6 +69,64 @@ export async function disablePush(): Promise<PushState> {
   return "off";
 }
 
+/**
+ * Recadastra este celular no push ao abrir o app. A inscrição do celular muda
+ * (iOS troca, app reinstalado, servidor apagou por expirar) e, sem isso, o
+ * Ajustes mostrava "ligado" mas o servidor não tinha para onde enviar.
+ * Só age se a pessoa já permitiu notificações; nunca pede permissão.
+ */
+export async function syncPushSubscription(profileId: ProfileId): Promise<void> {
+  try {
+    if (typeof window === "undefined" || !supported()) return;
+    if (isIOS() && !isStandalone()) return;
+    if (Notification.permission !== "granted") return;
+    const reg =
+      (await navigator.serviceWorker.getRegistration(SW_URL)) ??
+      (await navigator.serviceWorker.register(SW_URL, { scope: "/" }));
+    await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      // O servidor apaga a inscrição quando a Apple/Google diz que ela expirou.
+      // Se ela não está mais no servidor, troca por uma nova (a antiga não recebe).
+      const { data: known, error: readErr } = await supabase
+        .from("push_subscriptions")
+        .select("id")
+        .eq("endpoint", sub.endpoint)
+        .maybeSingle();
+      if (!readErr && !known) {
+        await sub.unsubscribe().catch(() => undefined);
+        sub = null;
+      }
+    }
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: b64ToBytes(VAPID_PUBLIC_KEY),
+      });
+    }
+    const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
+    const { error } = await supabase.from("push_subscriptions").upsert(
+      { profile_id: profileId, endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth },
+      { onConflict: "endpoint" },
+    );
+    if (error) console.warn("push sync", error);
+  } catch (e) {
+    console.warn("push sync", e);
+  }
+}
+
+export type PushResult = { sent: number; devices: number; failed: number; reason?: "no_key" | "disabled" | "no_devices" };
+
+/** Envia e espera o resultado (para o Admin mostrar se chegou). */
+export async function sendPushNow(input: { to: ProfileId[]; title: string; body?: string; url?: string }): Promise<PushResult | null> {
+  try {
+    return (await sendPush({ data: { body: "", url: "/", ...input } })) as PushResult;
+  } catch (e) {
+    console.warn("push", e);
+    return null;
+  }
+}
+
 /** Fire-and-forget phone notification. Never throws. */
 export function notifyPhones(input: { to: ProfileId[]; title: string; body?: string; url?: string; kind?: "poke_push" | "player_gift_push" }) {
   void sendPush({ data: { body: "", url: "/", ...input } }).catch((e) => console.warn("push", e));

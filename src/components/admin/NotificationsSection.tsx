@@ -1,4 +1,5 @@
-import { notifyPhones } from "@/lib/push";
+import { notifyPhones, sendPushNow, type PushResult } from "@/lib/push";
+import { supabase } from "@/integrations/supabase/client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
@@ -109,6 +110,15 @@ function writeJson(key: string, value: unknown) {
   } catch {
     /* armazenamento cheio ou bloqueado: ignora */
   }
+}
+
+function pushResultText(r: PushResult | null, name: string) {
+  if (!r) return "Não deu para falar com o servidor de push.";
+  if (r.reason === "no_key") return "O push não está configurado no servidor (falta a chave VAPID_PRIVATE_KEY no Lovable Cloud).";
+  if (r.reason === "no_devices") return `Nenhum celular de ${name} está cadastrado. Abra o app instalado no celular e ligue as notificações em Ajustes.`;
+  if (r.reason === "disabled") return "Este tipo de push está desligado em Automações.";
+  if (r.sent > 0) return `Push entregue para ${r.sent} de ${r.devices} celular(es) de ${name}.`;
+  return `O push não chegou a nenhum dos ${r.devices} celular(es) de ${name}. Abra o app no celular para ele se recadastrar.`;
 }
 
 function profileName(id: ProfileId) {
@@ -291,17 +301,40 @@ export function NotificationsSection() {
     }
   }
 
-  function handleTestPush() {
+  async function handleTestPush() {
     if (!me || !title.trim() || !body.trim()) return;
     setTestBusy(true);
     setErr(null);
-    sendPush([me.id as ProfileId]);
-    setOk(`Push de teste enviado para o celular de ${me.name}.`);
+    setOk(null);
+    const url = actionRoute?.startsWith("/") ? actionRoute : "/notificacoes";
+    const name = profileName(me.id as ProfileId);
+    const r = await sendPushNow({
+      to: [me.id as ProfileId],
+      title: usesName ? personalize(title.trim(), name) : title.trim(),
+      body: usesName ? personalize(body.trim(), name) : body.trim(),
+      url,
+    });
+    const msg = pushResultText(r, me.name);
+    if (r && r.sent > 0) setOk(msg);
+    else setErr(msg);
+    void refreshDevices();
     window.setTimeout(() => {
       setOk(null);
       setTestBusy(false);
-    }, 2500);
+    }, 4000);
   }
+
+  const [devices, setDevices] = useState<Record<string, number> | null>(null);
+  async function refreshDevices() {
+    const { data, error } = await supabase.from("push_subscriptions").select("profile_id");
+    if (error) return;
+    const next: Record<string, number> = {};
+    for (const r of (data ?? []) as { profile_id: string }[]) next[r.profile_id] = (next[r.profile_id] ?? 0) + 1;
+    setDevices(next);
+  }
+  useEffect(() => {
+    void refreshDevices();
+  }, []);
 
   function saveTemplate() {
     if (!title.trim() || !body.trim()) return;
@@ -842,6 +875,22 @@ export function NotificationsSection() {
                 <Smartphone className="h-3.5 w-3.5" strokeWidth={2.5} />
                 {testBusy ? "Teste enviado" : "Testar no meu celular"}
               </button>
+            )}
+            {devices && (
+              <p className="mt-2 text-center text-[11px] text-muted-foreground">
+                Celulares que recebem push:{" "}
+                {PROFILES.map((p, i) => {
+                  const n = devices[p.id] ?? 0;
+                  return (
+                    <span key={p.id}>
+                      {i > 0 && " · "}
+                      <span className={n ? "text-foreground" : "text-amber-300"}>
+                        {p.name} {n}
+                      </span>
+                    </span>
+                  );
+                })}
+              </p>
             )}
             <p className="mt-1.5 text-center text-[11px] text-muted-foreground">
               {title.trim() && body.trim()
