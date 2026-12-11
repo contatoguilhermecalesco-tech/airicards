@@ -232,7 +232,7 @@ function RankPill() {
       <span className="grid h-7 w-9 place-items-center">
         <RankEmblem tier={rank.tier} division={rank.division} size={30} />
       </span>
-      <span className="hidden flex-col leading-tight md:flex">
+      <span className="hidden flex-col leading-tight xl:flex">
         <span
           className="text-[11px] font-semibold uppercase tracking-wide"
           style={{ color: colors.text }}
@@ -562,7 +562,7 @@ function TopBar() {
   return (
     <header className="relative z-40 w-full sm:sticky sm:top-0">
       <div className="mx-auto w-full max-w-7xl px-3 pt-[max(0.75rem,calc(env(safe-area-inset-top)+0.5rem))] sm:px-6 sm:pt-[max(1rem,calc(env(safe-area-inset-top)+0.5rem))]">
-        <nav className="airi-desktop-nav relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-3 rounded-3xl px-3 py-2 sm:rounded-full sm:px-4 sm:py-2 md:px-5">
+        <nav className="airi-desktop-nav relative grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center md:grid-cols-[auto_minmax(0,1fr)_auto] gap-3 rounded-3xl px-3 py-2 sm:rounded-full sm:px-4 sm:py-2 md:px-5">
 
           {/* Esquerda: logo */}
           <div className="flex min-w-0 items-center gap-2 justify-self-start">
@@ -588,7 +588,7 @@ function TopBar() {
             {navItems.map((i) => {
               const Icon = i.icon;
               return <Link key={i.to} to={i.to} className={pillLink(i.active)}>
-                <Icon className="h-4 w-4" strokeWidth={2} />
+                <Icon className="hidden h-4 w-4 lg:block" strokeWidth={2} />
                 {i.label}
               </Link>
             })}
@@ -878,7 +878,7 @@ function ProfileMenu() {
           ring={ring}
           profile={auraProfile}
         />
-        <span className="hidden sm:inline">{profile.name}</span>
+        <span className="hidden sm:inline md:hidden xl:inline">{profile.name}</span>
       </button>
       {open && (
         <div className="glass-panel absolute right-0 mt-2 w-56 max-w-[calc(100vw-1.5rem)] rounded-2xl p-1.5 shadow-card">
