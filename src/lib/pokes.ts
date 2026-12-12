@@ -15,6 +15,8 @@ export type Poke = {
 };
 
 export const POKE_COOLDOWN_MS = 30_000;
+/** Cutucada especial "bora estudar" (aba Social): 1 por dia para cada pessoa. */
+export const STUDY_CALL_EMOJI = "📚";
 
 function mapPoke(row: any): Poke {
   return {
@@ -111,9 +113,34 @@ export async function sendPoke(
     return { ok: false, error: "unknown" };
   }
   const fromName = PROFILES.find((p) => p.id === from)?.name ?? from;
-  notifyPhones({ to: [to], title: `${fromName} te cutucou! ${emoji}`, body: "Abre o airi pra revidar.", url: "/", kind: "poke_push" });
+  if (emoji === STUDY_CALL_EMOJI) {
+    notifyPhones({
+      to: [to],
+      title: `${fromName} te chamou pra estudar 💜`,
+      body: "Uma revisão rapidinha e a chama da turma acende.",
+      url: "/review",
+      kind: "poke_push",
+    });
+  } else {
+    notifyPhones({ to: [to], title: `${fromName} te cutucou! ${emoji}`, body: "Abre o airi pra revidar.", url: "/", kind: "poke_push" });
+  }
   await fetchPokes();
   return { ok: true };
+}
+
+/** Já chamei essa pessoa pra estudar hoje? */
+export function useStudyCallSentToday(from: string | undefined, to: string): boolean {
+  const list = usePokes();
+  if (!from) return false;
+  const start = new Date();
+  start.setHours(0, 0, 0, 0);
+  return list.some(
+    (p) =>
+      p.fromProfile === from &&
+      p.toProfile === to &&
+      p.emoji === STUDY_CALL_EMOJI &&
+      new Date(p.createdAt).getTime() >= start.getTime(),
+  );
 }
 
 export async function markPokeSeen(id: string): Promise<void> {

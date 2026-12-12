@@ -105,6 +105,8 @@ const emit = () => listeners.forEach((l) => l());
 async function load() {
   const { data, error } = await supabase.from("app_area_maintenance").select("*");
   if (!error) rows = (data ?? []) as MaintenanceRow[];
+  // Só em desenvolvimento: permite testar telas em manutenção sem mexer no banco.
+  if (import.meta.env.DEV && window.localStorage.getItem("airi.dev.ignoreMaintenance") === "1") rows = [];
   loaded = true;
   emit();
 }

@@ -4,7 +4,9 @@ import { toast } from "sonner";
 import pokeCheek from "@/assets/airi-emotes/airi-poke-cheek.png";
 import pokeFlying from "@/assets/airi-emotes/airi-poke-flying.png";
 import { profileMeta, type ProfileId } from "@/lib/social-store";
-import { markPokeSeen, sendPoke, useIncomingPoke, usePokesSync } from "@/lib/pokes";
+import { STUDY_CALL_EMOJI, markPokeSeen, sendPoke, useIncomingPoke, usePokesSync } from "@/lib/pokes";
+import { useRouter } from "@tanstack/react-router";
+import airiStudyCall from "@/assets/airi-emotes/airi-corre-streak-cut.png";
 import { isQuietNow, getPrefs } from "@/lib/notification-prefs";
 import { playChime, vibratePulse } from "@/lib/notification-sound";
 
@@ -25,14 +27,26 @@ const POKE_VARIANTS = [
   },
 ];
 
+/** Chamado "bora estudar" vindo da aba Social. */
+const STUDY_VARIANT = {
+  img: airiStudyCall,
+  title: "BORA ESTUDAR?",
+  text: (n: string) => `${n} te chamou pra estudar junto! Uma revisão rapidinha e a chama da turma acende.`,
+  primary: "Bora! 📚",
+  secondary: "Daqui a pouco",
+};
+
 /** Janela da Airi: "<nome> cutucou você" — sorteia um dos dois emotes. */
 export function PokeOverlay() {
   usePokesSync();
   const poke = useIncomingPoke();
+  const router = useRouter();
   const [visible, setVisible] = useState(false);
+  const isStudyCall = poke?.emoji === STUDY_CALL_EMOJI;
 
   const variant = useMemo(() => {
     if (!poke) return POKE_VARIANTS[0];
+    if (poke.emoji === STUDY_CALL_EMOJI) return STUDY_VARIANT;
     const seed = [...poke.id].reduce((a, c) => a + c.charCodeAt(0), 0);
     return POKE_VARIANTS[seed % POKE_VARIANTS.length];
   }, [poke?.id]);
@@ -58,6 +72,11 @@ export function PokeOverlay() {
     void markPokeSeen(poke.id);
   };
 
+  const goStudy = () => {
+    close();
+    void router.navigate({ to: "/review" });
+  };
+
   const pokeBack = async () => {
     const res = await sendPoke(poke.toProfile as ProfileId, poke.fromProfile as ProfileId);
     if (res.ok) toast.success(`Cutucada devolvida para ${from.name}!`);
@@ -73,7 +92,7 @@ export function PokeOverlay() {
       }`}
       onClick={close}
       role="dialog"
-      aria-label={`${from.name} cutucou você`}
+      aria-label={isStudyCall ? `${from.name} te chamou pra estudar` : `${from.name} cutucou você`}
     >
       <div
         onClick={(e) => e.stopPropagation()}
@@ -83,18 +102,18 @@ export function PokeOverlay() {
       >
         <img
           src={variant.img}
-          alt="Airi levando uma cutucada"
+          alt={isStudyCall ? "Airi chamando pra estudar" : "Airi levando uma cutucada"}
           className="mx-auto -mt-16 h-[190px] w-auto object-contain drop-shadow-2xl"
         />
         <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-primary">
-          {from.name} cutucou você
+          {isStudyCall ? `${from.name} te chamou` : `${from.name} cutucou você`}
         </p>
         <h2 className="mt-1 text-[22px] font-bold tracking-tight text-foreground">{variant.title}</h2>
         <p className="mt-2 text-[14px] leading-snug text-muted-foreground">{variant.text(from.name)}</p>
         <div className="mt-5 flex flex-col gap-2">
           <button
             autoFocus
-            onClick={pokeBack}
+            onClick={isStudyCall ? goStudy : pokeBack}
             className="h-12 rounded-2xl bg-primary text-[15px] font-semibold text-primary-foreground transition active:scale-[0.98]"
           >
             {variant.primary}
