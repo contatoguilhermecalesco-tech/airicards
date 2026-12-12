@@ -118,6 +118,8 @@ export type Database = {
       app_area_maintenance: {
         Row: {
           area_key: string
+          auto_release: boolean
+          block_admins: boolean
           enabled: boolean
           expected_return_at: string | null
           internal_note: string | null
@@ -128,6 +130,8 @@ export type Database = {
         ComputedFields: never
         Insert: {
           area_key: string
+          auto_release?: boolean
+          block_admins?: boolean
           enabled?: boolean
           expected_return_at?: string | null
           internal_note?: string | null
@@ -137,6 +141,8 @@ export type Database = {
         }
         Update: {
           area_key?: string
+          auto_release?: boolean
+          block_admins?: boolean
           enabled?: boolean
           expected_return_at?: string | null
           internal_note?: string | null

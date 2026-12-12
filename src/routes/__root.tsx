@@ -20,6 +20,14 @@ import airiLogo from "../assets/airi-logo.png.asset.json";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ProfileGate } from "../components/ProfileGate";
 import { MaintenanceGate } from "../components/MaintenanceGate";
+import { APP_WIDE_KEY, isActive as maintActive, useMaintenance } from "@/lib/maintenance";
+
+/** Diz se a área está em manutenção agora (pontinho na navegação). */
+function useInMaintenance() {
+  const { rows } = useMaintenance();
+  return (key: string) =>
+    maintActive(rows.find((r) => r.area_key === key)) || maintActive(rows.find((r) => r.area_key === APP_WIDE_KEY));
+}
 import { NotificationsBell } from "../components/NotificationsBell";
 import { SystemUpdatesBell } from "../components/SystemUpdatesBell";
 import { RankEmblem } from "../components/RankBadge";
@@ -564,13 +572,14 @@ function TopBar() {
     return () => window.removeEventListener("mousedown", close);
   }, [moreOpen]);
 
+  const inMaintenanceDesk = useInMaintenance();
   if (isReview) return null;
 
   const navItems = [
-    { to: "/", label: "Início", icon: Home, active: pathname === "/" },
-    { to: "/library", label: "Biblioteca", icon: Library, active: pathname.startsWith("/library") },
-    { to: "/study", label: "Estudo", icon: GraduationCap, active: pathname.startsWith("/study") },
-    { to: "/social", label: "Social", icon: Users2, active: pathname.startsWith("/social") || pathname.startsWith("/duel") },
+    { to: "/", label: "Início", icon: Home, active: pathname === "/", area: null },
+    { to: "/library", label: "Biblioteca", icon: Library, active: pathname.startsWith("/library"), area: "library" },
+    { to: "/study", label: "Estudo", icon: GraduationCap, active: pathname.startsWith("/study"), area: "study" },
+    { to: "/social", label: "Social", icon: Users2, active: pathname.startsWith("/social") || pathname.startsWith("/duel"), area: "social" },
   ] as const;
 
   const pillLink = (active: boolean) =>
@@ -611,6 +620,9 @@ function TopBar() {
               return <Link key={i.to} to={i.to} className={pillLink(i.active)}>
                 <Icon className="hidden h-4 w-4 lg:block" strokeWidth={2} />
                 {i.label}
+                {i.area && inMaintenanceDesk(i.area) ? (
+                  <span title="Em manutenção" className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-400" />
+                ) : null}
               </Link>
             })}
             <div ref={moreRef} className="relative">
@@ -692,6 +704,7 @@ function BottomBar() {
   const navHidden = scrolledAway && !moreOpen;
   if (isReview) return null;
 
+  const inMaintenance = useInMaintenance();
   const items: Array<{
     key: string;
     to?: string;
@@ -700,11 +713,12 @@ function BottomBar() {
     active: boolean;
     isMore?: boolean;
     badge?: number;
+    maintenance?: boolean;
   }> = [
     { key: "/", to: "/", label: "Início", icon: Home, active: pathname === "/" },
-    { key: "/library", to: "/library", label: "Biblioteca", icon: Library, active: pathname.startsWith("/library") },
-    { key: "/study", to: "/study", label: "Estudo", icon: GraduationCap, active: pathname.startsWith("/study") },
-    { key: "/social", to: "/social", label: "Social", icon: Users2, active: pathname.startsWith("/social") || pathname.startsWith("/duel") },
+    { key: "/library", to: "/library", label: "Biblioteca", icon: Library, active: pathname.startsWith("/library"), maintenance: inMaintenance("library") },
+    { key: "/study", to: "/study", label: "Estudo", icon: GraduationCap, active: pathname.startsWith("/study"), maintenance: inMaintenance("study") },
+    { key: "/social", to: "/social", label: "Social", icon: Users2, active: pathname.startsWith("/social") || pathname.startsWith("/duel"), maintenance: inMaintenance("social") },
     { key: "more", label: "Mais", icon: MoreHorizontal, active: isMoreActive, isMore: true, badge: unreadNews },
   ];
 
@@ -726,6 +740,9 @@ function BottomBar() {
                   className="h-[22px] w-[22px] transition-colors"
                   strokeWidth={active ? 2.4 : 2}
                 />
+                {item.maintenance ? (
+                  <span title="Em manutenção" className="absolute right-0.5 top-0.5 h-2.5 w-2.5 rounded-full bg-amber-400 ring-2 ring-background" />
+                ) : null}
                 {item.badge && item.badge > 0 ? (
                   <span className="absolute -right-1 -top-1 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-destructive px-1 text-[9.5px] font-semibold text-destructive-foreground ring-2 ring-background">
                     {item.badge}

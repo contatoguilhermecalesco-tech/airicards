@@ -541,6 +541,10 @@ export type AppAreaMaintenanceRow = {
   internal_note: string | null;
   updated_by: string | null;
   updated_at: string;
+  /** Também bloqueia o Admin (padrão: Admin entra para testar). */
+  block_admins?: boolean;
+  /** Libera sozinha ao passar a previsão de retorno. */
+  auto_release?: boolean;
 };
 
 export const adminFetchAreaMaintenanceFn = createServerFn({ method: "GET" })
@@ -550,18 +554,27 @@ export const adminFetchAreaMaintenanceFn = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin
       .from("app_area_maintenance")
-      .select("area_key, enabled, message, expected_return_at, internal_note, updated_by, updated_at")
+      .select("*")
       .order("area_key");
     if (error) throw error;
     return (data ?? []) as AppAreaMaintenanceRow[];
   });
 
+const MAINTENANCE_AREA_KEYS = [
+  "all",
+  "social","review","library","study","duels","challenges","rank","achievements",
+  "shop","inventory","enemies","news","profile","forge","settings",
+  "streak","exam","wallet","marketplace","notifications",
+] as const;
+
 const areaMaintenanceSchema = z.object({
-  areaKey: z.enum(["social","review","library","study","duels","challenges","rank","achievements","shop","inventory","enemies","news","profile","forge","settings"]),
+  areaKey: z.enum(MAINTENANCE_AREA_KEYS),
   enabled: z.boolean(),
   message: z.string().trim().min(1).max(500),
   expectedReturnAt: z.string().datetime().nullable(),
   internalNote: z.string().max(1000).nullable(),
+  blockAdmins: z.boolean().optional(),
+  autoRelease: z.boolean().optional(),
 });
 
 export const adminSetAreaMaintenanceFn = createServerFn({ method: "POST" })
@@ -570,19 +583,33 @@ export const adminSetAreaMaintenanceFn = createServerFn({ method: "POST" })
   .handler(async ({ data, context }): Promise<AppAreaMaintenanceRow> => {
     await assertAdmin(context.supabase);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: row, error } = await supabaseAdmin
+    const base = {
+      area_key: data.areaKey,
+      enabled: data.enabled,
+      message: data.message,
+      expected_return_at: data.expectedReturnAt,
+      internal_note: data.internalNote,
+      updated_by: "admin",
+      updated_at: new Date().toISOString(),
+    };
+    const extra = {
+      block_admins: data.blockAdmins ?? false,
+      auto_release: data.autoRelease ?? true,
+    };
+    let { data: row, error } = await supabaseAdmin
       .from("app_area_maintenance")
-      .upsert({
-        area_key: data.areaKey,
-        enabled: data.enabled,
-        message: data.message,
-        expected_return_at: data.expectedReturnAt,
-        internal_note: data.internalNote,
-        updated_by: "admin",
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "area_key" })
-      .select("area_key, enabled, message, expected_return_at, internal_note, updated_by, updated_at")
+      .upsert({ ...base, ...extra }, { onConflict: "area_key" })
+      .select("*")
       .single();
+    // Banco ainda sem as colunas novas (migration manutencao_v2 não aplicada): salva o básico.
+    if (error && (error.code === "42703" || error.code === "PGRST204")) {
+      console.warn("[Maintenance] block_admins/auto_release ausentes; salvando sem elas.");
+      ({ data: row, error } = await supabaseAdmin
+        .from("app_area_maintenance")
+        .upsert(base, { onConflict: "area_key" })
+        .select("*")
+        .single());
+    }
     if (error) {
       console.error("[Maintenance] Failed to save area setting", {
         code: error.code,
@@ -593,12 +620,14 @@ export const adminSetAreaMaintenanceFn = createServerFn({ method: "POST" })
       if (error.code === "42P01" || error.code === "PGRST205") {
         throw new Error("A tabela de manutenção não existe no Supabase. Execute a migration 20261031020000_app_area_maintenance.sql no SQL Editor.");
       }
+      if (error.code === "23514") {
+        throw new Error("Esta área ainda não existe no banco. Aplique a migration 20261212120000_manutencao_v2.sql.");
+      }
       if (error.code === "42501") {
         throw new Error("O Supabase bloqueou a gravação por permissão. Verifique a chave SUPABASE_SERVICE_ROLE_KEY no ambiente do servidor.");
       }
       throw new Error(`Falha ao salvar manutenção (${error.code ?? "sem código"}): ${error.message}`);
     }
-    if (!row) throw new Error("O Supabase não retornou a configuração salva. Tente novamente.");
     return row as AppAreaMaintenanceRow;
   });
 

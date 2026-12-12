@@ -1,86 +1,125 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouterState, Link } from "@tanstack/react-router";
-import { Clock3, Wrench } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
+import { Clock3, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { useIsAdmin } from "@/lib/profile";
+import { APP_WIDE_KEY, areaLabel, blockingRow, useMaintenance } from "@/lib/maintenance";
+import airiWrench from "@/assets/airi-emotes/airi-update-wrench.webp";
 
-type MaintenanceRow = { area_key: string; enabled: boolean; message: string; expected_return_at: string | null };
+/** Contagem até a previsão de retorno ("2h 15min", "8min", "menos de 1 min"). */
+function useCountdown(iso: string | null) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!iso) return;
+    const id = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => window.clearInterval(id);
+  }, [iso]);
+  if (!iso) return null;
+  const target = new Date(iso).getTime();
+  if (Number.isNaN(target)) return null;
+  const mins = Math.max(0, Math.round((target - now) / 60_000));
+  if (mins <= 0) return "menos de 1 min";
+  const d = Math.floor(mins / 1440);
+  const h = Math.floor((mins % 1440) / 60);
+  const m = mins % 60;
+  if (d > 0) return `${d}d ${h}h`;
+  if (h > 0) return `${h}h ${String(m).padStart(2, "0")}min`;
+  return `${m}min`;
+}
 
-const ROUTE_AREAS: Array<{ prefix: string; area: string }> = [
-  { prefix: "/social", area: "social" },
-  { prefix: "/duel", area: "duels" },
-  { prefix: "/review", area: "review" },
-  { prefix: "/library", area: "library" },
-  { prefix: "/study", area: "study" },
-  { prefix: "/desafios", area: "challenges" },
-  { prefix: "/conquistas", area: "achievements" },
-  { prefix: "/rank", area: "rank" },
-  { prefix: "/shop", area: "shop" },
-  { prefix: "/inventory", area: "inventory" },
-  { prefix: "/enemies", area: "enemies" },
-  { prefix: "/novidades", area: "news" },
-  { prefix: "/perfil", area: "profile" },
-  { prefix: "/forja", area: "forge" },
-  { prefix: "/settings", area: "settings" },
-];
+/** Tela que o usuário vê numa área em manutenção (também usada na prévia do Admin). */
+export function MaintenanceScreen({
+  areaKey,
+  message,
+  expectedReturnAt,
+  preview = false,
+}: {
+  areaKey: string;
+  message: string;
+  expectedReturnAt: string | null;
+  preview?: boolean;
+}) {
+  const countdown = useCountdown(expectedReturnAt);
+  const expected = expectedReturnAt ? new Date(expectedReturnAt) : null;
+  const expectedLabel =
+    expected && !Number.isNaN(expected.getTime())
+      ? new Intl.DateTimeFormat("pt-BR", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(expected)
+      : null;
+  const wholeApp = areaKey === APP_WIDE_KEY;
+
+  return (
+    <main className="home-page relative flex min-h-[calc(100dvh-72px)] flex-col items-center justify-center overflow-hidden px-6 pb-28 pt-10 text-center">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-[38%] h-[380px] w-[380px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[90px]"
+        style={{ background: "color-mix(in oklab, var(--primary) 22%, transparent)" }}
+      />
+      <img src={airiWrench} alt="" aria-hidden="true" className="relative h-44 w-44 object-contain drop-shadow-[0_18px_30px_rgba(0,0,0,.5)] sm:h-52 sm:w-52" />
+
+      <p className="relative mt-4 text-[12px] font-semibold uppercase tracking-[0.18em] text-primary">
+        {wholeApp ? "Manutenção geral" : `${areaLabel(areaKey)} em manutenção`}
+      </p>
+      <h1 className="relative mt-2 text-[28px] font-bold leading-tight text-white">A Airi está consertando isso</h1>
+      <p className="relative mt-3 max-w-sm text-[14.5px] leading-relaxed text-white/65">{message}</p>
+
+      {countdown && (
+        <div className="relative mt-7">
+          <p className="text-[12px] uppercase tracking-[0.16em] text-white/45">Volta em</p>
+          <p className="mt-1 text-[36px] font-bold tabular-nums leading-none text-white">{countdown}</p>
+          {expectedLabel && (
+            <p className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] text-white/50">
+              <Clock3 className="h-3.5 w-3.5" /> previsão: {expectedLabel}
+            </p>
+          )}
+        </div>
+      )}
+
+      <p className="relative mt-7 max-w-xs text-[12.5px] text-white/45">
+        Esta tela some sozinha quando {wholeApp ? "o app" : "a área"} voltar.
+      </p>
+      {!wholeApp && !preview && (
+        <Link
+          to="/"
+          className="relative mt-5 inline-flex items-center justify-center rounded-full bg-white/[0.08] px-5 py-2.5 text-[13.5px] font-medium text-white transition hover:bg-white/[0.12]"
+        >
+          Voltar ao início
+        </Link>
+      )}
+    </main>
+  );
+}
 
 export function MaintenanceGate({ children }: { children: ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const [rows, setRows] = useState<MaintenanceRow[]>([]);
-  const [loaded, setLoaded] = useState(false);
+  const isAdmin = useIsAdmin();
+  const { rows, loaded } = useMaintenance();
+  const block = loaded ? blockingRow(rows, pathname, isAdmin) : null;
 
+  // Avisa quando a área volta enquanto a pessoa está na tela de manutenção.
+  const prev = useRef<{ path: string; blocked: boolean }>({ path: pathname, blocked: false });
+  const blocked = !!block && !block.adminBypass;
   useEffect(() => {
-    let alive = true;
-    const load = async () => {
-      const { data, error } = await supabase
-        .from("app_area_maintenance")
-        .select("area_key, enabled, message, expected_return_at");
-      if (!alive) return;
-      if (!error) setRows((data ?? []) as MaintenanceRow[]);
-      setLoaded(true);
-    };
-    void load();
-    const channel = supabase
-      .channel("app-area-maintenance")
-      .on("postgres_changes", { event: "*", schema: "public", table: "app_area_maintenance" }, () => { void load(); })
-      .subscribe();
-    return () => {
-      alive = false;
-      void supabase.removeChannel(channel);
-    };
-  }, []);
+    if (prev.current.path === pathname && prev.current.blocked && !blocked) {
+      toast.success("Voltou! A área já está disponível.");
+    }
+    prev.current = { path: pathname, blocked };
+  }, [pathname, blocked]);
 
-  const area = ROUTE_AREAS.find((item) => pathname === item.prefix || pathname.startsWith(item.prefix + "/"))?.area;
-  const maintenance = useMemo(() => rows.find((row) => row.area_key === area && row.enabled), [rows, area]);
+  if (!block) return <>{children}</>;
 
-  if (!area || !loaded || !maintenance) return <>{children}</>;
-
-  const expected = maintenance.expected_return_at
-    ? new Date(maintenance.expected_return_at)
-    : null;
-  const expectedLabel = expected && !Number.isNaN(expected.getTime())
-    ? new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeStyle: "short" }).format(expected)
-    : null;
-
-  return (
-    <main className="relative flex min-h-[calc(100dvh-72px)] items-center justify-center overflow-hidden px-5 py-12">
-      <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[420px] w-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary/[0.07] blur-[100px]" />
-      <section className="relative w-full max-w-md rounded-[28px] border border-white/[0.09] bg-gradient-to-b from-white/[0.055] to-white/[0.02] px-7 py-10 text-center shadow-[0_30px_80px_-40px_rgba(0,0,0,0.8)] sm:px-10">
-        <div className="mx-auto grid h-16 w-16 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary shadow-[0_12px_40px_-18px_hsl(var(--primary)/0.6)]">
-          <Wrench className="h-7 w-7" strokeWidth={1.7} />
+  if (block.adminBypass) {
+    return (
+      <>
+        <div className="pointer-events-none sticky top-0 z-30 mx-auto flex max-w-3xl items-center justify-center px-4 pt-2">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-400/15 px-3 py-1.5 text-[12px] font-medium text-amber-200 backdrop-blur">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            {areaLabel(block.row.area_key)} em manutenção para os usuários · você entra como Admin
+          </span>
         </div>
-        <p className="mt-6 text-[10px] font-bold uppercase tracking-[0.24em] text-primary/80">Manutenção temporária</p>
-        <h1 className="mt-3 text-balance text-2xl font-semibold tracking-tight text-foreground">Estamos trabalhando nisso!</h1>
-        <p className="mx-auto mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">{maintenance.message}</p>
-        {expectedLabel && (
-          <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.035] px-3 py-2 text-xs text-muted-foreground">
-            <Clock3 className="h-3.5 w-3.5" /> Previsão de retorno: {expectedLabel}
-          </div>
-        )}
-        <div className="mt-8 border-t border-white/[0.07] pt-5">
-          <p className="text-xs text-muted-foreground">Agradecemos sua compreensão. Esta área estará disponível novamente assim que a manutenção for concluída.</p>
-          <Link to="/" className="mt-6 inline-flex items-center justify-center rounded-full border border-white/[0.1] bg-white/[0.045] px-5 py-2.5 text-xs font-semibold text-foreground transition hover:bg-white/[0.08]">Voltar ao início</Link>
-        </div>
-      </section>
-    </main>
-  );
+        {children}
+      </>
+    );
+  }
+
+  return <MaintenanceScreen areaKey={block.row.area_key} message={block.row.message} expectedReturnAt={block.row.expected_return_at} />;
 }

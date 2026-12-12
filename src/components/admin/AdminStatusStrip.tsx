@@ -2,6 +2,7 @@
 // Cada cartão abre o painel correspondente. O cartão de saúde avisa quando
 // falta no banco alguma tabela que o código já usa (migration não aplicada).
 import { useEffect, useState } from "react";
+import { areaLabel, isActive as isMaintActive } from "@/lib/maintenance";
 import { AlertTriangle, CheckCircle2, GraduationCap, Loader2, Package, Wrench, Zap } from "lucide-react";
 import { useServerFn } from "@tanstack/react-start";
 
@@ -43,7 +44,7 @@ export function AdminStatusStrip({ onOpen }: { onOpen: (key: StatusPanelLink) =>
 
   useEffect(() => {
     fetchMaintenance()
-      .then((rows) => setBlocked(rows.filter((r) => r.enabled).map((r) => r.area_key)))
+      .then((rows) => setBlocked(rows.filter((r) => isMaintActive(r)).map((r) => areaLabel(r.area_key))))
       .catch(() => setBlocked("erro"));
     supabase
       .from("shop_items")
