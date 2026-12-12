@@ -177,7 +177,7 @@ function DailyChallengesPage() {
 
       <div className="lg:grid lg:grid-cols-[1fr_300px] lg:gap-4">
         {/* ===================== DESTAQUE (splash) ===================== */}
-        <section className="relative flex min-h-[560px] flex-col overflow-hidden lg:min-h-[620px] lg:border" style={{ borderColor: LINE_SOFT }}>
+        <section className="relative flex min-h-[560px] flex-col overflow-clip lg:min-h-[620px] lg:border" style={{ borderColor: LINE_SOFT }}>
           <div
             className="absolute inset-0"
             style={{
@@ -192,8 +192,8 @@ function DailyChallengesPage() {
               src={heroArt}
               alt=""
               aria-hidden="true"
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-[68%_center]"
-              style={{ animation: "dq-in .45s ease-out" }}
+              className="pointer-events-none absolute -right-[90px] top-0 h-[400px] w-auto max-w-none lg:inset-0 lg:right-0 lg:h-full lg:w-full lg:object-cover lg:object-[68%_center]"
+              style={{ animation: "dq-in .45s ease-out", maskImage: "linear-gradient(180deg, #000 70%, transparent)", WebkitMaskImage: "linear-gradient(180deg, #000 70%, transparent)" }}
             />
           ) : (
           <img
