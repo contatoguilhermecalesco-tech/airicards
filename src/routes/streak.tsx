@@ -20,6 +20,7 @@ import airiStreakPerdida from "@/assets/airi-emotes/airi-streak-perdida-cut.png"
 import airiCorreStreak from "@/assets/airi-emotes/airi-corre-streak-cut.png";
 import airiMeiaNoite from "@/assets/airi-emotes/airi-meia-noite-cut.png";
 import { resolveAiriMood, type AiriMood } from "@/lib/airi-streak-mood";
+import { FROZEN_TIER, StreakBigFlame, flameTierFor, nextFlameTier } from "@/components/StreakBigFlame";
 
 export const Route = createFileRoute("/streak")({
   component: StreakPage,
@@ -150,50 +151,73 @@ function StreakPage() {
   const monthLabels = calendarDays.filter((day, index) => day.date.getDate() === 1 || index === 0);
   const achievedDays = Math.max(streak.longest, streak.current);
   const nextReward = MILESTONES.find((milestone) => milestone.days > achievedDays);
+  const moodKey = resolveAiriMood({ studiedToday, current: streak.current, hour: new Date().getHours() });
+  const frozen = moodKey === "lost";
+  const dim = !studiedToday && streak.current > 0;
+  const tier = flameTierFor(streak.current);
+  const flameView = frozen ? FROZEN_TIER : tier;
+  const nextTier = nextFlameTier(streak.current);
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-5xl px-4 pb-28 pt-7 sm:px-6 sm:pt-10">
-      <header className="mb-10">
-        <Link to="/" className="mb-8 inline-flex items-center gap-2 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground">
-          <ArrowLeft className="h-4 w-4" /> Voltar
-        </Link>
-        <div className="flex flex-col justify-between gap-8 border-b border-white/10 pb-8 sm:flex-row sm:items-end">
-          <div className="max-w-2xl">
-            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[0.24em] text-orange-300/80">AIRI / sua jornada</p>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">Central de Streak</h1>
-            <p className="mt-3 max-w-xl text-sm leading-relaxed text-muted-foreground">
-              Consistência não acontece de uma vez. Ela é construída em cada dia que você escolhe continuar.
-            </p>
+    <main className="home-page mx-auto min-h-screen w-full max-w-5xl pb-28 sm:px-6 sm:pt-6">
+      {/* ===================== CHAMA ===================== */}
+      <header className="relative overflow-hidden px-4 pb-8 pt-4 sm:rounded-3xl">
+        <div
+          className="pointer-events-none absolute inset-0"
+          style={{ background: `radial-gradient(70% 55% at 50% 38%, ${flameView.glow}, transparent 70%), linear-gradient(180deg, color-mix(in oklab, ${flameView.outer} 10%, transparent), transparent 70%)` }}
+        />
+        <nav className="relative flex items-center justify-between">
+          <Link to="/" className="inline-flex h-10 items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3.5 text-sm text-white/80 transition hover:bg-white/[0.08] hover:text-white">
+            <ArrowLeft className="h-4 w-4" /> Voltar
+          </Link>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/50">Central de Streak</p>
+        </nav>
+
+        <div className="relative mt-2 flex flex-col items-center text-center">
+          <div className="relative">
+            <StreakBigFlame tier={tier} frozen={frozen} dim={dim} size={210} />
+            {/* Airi ao lado da chama */}
+            <img
+              src={airiMood.img}
+              alt="Airi"
+              className="absolute -left-20 bottom-2 h-28 w-28 object-contain drop-shadow-[0_10px_20px_rgba(0,0,0,0.5)] sm:-left-28 sm:h-36 sm:w-36"
+              loading="lazy"
+            />
           </div>
-          <div className="flex items-center gap-4 sm:pb-1">
-            <Flame className="h-11 w-11 shrink-0 text-orange-300" fill="currentColor" fillOpacity={0.16} strokeWidth={1.5} />
-            <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-orange-200/70">Sequência atual</p>
-              <p className="mt-0.5 text-5xl font-semibold leading-none tracking-tight tabular-nums">{streak.current}<span className="ml-2 text-sm font-medium tracking-normal text-muted-foreground">dias</span></p>
-            </div>
+
+          <p className="-mt-6 text-[76px] font-bold leading-none tabular-nums text-white" style={{ textShadow: `0 0 32px ${flameView.glow}` }}>
+            {streak.current}
+          </p>
+          <p className="mt-1 text-[14px] text-white/60">{streak.current === 1 ? "dia de sequência" : "dias de sequência"}</p>
+
+          <span
+            className="mt-4 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-semibold"
+            style={{ color: flameView.text, background: `color-mix(in oklab, ${flameView.outer} 22%, transparent)` }}
+          >
+            <Flame className="h-3.5 w-3.5" fill="currentColor" fillOpacity={0.3} /> {flameView.name}
+          </span>
+          {!frozen && nextTier && (
+            <p className="mt-2 text-[12.5px] text-white/50">
+              <span className="font-semibold text-white/80">{nextTier.from - streak.current} {nextTier.from - streak.current === 1 ? "dia" : "dias"}</span> para virar{" "}
+              <span className="font-semibold" style={{ color: nextTier.text }}>{nextTier.name}</span>
+            </p>
+          )}
+
+          <div className="mt-6 max-w-sm">
+            <p className={`text-[15px] font-semibold ${airiMood.tone}`}>{airiMood.title}</p>
+            <p className="mt-1 text-[13.5px] leading-relaxed text-white/60">{airiMood.detail}</p>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-b border-white/10 py-6 sm:grid-cols-4 sm:gap-0">
+
+        <div className="relative mt-8 grid grid-cols-2 gap-x-6 gap-y-5 border-t border-white/10 pt-6 sm:grid-cols-4 sm:gap-0">
           <Metric label="Maior sequência" value={streak.longest} suffix="dias" />
           <Metric label="Dias estudados" value={studiedLast30} suffix="últimos 30 dias" />
           <Metric label="Dias sem estudo" value={missedLast30} suffix="últimos 30 dias" />
           <Metric label="Consistência" value={consistency} suffix="% nos últimos 30 dias" />
         </div>
-
-        <div className="mt-6 flex items-center gap-4 rounded-2xl border border-white/10 bg-white/[0.03] p-4 sm:gap-5 sm:p-5">
-          <img
-            src={airiMood.img}
-            alt="Airi"
-            className="h-32 w-32 shrink-0 object-contain drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] sm:h-40 sm:w-40"
-            loading="lazy"
-          />
-          <div className="min-w-0">
-            <p className={`text-[10px] font-semibold uppercase tracking-[0.2em] ${airiMood.tone}`}>Airi diz</p>
-            <p className="mt-1 text-base font-semibold tracking-tight sm:text-lg">{airiMood.title}</p>
-            <p className="mt-1 text-xs leading-relaxed text-muted-foreground sm:text-sm">{airiMood.detail}</p>
-          </div>
-        </div>
       </header>
+
+      <div className="px-4 sm:px-0">
 
       <section className="grid gap-8 border-b border-white/10 pb-9 lg:grid-cols-[1.15fr_.85fr] lg:gap-14">
         <div>
@@ -203,7 +227,7 @@ function StreakPage() {
             <p className="text-xs text-muted-foreground"><span className="font-semibold text-orange-200">{Math.max(0, nextMilestone - streak.current)} dias</span> restantes</p>
           </div>
           <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/[0.09]">
-            <div className="h-full rounded-full bg-gradient-to-r from-orange-400 to-amber-200 transition-all" style={{ width: `${milestoneProgress}%` }} />
+            <div className="h-full rounded-full transition-all" style={{ width: `${milestoneProgress}%`, background: `linear-gradient(90deg, ${flameView.outer}, ${flameView.core})` }} />
           </div>
           <p className="mt-2 text-right text-[10px] text-muted-foreground">{milestoneProgress}% do caminho</p>
         </div>
@@ -303,6 +327,7 @@ function StreakPage() {
           <div><h3 className="text-sm font-semibold">Sua maior conquista</h3><p className="mt-1 text-xs leading-relaxed text-muted-foreground">{streak.longest > 0 ? `Sua maior sequência foi de ${streak.longest} dias. Continue superando seus próprios recordes!` : "Seu primeiro dia de estudo dará início à sua jornada de streak."}</p></div>
         </div>
       </section>
+      </div>
     </main>
   );
 }
