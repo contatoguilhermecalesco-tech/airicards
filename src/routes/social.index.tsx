@@ -307,8 +307,7 @@ function SalaHero({
             src={src}
             alt=""
             aria-hidden
-            className={`pointer-events-none absolute -right-[70px] top-0 h-full w-auto max-w-none transition-opacity duration-1000 sm:right-0 ${i === artIndex ? "opacity-100" : "opacity-0"}`}
-            style={{ maskImage: "linear-gradient(90deg, transparent 0%, rgba(0,0,0,.35) 30%, #000 55%)" }}
+            className={`sala-art pointer-events-none absolute right-0 top-0 h-[80%] w-auto max-w-none transition-opacity duration-1000 sm:h-full ${i === artIndex ? "opacity-100" : "opacity-0"}`}
           />
         ))
       ) : (
