@@ -28,6 +28,7 @@ import { Route as ReviewRouteImport } from './routes/review'
 import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as ShopRouteImport } from './routes/shop'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
+import { Route as SobreRouteImport } from './routes/sobre'
 import { Route as SocialRouteImport } from './routes/social'
 import { Route as StreakRouteImport } from './routes/streak'
 import { Route as BIdRouteImport } from './routes/b.$id'
@@ -156,6 +157,11 @@ const ShopRoute = ShopRouteImport.update({
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SobreRoute = SobreRouteImport.update({
+  id: '/sobre',
+  path: '/sobre',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SocialRoute = SocialRouteImport.update({
@@ -353,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sobre': typeof SobreRoute
   '/social': typeof SocialRouteWithChildren
   '/streak': typeof StreakRoute
   '/b/$id': typeof BIdRoute
@@ -407,6 +414,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sobre': typeof SobreRoute
   '/streak': typeof StreakRoute
   '/b/$id': typeof BIdRoute
   '/d/$id': typeof DIdRoute
@@ -458,6 +466,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/shop': typeof ShopRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
+  '/sobre': typeof SobreRoute
   '/social': typeof SocialRouteWithChildren
   '/streak': typeof StreakRoute
   '/b/$id': typeof BIdRoute
@@ -515,6 +524,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/sitemap.xml'
+    | '/sobre'
     | '/social'
     | '/streak'
     | '/b/$id'
@@ -569,6 +579,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/sitemap.xml'
+    | '/sobre'
     | '/streak'
     | '/b/$id'
     | '/d/$id'
@@ -619,6 +630,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/shop'
     | '/sitemap.xml'
+    | '/sobre'
     | '/social'
     | '/streak'
     | '/b/$id'
@@ -675,6 +687,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   ShopRoute: typeof ShopRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  SobreRoute: typeof SobreRoute
   SocialRoute: typeof SocialRouteWithChildren
   StreakRoute: typeof StreakRoute
   BIdRoute: typeof BIdRoute
@@ -832,6 +845,13 @@ declare module '@tanstack/react-router' {
       path: '/sitemap.xml'
       fullPath: '/sitemap.xml'
       preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sobre': {
+      id: '/sobre'
+      path: '/sobre'
+      fullPath: '/sobre'
+      preLoaderRoute: typeof SobreRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/social': {
@@ -1176,6 +1196,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   ShopRoute: ShopRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  SobreRoute: SobreRoute,
   SocialRoute: SocialRouteWithChildren,
   StreakRoute: StreakRoute,
   BIdRoute: BIdRoute,
