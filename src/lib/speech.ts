@@ -1,11 +1,19 @@
 // Wrappers para Web Speech API (funciona nativamente no Safari iOS e Chrome).
 // TTS via SpeechSynthesis, STT via SpeechRecognition.
+import { getUserPrefs } from "@/lib/user-prefs";
 
 export function isBrowser() {
   return typeof window !== "undefined";
 }
 
 // ---------- TTS ----------
+
+
+/** Vozes em inglês disponíveis neste aparelho (para a tela de Configurações). */
+export function englishVoices(): SpeechSynthesisVoice[] {
+  if (!isBrowser() || !("speechSynthesis" in window)) return [];
+  return window.speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith("en"));
+}
 
 export function speak(
   text: string,
@@ -15,15 +23,20 @@ export function speak(
   window.speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = opts?.lang ?? "en-US";
-  u.rate = opts?.rate ?? 1;
+  // Velocidade escolhida em Configurações multiplica a de cada tela.
+  const study = getUserPrefs().study;
+  u.rate = Math.min(2, Math.max(0.5, (opts?.rate ?? 1) * (study.speechRate || 1)));
   u.pitch = 1;
   if (opts?.onEnd) u.onend = opts.onEnd;
   if (opts?.onStart) u.onstart = opts.onStart;
   // pick a good en-US voice if available
   const voices = window.speechSynthesis.getVoices();
-  const preferred = voices.find(
-    (v) => v.lang.startsWith("en") && /Samantha|Ava|Aaron|Google US English|Zira|Karen/i.test(v.name),
-  );
+  const chosen = study.voiceURI ? voices.find((v) => v.voiceURI === study.voiceURI) : undefined;
+  const preferred =
+    chosen ??
+    voices.find(
+      (v) => v.lang.startsWith("en") && /Samantha|Ava|Aaron|Google US English|Zira|Karen/i.test(v.name),
+    );
   if (preferred) u.voice = preferred;
   window.speechSynthesis.speak(u);
 }

@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useUserPrefs } from "@/lib/user-prefs";
 import { useEffect, useMemo, useState } from "react";
 import {
   Bell,
@@ -19,6 +20,7 @@ import {
   initNotifications,
   markAllAsRead,
   useNotifications,
+  isDuelNotification,
   type Notification,
 } from "@/lib/notifications-store";
 import { useCurrentProfile } from "@/lib/profile";
@@ -132,7 +134,13 @@ function SummaryCard({
 function NotificationsPage() {
   const forgeOn = useForgeEnabled();
   const profile = useCurrentProfile();
-  const { notifications, tags, readIds } = useNotifications();
+  const { notifications: allNotifications, tags, readIds } = useNotifications();
+  const duelAlerts = useUserPrefs().alerts.duels;
+  // Configurações → Avisos: "Duelos" desligado esconde os avisos de duelo.
+  const notifications = useMemo(
+    () => (duelAlerts ? allNotifications : allNotifications.filter((n) => !isDuelNotification(n))),
+    [allNotifications, duelAlerts],
+  );
   const prefs = useNotificationPrefs();
   const quiet = isQuietNow(prefs);
   const [tab, setTab] = useState<Tab>("all");

@@ -4,6 +4,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { PROFILES, getCurrentProfile, subscribeProfile } from "@/lib/profile";
 import type { ProfileId } from "@/lib/social-store";
+import { getPrefsOf } from "@/lib/user-prefs";
 
 export type Poke = {
   id: string;
@@ -17,6 +18,12 @@ export type Poke = {
 export const POKE_COOLDOWN_MS = 30_000;
 /** Cutucada especial "bora estudar" (aba Social): 1 por dia para cada pessoa. */
 export const STUDY_CALL_EMOJI = "📚";
+
+/** A pessoa aceita receber essa cutucada? (Configurações → Privacidade da turma) */
+export function acceptsPoke(to: string, emoji = "👆"): boolean {
+  const privacy = getPrefsOf(to).privacy;
+  return emoji === STUDY_CALL_EMOJI ? privacy.acceptStudyCalls : privacy.acceptPokes;
+}
 
 function mapPoke(row: any): Poke {
   return {
@@ -101,7 +108,8 @@ export async function sendPoke(
   from: ProfileId,
   to: ProfileId,
   emoji = "👆",
-): Promise<{ ok: boolean; error?: "cooldown" | "unknown" }> {
+): Promise<{ ok: boolean; error?: "cooldown" | "unknown" | "blocked" }> {
+  if (!acceptsPoke(to, emoji)) return { ok: false, error: "blocked" };
   if (pokeCooldownLeft() > 0) return { ok: false, error: "cooldown" };
   lastSentAt = Date.now();
   const { error } = await (supabase as any)
@@ -119,7 +127,7 @@ export async function sendPoke(
       title: `${fromName} te chamou pra estudar 💜`,
       body: "Uma revisão rapidinha e a chama da turma acende.",
       url: "/review",
-      kind: "poke_push",
+      kind: "study_call_push",
     });
   } else {
     notifyPhones({ to: [to], title: `${fromName} te cutucou! ${emoji}`, body: "Abre o airi pra revidar.", url: "/", kind: "poke_push" });

@@ -6,6 +6,7 @@ import pokeFlying from "@/assets/airi-emotes/airi-poke-flying.png";
 import { profileMeta, type ProfileId } from "@/lib/social-store";
 import { STUDY_CALL_EMOJI, markPokeSeen, sendPoke, useIncomingPoke, usePokesSync } from "@/lib/pokes";
 import { useRouter } from "@tanstack/react-router";
+import { useUserPrefs } from "@/lib/user-prefs";
 import airiStudyCall from "@/assets/airi-emotes/airi-corre-streak-cut.png";
 import { isQuietNow, getPrefs } from "@/lib/notification-prefs";
 import { playChime, vibratePulse } from "@/lib/notification-sound";
@@ -43,6 +44,12 @@ export function PokeOverlay() {
   const router = useRouter();
   const [visible, setVisible] = useState(false);
   const isStudyCall = poke?.emoji === STUDY_CALL_EMOJI;
+  const alerts = useUserPrefs().alerts;
+  const muted = poke ? (isStudyCall ? !alerts.studyCall : !alerts.poke) : false;
+  // Avisos desligados em Configurações: marca como visto sem abrir a janela.
+  useEffect(() => {
+    if (poke && muted) void markPokeSeen(poke.id);
+  }, [poke?.id, muted]);
 
   const variant = useMemo(() => {
     if (!poke) return POKE_VARIANTS[0];
@@ -52,7 +59,7 @@ export function PokeOverlay() {
   }, [poke?.id]);
 
   useEffect(() => {
-    if (!poke) {
+    if (!poke || muted) {
       setVisible(false);
       return;
     }
@@ -64,7 +71,7 @@ export function PokeOverlay() {
     }
   }, [poke?.id]);
 
-  if (!poke) return null;
+  if (!poke || muted) return null;
   const from = profileMeta(poke.fromProfile);
 
   const close = () => {
@@ -81,6 +88,7 @@ export function PokeOverlay() {
     const res = await sendPoke(poke.toProfile as ProfileId, poke.fromProfile as ProfileId);
     if (res.ok) toast.success(`Cutucada devolvida para ${from.name}!`);
     else if (res.error === "cooldown") toast("Calma! Espere alguns segundos para cutucar de novo.");
+    else if (res.error === "blocked") toast(`${from.name} não está recebendo cutucadas agora.`);
     else toast.error("Não deu para cutucar agora.");
     close();
   };

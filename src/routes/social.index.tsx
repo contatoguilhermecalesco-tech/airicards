@@ -30,6 +30,7 @@ import { StreakBigFlame, flameTierFor } from "@/components/StreakBigFlame";
 import { Button } from "@/components/ui/button";
 import { useCurrentProfile } from "@/lib/profile";
 import { formatPresence } from "@/lib/presence";
+import { usePrefsOf } from "@/lib/user-prefs";
 import { STUDY_CALL_EMOJI, sendPoke, usePokesSync, useStudyCallSentToday } from "@/lib/pokes";
 import {
   reviewedToday,
@@ -426,8 +427,12 @@ function TurmaRow({ id, meId }: { id: ProfileId; meId: ProfileId }) {
   const isMe = id === meId;
   const studied = studiedOn(stats, new Date());
   const reviews = reviewedToday(stats);
-  const presence = formatPresence(stats?.updatedAt);
+  const presence = formatPresence(stats?.updatedAt, id);
   const streak = stats?.streak?.current ?? 0;
+  const theirPrefs = usePrefsOf(id);
+  const goal = theirPrefs.study.dailyGoal;
+  const goalDone = reviews >= goal;
+  const acceptsCalls = theirPrefs.privacy.acceptStudyCalls;
   const called = useStudyCallSentToday(meId, id);
   const [sending, setSending] = useState(false);
 
@@ -438,6 +443,7 @@ function TurmaRow({ id, meId }: { id: ProfileId; meId: ProfileId }) {
       const res = await sendPoke(meId, id, STUDY_CALL_EMOJI);
       if (res.ok) toast.success(`${p.name} foi chamado pra estudar 💜`);
       else if (res.error === "cooldown") toast("Calma! Espere alguns segundos para chamar de novo.");
+      else if (res.error === "blocked") toast(`${p.name} não está recebendo chamados agora.`);
       else toast.error("Não deu para chamar agora.");
     } finally {
       setSending(false);
@@ -472,7 +478,7 @@ function TurmaRow({ id, meId }: { id: ProfileId; meId: ProfileId }) {
         </p>
         <p className={`truncate text-[11.5px] ${studied ? "text-[#fdba74]" : "text-[#a78bfa]/75"}`}>
           {studied
-            ? `✓ Estudou hoje${reviews ? ` · ${reviews} ${reviews === 1 ? "revisão" : "revisões"}` : ""}`
+            ? `✓ Estudou hoje · ${reviews}/${goal} revisões${goalDone ? " · meta batida" : ""}`
             : "Ainda não estudou hoje"}
         </p>
         <p className={`truncate text-[10.5px] ${presence.online ? "text-emerald-300" : "text-zinc-400"}`}>
@@ -486,7 +492,7 @@ function TurmaRow({ id, meId }: { id: ProfileId; meId: ProfileId }) {
         >
           <Flame className="h-3.5 w-3.5" /> {streak}
         </span>
-        {!isMe && !studied ? (
+        {!isMe && !studied && acceptsCalls ? (
           <button
             type="button"
             onClick={callToStudy}

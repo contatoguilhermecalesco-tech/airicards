@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState, useEffect, useRef } from "react";
+import { getUserPrefs } from "@/lib/user-prefs";
 import { X, Check, Swords, Trophy, Skull, Flame, Focus, Minimize2, Keyboard, CornerDownLeft, HelpCircle, Sparkles, Zap, GraduationCap, Heart, Lightbulb } from "lucide-react";
 import {
   useStore,
@@ -199,10 +200,15 @@ function Review() {
       : isEnemyRun
         ? getEnemyCards(deckId).filter((c) => !isDefeated(c))
         : getDueCards(deckId, Date.now());
-    const ordered = [...source].sort(
+    const sorted = [...source].sort(
       (a, b) =>
         difficultyScore(b) - difficultyScore(a) + (Math.random() - 0.5) * 0.6,
     );
+    // Configurações → Estudo: tamanho máximo da sessão (0 = todas as pendentes).
+    // Vale só para a revisão normal; foco em cartas e caça às inimigas seguem completas.
+    const limit = getUserPrefs().study.sessionSize;
+    const ordered =
+      limit > 0 && !focusedIds?.length && !isEnemyRun ? sorted.slice(0, limit) : sorted;
     setQueue(ordered.map((c) => c.id));
     setSessionCount(ordered.length);
     setIndex(0);

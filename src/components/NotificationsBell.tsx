@@ -1,4 +1,5 @@
 import { setIconBadge } from "@/lib/push";
+import { useUserPrefs } from "@/lib/user-prefs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell,
@@ -17,6 +18,7 @@ import {
   markAllAsRead,
   markAsRead,
   useNotifications,
+  isDuelNotification,
   type Notification,
 } from "@/lib/notifications-store";
 import { subscribeProfile } from "@/lib/profile";
@@ -32,7 +34,13 @@ function isSocial(n: Notification) {
 export function NotificationsBell() {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
-  const { notifications, tags, readIds } = useNotifications();
+  const { notifications: allNotifications, tags, readIds } = useNotifications();
+  const duelAlerts = useUserPrefs().alerts.duels;
+  // Configurações → Avisos: "Duelos" desligado esconde os avisos de duelo.
+  const notifications = useMemo(
+    () => (duelAlerts ? allNotifications : allNotifications.filter((n) => !isDuelNotification(n))),
+    [allNotifications, duelAlerts],
+  );
   const prefs = useNotificationPrefs();
   // Baixa o som de notificação cedo, para a primeira tocar sem atraso.
   useEffect(() => {

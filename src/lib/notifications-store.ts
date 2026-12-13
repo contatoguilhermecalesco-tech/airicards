@@ -26,6 +26,11 @@ export type Notification = {
   created_at: string;
 };
 
+/** Aviso de duelo (para o liga/desliga "Duelos" nas Configurações). */
+export function isDuelNotification(n: Pick<Notification, "icon" | "action_route">): boolean {
+  return n.icon === "swords" || (n.action_route ?? "").startsWith("/duel");
+}
+
 let tags: NotificationTag[] = [];
 let notifications: Notification[] = [];
 let readIds = new Set<string>();

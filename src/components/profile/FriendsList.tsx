@@ -73,7 +73,7 @@ function FriendRow({ friend }: { friend: Profile }) {
     };
   }, [giftStep, bundles]);
   const { snapshot, loading } = useProfileSnapshot(friend.id);
-  const presence = formatPresence(snapshot?.lastSeenAt);
+  const presence = formatPresence(snapshot?.lastSeenAt, friend.id);
   const streakDays = snapshot?.streak?.current ?? 0;
   const showcase = useShowcaseStats(friend.id);
   const equipped = snapshot?.wallet.equipped ?? {};

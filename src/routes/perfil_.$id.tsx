@@ -184,7 +184,7 @@ function PerfilViewer() {
   const bio = snapshot?.wallet.bio?.trim();
   const playerCard = playerCardByKey(equipped.player_card);
   const accent = playerCard?.accent ?? PROFILE_ACCENT;
-  const presence = formatPresence(snapshot?.lastSeenAt);
+  const presence = formatPresence(snapshot?.lastSeenAt, id);
   const badges: BadgeEntry[] = [
     ...(rank ? [{ key: "rank", title: rankLabel0(), node: <RankEmblem tier={rank.tier} division={rank.division} size={22} /> }] : []),
     ...(streak?.current

@@ -4,6 +4,7 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useCurrentProfile } from "@/lib/profile";
 import { getPrefs, isQuietNow } from "@/lib/notification-prefs";
+import { useUserPrefs } from "@/lib/user-prefs";
 import {
   usePendingGifts,
   profileMeta,
@@ -107,7 +108,9 @@ export function GiftReceivedOverlay() {
   // Enquanto houver presente pendente e o usuário não estiver na aba Social,
   // mostra o card do presente mais recente. Ao aceitar/dispensar em /social,
   // `pending` fica vazio e o toast some sozinho.
-  const current: CardGift | null = pending[0] ?? null;
+  // Configurações → Avisos: "Presentes" desligado não mostra o aviso (o presente segue na aba Social).
+  const giftAlerts = useUserPrefs().alerts.gifts;
+  const current: CardGift | null = giftAlerts ? (pending[0] ?? null) : null;
   const onSocial = pathname?.startsWith("/social") ?? false;
 
   // Toca o chime em loop enquanto houver presente pendente e o usuário

@@ -149,7 +149,7 @@ export async function sendPushNow(input: { to: ProfileId[]; title: string; body?
 }
 
 /** Fire-and-forget phone notification. Never throws. */
-export function notifyPhones(input: { to: ProfileId[]; title: string; body?: string; url?: string; kind?: "poke_push" | "player_gift_push" }) {
+export function notifyPhones(input: { to: ProfileId[]; title: string; body?: string; url?: string; kind?: "poke_push" | "study_call_push" | "player_gift_push" }) {
   void sendPush({ data: fitPush({ body: "", url: "/", ...input }) }).catch((e) => console.warn("push", e));
 }
 

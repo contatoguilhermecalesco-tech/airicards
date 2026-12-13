@@ -3,6 +3,7 @@
 // quem criou e o rival escolhido; o "rival" selecionado vale para duelo,
 // carta secreta, aposta, presentes e cutucadas.
 import { useEffect, useMemo, useSyncExternalStore } from "react";
+import { getPrefsOf } from "@/lib/user-prefs";
 import { supabase } from "@/integrations/supabase/client";
 import { PROFILES, getCurrentProfile, subscribeProfile } from "@/lib/profile";
 import { trackDuelWin } from "@/lib/daily-challenges";
@@ -927,6 +928,8 @@ export async function emitActivity(
   kind: ActivityKind,
   payload: Record<string, unknown> = {},
 ): Promise<void> {
+  // Configurações → Privacidade: "Mostrar minhas conquistas no diário" desligado.
+  if (!getPrefsOf(profileId).privacy.showInFeed) return;
   const key = `${profileId}:${kind}:${JSON.stringify(payload)}`;
   const now = Date.now();
   if (lastEmit && lastEmit.key === key && now - lastEmit.at < 4000) return;

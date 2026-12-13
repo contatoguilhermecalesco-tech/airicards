@@ -66,7 +66,7 @@ export function PresenceCard() {
   const otherId = useRival(me?.id) ?? undefined;
   const events = useActivityFeed(otherId, 4);
   const { snapshot } = useProfileSnapshot(otherId);
-  const presence = formatPresence(snapshot?.lastSeenAt);
+  const presence = formatPresence(snapshot?.lastSeenAt, otherId);
 
   if (!me) return null;
   const other = profileMeta(otherId!);

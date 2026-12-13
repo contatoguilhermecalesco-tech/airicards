@@ -4,6 +4,7 @@
 // não precisamos de coluna nova.
 import { supabase } from "@/integrations/supabase/client";
 import { subscribeProfile, getCurrentProfile } from "@/lib/profile";
+import { getPrefsOf } from "@/lib/user-prefs";
 
 const HEARTBEAT_MS = 60_000;
 let timer: ReturnType<typeof setInterval> | null = null;
@@ -51,10 +52,17 @@ if (typeof window !== "undefined") {
   window.addEventListener("focus", () => void ping());
 }
 
-export function formatPresence(iso: string | null | undefined): {
+export function formatPresence(
+  iso: string | null | undefined,
+  /** Dono do status: se ele escondeu o "online" nas Configurações, os outros não veem. */
+  profileId?: string | null,
+): {
   online: boolean;
   label: string;
 } {
+  if (profileId && profileId !== getCurrentProfile()?.id && !getPrefsOf(profileId).privacy.showOnline) {
+    return { online: false, label: "status oculto" };
+  }
   if (!iso) return { online: false, label: "offline" };
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60000);

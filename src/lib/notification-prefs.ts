@@ -1,95 +1,36 @@
-// Per-profile notification preferences stored in localStorage.
-// Preferences are device-local (sound/vibration depend on device).
+// Preferências de notificação (som, vibração, essenciais, modo silencioso).
+// Agora fazem parte das preferências da conta (`user-prefs`), sincronizadas
+// entre aparelhos. Esta API continua igual para quem já usava.
 import { useSyncExternalStore } from "react";
-import { getCurrentProfile, subscribeProfile } from "@/lib/profile";
+import {
+  DEFAULT_NOTIFICATION_PREFS,
+  getUserPrefs,
+  setUserPrefs,
+  subscribeUserPrefs,
+  type NotificationPrefs,
+} from "@/lib/user-prefs";
 
-export type NotificationPrefs = {
-  sound: boolean;
-  vibration: boolean;
-  essentialOnly: boolean;
-  quietHoursEnabled: boolean;
-  quietStart: string; // "HH:MM"
-  quietEnd: string;   // "HH:MM"
-};
-
-export const DEFAULT_PREFS: NotificationPrefs = {
-  sound: true,
-  vibration: true,
-  essentialOnly: false,
-  quietHoursEnabled: false,
-  quietStart: "22:00",
-  quietEnd: "07:00",
-};
-
-const listeners = new Set<() => void>();
-function emit() {
-  listeners.forEach((l) => l());
-}
-
-function isBrowser() {
-  return typeof window !== "undefined";
-}
-
-function key(profileId: string) {
-  return `airi.notifprefs.${profileId}.v1`;
-}
-
-let cachedProfile: string | null = null;
-let cachedPrefs: NotificationPrefs = DEFAULT_PREFS;
-
-function load(profileId: string): NotificationPrefs {
-  if (!isBrowser()) return DEFAULT_PREFS;
-  try {
-    const raw = localStorage.getItem(key(profileId));
-    if (!raw) return DEFAULT_PREFS;
-    return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<NotificationPrefs>) };
-  } catch {
-    return DEFAULT_PREFS;
-  }
-}
-
-function refresh() {
-  const p = getCurrentProfile();
-  cachedProfile = p?.id ?? null;
-  cachedPrefs = cachedProfile ? load(cachedProfile) : DEFAULT_PREFS;
-  emit();
-}
-
-if (isBrowser()) {
-  refresh();
-  subscribeProfile(refresh);
-  window.addEventListener("storage", (e) => {
-    if (cachedProfile && e.key === key(cachedProfile)) refresh();
-  });
-}
+export type { NotificationPrefs };
+export const DEFAULT_PREFS: NotificationPrefs = DEFAULT_NOTIFICATION_PREFS;
 
 export function getPrefs(): NotificationPrefs {
-  return cachedPrefs;
+  return getUserPrefs().notifications;
 }
 
 export function setPrefs(patch: Partial<NotificationPrefs>) {
-  const p = getCurrentProfile();
-  if (!p || !isBrowser()) return;
-  cachedPrefs = { ...cachedPrefs, ...patch };
-  localStorage.setItem(key(p.id), JSON.stringify(cachedPrefs));
-  emit();
+  setUserPrefs({ notifications: patch });
 }
 
 export function useNotificationPrefs(): NotificationPrefs {
   return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb);
-      return () => {
-        listeners.delete(cb);
-      };
-    },
-    () => cachedPrefs,
+    subscribeUserPrefs,
+    () => getUserPrefs().notifications,
     () => DEFAULT_PREFS,
   );
 }
 
 // Returns true if current time is inside the quiet window.
-export function isQuietNow(prefs: NotificationPrefs = cachedPrefs): boolean {
+export function isQuietNow(prefs: NotificationPrefs = getPrefs()): boolean {
   if (!prefs.quietHoursEnabled) return false;
   const now = new Date();
   const cur = now.getHours() * 60 + now.getMinutes();
