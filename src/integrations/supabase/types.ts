@@ -1183,6 +1183,39 @@ export type Database = {
           },
         ]
       }
+      social_notes: {
+        Row: {
+          body: string
+          color: string
+          created_at: string
+          id: string
+          profile_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          color?: string
+          created_at?: string
+          id?: string
+          profile_id: string
+        }
+        Update: {
+          body?: string
+          color?: string
+          created_at?: string
+          id?: string
+          profile_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "social_notes_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "app_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       system_update_reads: {
         Row: {
           profile_id: string
