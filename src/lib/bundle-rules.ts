@@ -114,6 +114,10 @@ export type BundleCheck = {
   extras: number;
   chromas: number;
   upgrade: TierUpgrade | null;
+  /** O preço está dentro da faixa da raridade. */
+  priceOk: boolean;
+  /** Única pendência é o preço fora da faixa (pode salvar com confirmação). */
+  onlyPrice: boolean;
 };
 
 function missingReqs(tier: BundleTier, slots: Set<string>): string[] {
@@ -160,6 +164,8 @@ export function checkBundle(
       extras: 0,
       chromas: 0,
       upgrade: null,
+      priceOk: false,
+      onlyPrice: false,
     };
   }
   const rule = BUNDLE_RULES[tier];
@@ -231,6 +237,8 @@ export function checkBundle(
 
   return {
     ok: problems.length === 0,
+    priceOk,
+    onlyPrice: !priceOk && problems.length === 1,
     checks,
     problems,
     offenders,

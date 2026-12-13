@@ -251,7 +251,8 @@ export function BundleBuilderSection() {
     if (present.length < ids.length) issues.push(`${ids.length - present.length} item(ns) apagado(s)`);
     if (value > 0 && b.price >= value) issues.push("Sem desconto");
     const tier = isBundleTier(b.payload?.rarity) ? b.payload.rarity : null;
-    if (!checkBundle(tier, present, b.price, ids.length - present.length).ok) issues.push("Fora da régua");
+    const rc = checkBundle(tier, present, b.price, ids.length - present.length);
+    if (!rc.ok) issues.push(rc.onlyPrice ? "Preço especial" : "Fora da régua");
     return { ids, value, discount, issues };
   }
 
@@ -747,6 +748,7 @@ function BundleEditor({
   const rule = tier ? BUNDLE_RULES[tier] : null;
   const missingCount = picked.filter((id) => !candidateMap.has(id)).length;
   const check: BundleCheck = checkBundle(tier, pickedItems, priceN, missingCount);
+  const [priceAsk, setPriceAsk] = useState(false);
   /** Slots que a raridade escolhida aceita e quantos já estão ocupados. */
   const filledSlots = useMemo(() => {
     const m = new Map<string, number>();
@@ -805,14 +807,24 @@ function BundleEditor({
     setPrice(String(Math.max(0, Math.round((totalValue * (100 - pct)) / 100))));
   }
 
-  async function save() {
+  async function save(priceApproved = false) {
     setErr(null);
     if (!name.trim()) {
       setErr("Dê um nome ao bundle.");
       setTab("info");
       return;
     }
-    if (!check.ok) {
+    if (priceN <= 0) {
+      setErr("Defina um preço maior que 0 ✦.");
+      setTab("price");
+      return;
+    }
+    // Preço fora da faixa da raridade: pergunta em vez de recusar.
+    if (check.onlyPrice && !priceApproved) {
+      setPriceAsk(true);
+      return;
+    }
+    if (!check.ok && !check.onlyPrice) {
       setErr(`Fora da régua — ${check.problems.join(" ")}`);
       setTab(!tier ? "info" : check.problems.every((p) => p.startsWith("Preço")) ? "price" : "items");
       return;
@@ -1344,6 +1356,12 @@ function BundleEditor({
                     <p className="text-[12px] font-semibold">
                       Faixa {rule.label}: {rule.min}–{rule.max} ✦
                     </p>
+                    {priceN > 0 && (priceN < rule.min || priceN > rule.max) ? (
+                      <p className="mt-1 text-[11px] text-amber-200/80">
+                        {priceN < rule.min ? "Abaixo da faixa" : "Acima da faixa"}: ao salvar eu pergunto se pode
+                        {priceN < rule.min ? " dar esse desconto." : " ficar com esse preço."}
+                      </p>
+                    ) : null}
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       {[rule.min, Math.round((rule.min + rule.max) / 2 / 10) * 10, rule.max].map((v) => (
                         <button
@@ -1427,7 +1445,7 @@ function BundleEditor({
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate text-[11px] text-foreground/50">
                 <span className={check.ok ? "text-emerald-300" : "text-amber-300"}>
-                  {check.ok ? "✓ Dentro da régua" : `${check.problems.length} pendência(s) da régua`}
+                  {check.ok ? "✓ Dentro da régua" : check.onlyPrice ? "Preço especial (vai pedir confirmação)" : `${check.problems.length} pendência(s) da régua`}
                 </span>
                 {" · "}
                 {picked.length} itens · {priceN} ✦
@@ -1455,6 +1473,65 @@ function BundleEditor({
           </div>
         </div>
       </div>
+      {priceAsk && rule && (
+        <div
+          className="fixed inset-0 z-[200] grid place-items-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setPriceAsk(false)}
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="bundle-price-ask-title"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-3xl border border-amber-400/30 bg-[#16131d] p-5 shadow-2xl"
+          >
+            <p id="bundle-price-ask-title" className="text-[16px] font-semibold text-foreground">
+              {priceN < rule.min ? "Dar desconto neste bundle?" : "Preço acima da faixa?"}
+            </p>
+            <p className="mt-2 text-[13px] leading-snug text-foreground/70">
+              A faixa padrão do {rule.label} é{" "}
+              <span className="font-semibold text-foreground">
+                {rule.min}–{rule.max} ✦
+              </span>
+              . Você definiu <span className="font-semibold text-amber-300">{priceN} ✦</span>
+              {priceN < rule.min
+                ? ` (${rule.min - priceN} ✦ abaixo do mínimo).`
+                : ` (${priceN - rule.max} ✦ acima do máximo).`}
+            </p>
+            {totalValue > 0 && priceN < totalValue ? (
+              <p className="mt-1.5 text-[12px] text-foreground/55">
+                Os itens separados valem {totalValue} ✦ — o jogador economiza {savingsPct}%.
+              </p>
+            ) : null}
+            <p className="mt-3 text-[13px] text-foreground/80">
+              {priceN < rule.min ? "Posso salvar com esse desconto?" : "Posso salvar com esse preço?"}
+            </p>
+            <div className="mt-4 flex flex-col gap-2 sm:flex-row-reverse">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  setPriceAsk(false);
+                  void save(true);
+                }}
+                className="h-10 flex-1 rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground"
+              >
+                {priceN < rule.min ? "Sim, dar desconto" : "Sim, salvar assim"}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPriceAsk(false);
+                  setTab("price");
+                }}
+                className="h-10 flex-1 rounded-full border border-white/10 bg-white/[0.03] px-4 text-sm font-semibold text-foreground/80 hover:bg-white/[0.08]"
+              >
+                Voltar e ajustar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {creatorOpen && (
         <CosmeticCreatorModal
           onClose={() => setCreatorOpen(false)}
