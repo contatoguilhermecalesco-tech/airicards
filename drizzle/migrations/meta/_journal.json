@@ -92,6 +92,13 @@
       "when": 1796875452488,
       "tag": "0012_restrict_notification_automations_read",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797167907619,
+      "tag": "0013_restrict_social_notes_read",
+      "breakpoints": true
     }
   ]
 }

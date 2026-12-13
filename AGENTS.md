@@ -26,3 +26,4 @@
 - Non-admin featured-slot reads enforce active state and the configured schedule in the database, not only the UI.
 - Public patch-note reads enforce the publication timestamp; keep anonymous reads for stable shared links and admin access for future entries.
 - Notification automation reads require a linked application profile or administrator; keep writes administrator-only and preserve server-side delivery checks so unlinked sessions cannot enumerate controls.
+- Social mural reads require a linked application profile in database policies; keep the mural shared between linked profiles and writes author-only so unlinked sessions cannot enumerate notes.
