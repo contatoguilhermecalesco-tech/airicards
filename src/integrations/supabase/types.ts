@@ -1307,6 +1307,33 @@ export type Database = {
           },
         ]
       }
+      user_prefs: {
+        Row: {
+          prefs: NonNullable<Json>
+          profile_id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          prefs?: NonNullable<Json>
+          profile_id: string
+          updated_at?: string
+        }
+        Update: {
+          prefs?: NonNullable<Json>
+          profile_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_prefs_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "app_profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
@@ -1367,6 +1394,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      accept_duel_with_deck: {
+        Args: {
+          p_cards: Json
+          p_deck_name: string
+          p_duel_id: string
+          p_expires_at: string
+        }
+        Returns: string
+      }
       current_profile_id: { Args: Record<PropertyKey, never>; Returns: string }
       duel_result_visible: {
         Args: { p_duel: string; p_owner: string }
