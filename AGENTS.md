@@ -27,3 +27,4 @@
 - Public patch-note reads enforce the publication timestamp; keep anonymous reads for stable shared links and admin access for future entries.
 - Notification automation reads require a linked application profile or administrator; keep writes administrator-only and preserve server-side delivery checks so unlinked sessions cannot enumerate controls.
 - Social mural reads require a linked application profile in database policies; keep the mural shared between linked profiles and writes author-only so unlinked sessions cannot enumerate notes.
+- User preference reads require a linked application profile in database policies; preserve shared reads for social privacy choices and owner-only writes so unlinked sessions cannot enumerate preferences.
