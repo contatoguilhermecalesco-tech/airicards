@@ -409,11 +409,32 @@ export function useSocialSync() {
 // ============================================================
 
 /** Duelo desta semana entre os dois perfis. */
+/** Desafio encerrado sem ninguém jogar (o rival nunca escolheu o deck, sem vencedor nem WO). */
+export function isCancelledDuel(d: Duel): boolean {
+  return d.status === "completed" && d.phase === "awaiting_deck" && !d.winner && !d.forfeitBy;
+}
+
+/** Duelo da semana da dupla. Desafio cancelado sem partida não ocupa a vaga. */
 export function useWeeklyDuel(meId: string | undefined, oppId: string | null | undefined): Duel | null {
   return useSocial((s) =>
     meId && oppId
       ? (s.duels.find(
-          (d) => !d.isFriendly && d.weekKey === currentWeekKey() && isDuelBetween(d, meId, oppId),
+          (d) =>
+            !d.isFriendly &&
+            !isCancelledDuel(d) &&
+            d.weekKey === currentWeekKey() &&
+            isDuelBetween(d, meId, oppId),
+        ) ?? null)
+      : null,
+  );
+}
+
+/** Houve um desafio desta semana cancelado sem partida? (para avisar na tela) */
+export function useCancelledWeeklyDuel(meId: string | undefined, oppId: string | null | undefined): Duel | null {
+  return useSocial((s) =>
+    meId && oppId
+      ? (s.duels.find(
+          (d) => !d.isFriendly && isCancelledDuel(d) && d.weekKey === currentWeekKey() && isDuelBetween(d, meId, oppId),
         ) ?? null)
       : null,
   );
@@ -682,7 +703,13 @@ export async function createDuelV2(
     .single();
   if (error) {
     console.error("createDuelV2", error);
-    if (error.code === "23505") return { duel: null, error: "Já existe um duelo desta semana com esse rival." };
+    if (error.code === "23505")
+      return {
+        duel: null,
+        error: opts.friendly
+          ? "Já existe um duelo desta semana com esse rival."
+          : "Já existe um duelo desta semana com esse rival. Se o anterior foi cancelado, falta aprovar a migração do duelo no Lovable.",
+      };
     if (error.code === "42703" || error.code === "PGRST204")
       return { duel: null, error: "Falta aplicar a migração do Duelo v2 no Lovable." };
     return { duel: null, error: "Não foi possível criar o duelo." };

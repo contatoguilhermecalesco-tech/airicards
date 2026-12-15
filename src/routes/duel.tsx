@@ -34,6 +34,8 @@ import { RivalPicker } from "@/components/social/RivalPicker";
 import { useStore } from "@/lib/flashcards-store";
 import {
   useWeeklyDuel,
+  useCancelledWeeklyDuel,
+  isCancelledDuel,
   useFriendlyDuel,
   useDuelById,
   setRival,
@@ -97,6 +99,7 @@ function DuelPage() {
   const cards = useStore((s) => s.cards);
   const rival = useRival(me?.id);
   const duel = useWeeklyDuel(me?.id, rival);
+  const cancelledWeekly = useCancelledWeeklyDuel(me?.id, rival);
   const friendly = useFriendlyDuel(me?.id, rival);
   const results = useDuelResults(duel?.id);
   const friendlyResults = useDuelResults(friendly?.id);
@@ -238,6 +241,11 @@ function DuelPage() {
               Ainda não há duelo esta semana
             </p>
             <p className="mt-1 text-[15px] font-medium text-foreground">Escolha o seu deck para desafiar {opp.name}</p>
+            {cancelledWeekly && (
+              <p className="mt-1.5 text-[12.5px] text-amber-300/90">
+                O desafio anterior desta semana (“{cancelledWeekly.deckName}”) foi cancelado sem partida. Este novo vale para o placar.
+              </p>
+            )}
             <p className="mt-1 text-[12.5px] text-muted-foreground">
               5 cartas saem do seu deck e 5 do deck que {opp.name} escolher. Ninguém joga só com o que já conhece.
             </p>
@@ -333,6 +341,8 @@ function DuelPage() {
                     </div>
                   ) : wo ? (
                     <span className="text-[11px] text-amber-300/90">expirado</span>
+                  ) : isCancelledDuel(d) ? (
+                    <span className="text-[11px] text-muted-foreground">cancelado</span>
                   ) : (
                     <span className="text-[11px] text-muted-foreground">empate</span>
                   )}
