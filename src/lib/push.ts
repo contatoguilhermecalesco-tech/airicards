@@ -115,7 +115,7 @@ export async function syncPushSubscription(profileId: ProfileId): Promise<void> 
   }
 }
 
-export type PushResult = { sent: number; devices: number; failed: number; reason?: "no_key" | "disabled" | "no_devices" };
+export type PushResult = { sent: number; devices: number; failed: number; reason?: "no_key" | "disabled" | "no_devices" | "muted" };
 
 /** O servidor recusa textos acima destes limites; corta antes para o push não se perder. */
 function fitPush<T extends { title: string; body?: string; url?: string }>(input: T): T {
@@ -133,6 +133,7 @@ export function describePushResult(r: PushResult | null, who: string) {
   if (!r) return "Não deu para falar com o servidor de push.";
   if (r.reason === "no_key") return "O push não está configurado no servidor (falta a chave VAPID_PRIVATE_KEY no Lovable Cloud).";
   if (r.reason === "no_devices") return `Nenhum celular de ${who} está cadastrado. Abra o app instalado no celular e ligue as notificações em Ajustes.`;
+  if (r.reason === "muted") return `${who} desligou esse tipo de aviso nas Configurações.`;
   if (r.reason === "disabled") return "Este tipo de push está desligado em Automações.";
   if (r.sent > 0) return `Push entregue para ${r.sent} de ${r.devices} celular(es) de ${who}.`;
   return `O push não chegou a nenhum dos ${r.devices} celular(es) de ${who}. Abra o app no celular para ele se recadastrar.`;

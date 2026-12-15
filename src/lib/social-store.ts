@@ -701,24 +701,65 @@ export async function addOpponentDeck(
   const half = buildDuelHalf(duel.opponent, deckCards, DUEL_V2_PER_DECK, avoid);
   if (half.length < 3) return { ok: false, error: "O deck precisa de pelo menos 4 cartas diferentes." };
   const merged = shuffled([...duel.cardsSnapshot, ...half]);
+  const expiresAt = new Date(Date.now() + DUEL_WINDOW_HOURS * 3600_000).toISOString();
+
+  // 1º caminho: função do banco que confere o desafiado e grava (não depende da regra da tabela).
+  const rpc = await (supabase as any).rpc("accept_duel_with_deck", {
+    p_duel_id: duel.id,
+    p_cards: merged,
+    p_deck_name: deck.name,
+    p_expires_at: expiresAt,
+  });
+  if (!rpc.error) {
+    await fetchAll().catch(() => {});
+    return { ok: true };
+  }
+  const rpcMissing =
+    rpc.error.code === "PGRST202" || rpc.error.code === "42883" || /accept_duel_with_deck/.test(rpc.error.message ?? "");
+  if (!rpcMissing) {
+    console.error("accept_duel_with_deck", rpc.error);
+    await fetchAll().catch(() => {});
+    return { ok: false, error: rpc.error.message || "Não foi possível aceitar o duelo." };
+  }
+
+  // Plano B (migração ainda não aplicada): atualiza a tabela direto, como antes.
   const { data, error } = await (supabase as any)
     .from("duels")
     .update({
       cards_snapshot: merged,
       opponent_deck_name: deck.name,
       phase: "ready",
-      expires_at: new Date(Date.now() + DUEL_WINDOW_HOURS * 3600_000).toISOString(),
+      expires_at: expiresAt,
     })
     .eq("id", duel.id)
     .eq("phase", "awaiting_deck")
     .select("id");
   if (error || !data?.length) {
     console.error("addOpponentDeck", error);
-    return { ok: false, error: "Não foi possível completar o duelo." };
+    // Descobre o motivo real em vez de uma mensagem genérica.
+    const { data: now } = await (supabase as any)
+      .from("duels")
+      .select("phase, status, expires_at")
+      .eq("id", duel.id)
+      .maybeSingle();
+    await fetchAll().catch(() => {});
+    if (!error && now?.phase === "ready") return { ok: true }; // já tinha sido aceito (toque duplo)
+    if (!now) return { ok: false, error: "Este duelo não existe mais." };
+    if (now.status !== "active") return { ok: false, error: "Este duelo já foi encerrado." };
+    if (now.expires_at && new Date(now.expires_at).getTime() < Date.now())
+      return { ok: false, error: "O prazo deste desafio acabou." };
+    if (error?.message) return { ok: false, error: `Não foi possível aceitar o duelo: ${error.message}` };
+    return {
+      ok: false,
+      error: "O servidor não deixou aceitar este duelo (permissão). Saia e entre de novo no perfil e tente outra vez.",
+    };
   }
   await fetchAll().catch(() => {});
   return { ok: true };
 }
+
+/** Motivo do último erro ao começar a rodada (mensagem do banco), para a tela mostrar. */
+export let lastDuelRunError: string | null = null;
 
 /** Começa (ou retoma) minha rodada. A carta que estava aberta ao sair conta como erro. */
 export async function startDuelRun(duel: Duel, me: ProfileId): Promise<DuelResult | null> {
@@ -743,8 +784,10 @@ export async function startDuelRun(duel: Duel, me: ProfileId): Promise<DuelResul
     .single();
   if (error) {
     console.error("startDuelRun", error);
+    lastDuelRunError = error.message ?? null;
     return null;
   }
+  lastDuelRunError = null;
   return mapResult(data);
 }
 

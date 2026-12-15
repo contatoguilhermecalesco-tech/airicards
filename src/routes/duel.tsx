@@ -48,6 +48,7 @@ import {
   hasFinished,
   createDuelV2,
   addOpponentDeck,
+  lastDuelRunError,
   startDuelRun,
   markDuelCardOpen,
   saveDuelAnswers,
@@ -139,7 +140,10 @@ function DuelPage() {
 
   async function completeDeck(target: Duel, deckId: string) {
     const deck = decks.find((d) => d.id === deckId);
-    if (!deck) return;
+    if (!deck) {
+      setErr("Não achei esse deck neste aparelho. Abra a Biblioteca e tente de novo.");
+      return;
+    }
     setBusy(true);
     setErr(null);
     const r = await addOpponentDeck(target, { id: deck.id, name: deck.name }, deckCardsOf(deck.id));
@@ -888,7 +892,11 @@ function DuelPlayV2({ duel, meId, onDone }: { duel: Duel; meId: ProfileId; onDon
     void startDuelRun(duel, meId).then((r) => {
       if (!alive) return;
       if (!r) {
-        setError("Não foi possível começar a rodada. Confira a conexão e tente de novo.");
+        setError(
+          lastDuelRunError
+            ? `Não foi possível começar a rodada: ${lastDuelRunError}`
+            : "Não foi possível começar a rodada. Confira a conexão e tente de novo.",
+        );
         return;
       }
       rowRef.current = r;
