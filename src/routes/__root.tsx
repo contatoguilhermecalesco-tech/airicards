@@ -12,7 +12,7 @@ import {
 import { useEffect, useState, useRef, Suspense, lazy, type ReactNode } from "react";
 import { useHideOnScroll } from "@/hooks/use-hide-on-scroll";
 import { createPortal } from "react-dom";
-import { Info, Home, Library, LogOut, Shield, GraduationCap, Settings2, Swords, Target, Trophy, Users2, MoreHorizontal, Sparkles, X, ChevronRight, ChevronDown, ShoppingBag, UserRound, Package, Wallet } from "lucide-react";
+import { Info, Home, Library, LogOut, Shield, GraduationCap, Settings2, Swords, Target, Trophy, Users2, MoreHorizontal, Sparkles, Crown, X, ChevronRight, ChevronDown, ShoppingBag, UserRound, Package, Wallet } from "lucide-react";
 import { useChangelogUnread, initChangelog } from "../lib/changelog-store";
 
 import appCss from "../styles.css?url";
@@ -267,6 +267,14 @@ function RankPill() {
 }
 
 const MORE_ITEMS = [
+  {
+    to: "/passe",
+    label: "Passe da Temporada",
+    description: "Suba de nível estudando: Arlys, cosméticos, cartas e LP",
+    icon: Crown,
+    color: "#e8c77a",
+    matcher: (p: string) => p.startsWith("/passe"),
+  },
   {
     to: "/inventory",
     label: "Power-ups",

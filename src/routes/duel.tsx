@@ -1,4 +1,5 @@
 import { FeatureGate } from "@/components/FeatureGate";
+import { usePassDuelCredit } from "@/components/battlepass/usePassDuelCredit";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -92,6 +93,7 @@ function DuelGate() {
 
 function DuelPage() {
   const me = useCurrentProfile();
+  usePassDuelCredit();
   const { d: linkedId } = Route.useSearch();
   const linked = useDuelById(linkedId);
   const linkedResults = useDuelResults(linked?.id);

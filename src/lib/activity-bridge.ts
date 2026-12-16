@@ -23,6 +23,7 @@ export function startActivityBridge() {
     });
     const amount = amountFor({ kind: e.kind === "tier" ? "rank_tier" : "rank_division" });
     void earn(amount, e.kind === "tier" ? "Subiu de tier no rank" : "Subiu de divisão");
+    void import("@/lib/battle-pass-store").then((m) => m.awardPassXp("rank_division"));
   });
 
   onStreakMilestone((e) => {
@@ -33,5 +34,6 @@ export function startActivityBridge() {
       lpGained: e.lpGained,
     });
     void earn(amountFor({ kind: "streak", days: e.days }), `Streak de ${e.days} dias`);
+    void import("@/lib/battle-pass-store").then((m) => m.awardPassXp("streak_milestone"));
   });
 }

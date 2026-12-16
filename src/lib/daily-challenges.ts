@@ -266,6 +266,7 @@ export async function claimJourneyStep(id: string): Promise<boolean> {
   );
   emit();
   await earn(step.reward, `Provação: ${step.title}`);
+  void import("@/lib/battle-pass-store").then((m) => m.awardPassXp("journey_step"));
   await persist();
   claimListeners.forEach((cb) => {
     try {

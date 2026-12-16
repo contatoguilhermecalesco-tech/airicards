@@ -1284,6 +1284,10 @@ export async function resetHomeSessionsForProfile(profileId: string): Promise<vo
 // --- Meta store (sincroniza dados leves por perfil no cloud) ---------
 // Ex.: missões de inimigas, combo, flags de onboarding. Guardado dentro
 // de state.meta e persistido junto com decks/cartas em profile_data.data.
+/** Os dados do perfil já chegaram da nuvem? (antes disso, gravar no meta apagaria o que está salvo) */
+export function isStoreHydrated(): boolean {
+  return hydrated;
+}
 export function getMeta<T>(key: string): T | undefined {
   return state.meta?.[key] as T | undefined;
 }

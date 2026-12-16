@@ -843,6 +843,9 @@ export async function saveDuelAnswers(
   const next = mapResult(data);
   if (next.finished) {
     trackDuelWin();
+    void import("@/lib/battle-pass-store").then((m) =>
+      m.creditDuel(duel.id, duel.isFriendly ? "rematch" : "played", new Date().toISOString()),
+    );
     // Se fui eu que fechei o duelo, publico a vitória no feed.
     const { data: d } = await anySb.from("duels").select("*").eq("id", duel.id).maybeSingle();
     if (d && d.status === "completed" && d.winner && !d.is_friendly) {

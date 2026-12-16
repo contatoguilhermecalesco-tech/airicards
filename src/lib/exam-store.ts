@@ -285,6 +285,8 @@ export function finishExam(): ExamResult | null {
   };
   emit();
   scheduleSave();
+  // Passe da Temporada: a prova do mês vale XP uma vez por mês.
+  void import("@/lib/battle-pass-store").then((m) => m.awardPassXpOnce(`exam:${current.monthKey}`, "exam_done"));
   // LP pela prova mensal — bônus proporcional ou punição em caso de reprovação (<50%).
   if (percent < 50) {
     awardLp(LP.examFailed, "exam.failed");

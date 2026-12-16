@@ -1,0 +1,802 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { toast } from "sonner";
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Check,
+  Crown,
+  Gem,
+  Gift,
+  Lock,
+  Package,
+  Sparkles,
+  Star,
+  Swords,
+  Target,
+  TrendingUp,
+  Wind,
+  Zap,
+  BookOpen,
+  Flame,
+  Shield,
+  Layers,
+} from "lucide-react";
+import {
+  PASS_LEVELS,
+  PASS_NAME,
+  PASS_START,
+  PASS_END,
+  PREMIUM_PRICE,
+  PASS_REWARDS,
+  rewardsFor,
+  XP_TABLE,
+  BONUS_ARLYS,
+  BONUS_XP_STEP,
+  BONUS_MAX,
+  catchupMultiplier,
+  expectedLevel,
+  levelFromXp,
+  passPhase,
+  passWeek,
+  rewardLabel,
+  walletKeyOfReward,
+  type Reward,
+  type Track,
+  type XpSource,
+} from "@/lib/battle-pass";
+import {
+  bonusAvailable,
+  buyPremium,
+  canClaim,
+  claimAll,
+  claimBonus,
+  claimLevel,
+  isClaimed,
+  passNow,
+  pendingClaims,
+  usePass,
+} from "@/lib/battle-pass-store";
+import { useWallet } from "@/lib/wallet-store";
+import { getDynamicCosmetic, useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
+import { useCurrentProfile } from "@/lib/profile";
+import { usePassDuelCredit } from "@/components/battlepass/usePassDuelCredit";
+
+export const Route = createFileRoute("/passe")({
+  component: PassPage,
+  head: () => ({
+    meta: [
+      { title: "Passe da Temporada | airi" },
+      { name: "description", content: "Suba de nível estudando e ganhe Arlys, cosméticos, cartas e LP." },
+      { name: "robots", content: "noindex" },
+    ],
+  }),
+});
+
+const GOLD = "#e8c77a";
+const GOLD_DIM = "rgba(232,199,122,.55)";
+const SKY = "#93c5fd";
+
+// Artes locais opcionais: src/assets/passe/<chave>.webp|png (ex.: s1_oi.webp).
+const LOCAL_ART = import.meta.glob("../assets/passe/*.{webp,png}", { eager: true, import: "default" }) as Record<
+  string,
+  string
+>;
+function localArt(key: string): string | undefined {
+  const hit = Object.entries(LOCAL_ART).find(([p]) => p.includes(`/${key}.`));
+  return hit?.[1];
+}
+
+function daysBetween(a: Date, b: Date) {
+  return Math.max(0, Math.ceil((b.getTime() - a.getTime()) / 86_400_000));
+}
+
+const SERIF = '"Cinzel", "Cormorant Garamond", Georgia, serif';
+
+type Sel = { level: number; track: Track };
+type CellState = "locked" | "ready" | "claimed" | "premium_locked";
+
+const SLOT_LABEL: Record<string, string> = {
+  player_card: "Cartão de jogador",
+  emote: "Emote da Airi",
+  title: "Título",
+  nameplate: "Placa de nome",
+  enemy_seal: "Selo de inimigo",
+  table: "Mesa",
+  overlay: "Fundo animado",
+  decoration: "Decoração",
+};
+
+function kindLabel(r: Reward): string {
+  switch (r.type) {
+    case "arlys":
+      return "Arlys ✦";
+    case "lp":
+      return "Pontos de rank (LP)";
+    case "powerup":
+      return "Power-up";
+    case "pack":
+      return "Pacote de cartas · um deck da loja que você ainda não tem";
+    case "chest":
+      return "Baú do passe · um cosmético comum ou raro que você ainda não tem";
+    case "cosmetic":
+      return `${SLOT_LABEL[r.slot] ?? "Cosmético"} · exclusivo da Temporada 1`;
+  }
+}
+
+function cellState(s: ReturnType<typeof usePass>, level: number, track: Track, reached: boolean): CellState {
+  if (isClaimed(s, level, track)) return "claimed";
+  if (track === "premium" && !s.premium) return reached ? "premium_locked" : "locked";
+  return canClaim(s, level, track) ? "ready" : "locked";
+}
+
+function PassPage() {
+  const me = useCurrentProfile();
+  const s = usePass();
+  const wallet = useWallet();
+  useCosmeticRegistryVersion();
+  usePassDuelCredit();
+  const [now, setNow] = useState(() => passNow());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(passNow()), 60_000);
+    return () => window.clearInterval(id);
+  }, []);
+  const phase = passPhase(now);
+  const info = levelFromXp(s.xp);
+  const pending = pendingClaims(s);
+  const boost = phase === "active" && catchupMultiplier(info.level, now) > 1;
+  const [busy, setBusy] = useState(false);
+  const [confirmBuy, setConfirmBuy] = useState(false);
+  const [sel, setSel] = useState<Sel>(() => ({ level: Math.min(PASS_LEVELS, info.level + 1), track: "premium" }));
+  const trackRef = useRef<HTMLDivElement>(null);
+
+  // Abre a trilha no nível atual.
+  useEffect(() => {
+    const box = trackRef.current;
+    const node = box?.querySelector<HTMLElement>(`[data-level="${Math.min(PASS_LEVELS, info.level + 1)}"]`);
+    if (box && node) box.scrollLeft = node.offsetLeft - box.clientWidth / 2 + node.clientWidth / 2;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Rodinha do mouse move a trilha para os lados; arrastar com o mouse também.
+  const drag = useRef<{ x: number; left: number; moved: boolean } | null>(null);
+  const [edges, setEdges] = useState({ start: true, end: false });
+  useEffect(() => {
+    const box = trackRef.current;
+    if (!box) return;
+    const update = () =>
+      setEdges({ start: box.scrollLeft <= 4, end: box.scrollLeft + box.clientWidth >= box.scrollWidth - 4 });
+    const onWheel = (e: WheelEvent) => {
+      if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
+      const atStart = box.scrollLeft <= 0 && e.deltaY < 0;
+      const atEnd = box.scrollLeft + box.clientWidth >= box.scrollWidth - 1 && e.deltaY > 0;
+      if (atStart || atEnd) return; // deixa a página rolar nas pontas
+      e.preventDefault();
+      box.scrollLeft += e.deltaY;
+    };
+    update();
+    box.addEventListener("wheel", onWheel, { passive: false });
+    box.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      box.removeEventListener("wheel", onWheel);
+      box.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, []);
+
+  function scrollTrack(dir: 1 | -1) {
+    const box = trackRef.current;
+    if (box) box.scrollBy({ left: dir * Math.max(152, box.clientWidth * 0.7), behavior: "smooth" });
+  }
+
+  function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (e.pointerType !== "mouse" || e.button !== 0) return;
+    drag.current = { x: e.clientX, left: trackRef.current?.scrollLeft ?? 0, moved: false };
+  }
+  function onPointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const d = drag.current;
+    const box = trackRef.current;
+    if (!d || !box) return;
+    const dx = e.clientX - d.x;
+    if (Math.abs(dx) > 5) d.moved = true;
+    if (d.moved) box.scrollLeft = d.left - dx;
+  }
+  function endDrag() {
+    // Mantém "moved" até o clique seguinte ser ignorado.
+    window.setTimeout(() => (drag.current = null), 0);
+  }
+
+  async function onClaim(level: number, track: Track) {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const got = await claimLevel(level, track);
+      if (got?.length) toast.success(`Nível ${level}: ${got.join(" · ")}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onClaimAll() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const got = await claimAll();
+      if (got.length) toast.success(`Resgatado: ${got.length} prêmio(s)`, { description: got.slice(0, 6).join(" · ") });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onBuy() {
+    setConfirmBuy(false);
+    setBusy(true);
+    try {
+      const r = await buyPremium();
+      if (r === "ok") toast.success("Passe Estelar liberado!", { description: "Os prêmios dos níveis já alcançados estão esperando." });
+      else if (r === "no_funds") toast.error(`Faltam Arlys: o Estelar custa ${PREMIUM_PRICE} ✦.`);
+      else if (r === "closed") toast("A temporada já terminou.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!me) return null;
+  const pct = Math.min(100, Math.round((info.into / Math.max(1, info.need)) * 100));
+  const week = passWeek(now);
+  const weekly = s.weekly.filter((m) => !m.done || m.week === week);
+
+  const selRewards = rewardsFor(sel.level, sel.track);
+  const main = selRewards[0];
+  const selReached = info.level >= sel.level;
+  const selState = cellState(s, sel.level, sel.track, selReached);
+  const splash =
+    (main.type === "cosmetic" ? localArt(`${main.key}-splash`) : undefined) ?? localArt("fundo");
+  const weeksLeft = Math.max(1, Math.ceil(daysBetween(now, PASS_END) / 7));
+  const phaseLabel =
+    phase === "before"
+      ? `Começa em ${daysBetween(now, PASS_START)} dias`
+      : phase === "active"
+        ? `Termina em ${weeksLeft} ${weeksLeft === 1 ? "semana" : "semanas"}`
+        : "Encerrada";
+
+  const claimSelected = selState === "ready";
+  const primaryLabel = claimSelected ? "Resgatar" : pending > 0 ? `Resgatar tudo (${pending})` : "Resgatar";
+
+  return (
+    <main className="mx-auto max-w-5xl pb-28 sm:px-4 sm:pb-12">
+      {/* ============ Palco (estilo Riot) ============ */}
+      <section
+        className="relative isolate overflow-hidden sm:mt-4 sm:rounded-md"
+        style={{ minHeight: "min(90svh, 640px)", background: "#0a090d" }}
+      >
+        {/* Fundo: arte da temporada (futura) ou palco escuro com brilho */}
+        {splash ? (
+          <img key={splash} src={splash} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[35%_20%]" />
+        ) : (
+          <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  "radial-gradient(55% 60% at 38% 42%, rgba(232,199,122,.20), transparent 70%), radial-gradient(40% 45% at 80% 15%, rgba(147,197,253,.08), transparent 70%), radial-gradient(120% 90% at 50% 40%, #1c1820 0%, #0a090d 75%)",
+              }}
+            />
+            {BOKEH.map((b, i) => (
+              <span
+                key={i}
+                className="absolute rounded-full"
+                style={{
+                  left: `${b[0]}%`,
+                  top: `${b[1]}%`,
+                  width: b[2],
+                  height: b[2],
+                  background: "rgba(232,199,122,.55)",
+                  filter: `blur(${b[2] / 3}px)`,
+                  opacity: b[3],
+                }}
+              />
+            ))}
+            {/* Prêmio escolhido grande no lugar da arte */}
+            <div className="absolute left-1/2 top-[22%] -translate-x-1/2 -translate-y-1/2 scale-[.62] opacity-70 sm:left-[36%] sm:top-[42%] sm:scale-100 sm:opacity-100">
+              <div style={{ filter: "drop-shadow(0 0 40px rgba(232,199,122,.35))", opacity: 0.9 }}>
+                <RewardIcon reward={main} accent={GOLD} size="hero" bare plain />
+              </div>
+            </div>
+          </div>
+        )}
+        <div
+          aria-hidden
+          className="absolute inset-0 -z-10"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(10,9,13,.75) 0%, transparent 14%, transparent 55%, rgba(10,9,13,.85) 80%, #0a090d 100%), linear-gradient(270deg, rgba(10,9,13,.55), transparent 50%)",
+          }}
+        />
+
+        <div className="flex flex-col" style={{ minHeight: "inherit" }}>
+          {/* Barra de cima */}
+          <header className="flex items-center gap-2.5 px-3 pt-3 sm:px-5 sm:pt-4">
+            <Link to="/" aria-label="Voltar" className="grid h-9 w-7 shrink-0 place-items-center" style={{ color: GOLD }}>
+              <ChevronLeft className="h-6 w-6" strokeWidth={1.5} />
+            </Link>
+            <Crown className="h-5 w-5 shrink-0" style={{ color: "#c9b48a" }} />
+            <p className="min-w-0 truncate text-[14px] font-semibold text-[#f0e6d2] sm:text-[16px]" style={{ fontFamily: SERIF }}>
+              <span className="hidden sm:inline">Temporada 1 : </span>
+              <span className="uppercase" style={{ letterSpacing: "0.04em" }}>{PASS_NAME}</span>
+            </p>
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] sm:ml-3" style={{ color: "#c8aa6e" }}>
+              <Clock className="h-3.5 w-3.5" /> {phaseLabel}
+            </span>
+          </header>
+
+          {/* Destaque do prêmio escolhido */}
+          <div className="flex flex-1 items-end px-5 pb-6 pt-10 sm:items-start sm:justify-end sm:px-14 sm:pt-[12%]">
+            <div className="max-w-[360px]">
+              <p className="text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#c8aa6e", letterSpacing: "0.08em", fontFamily: SERIF }}>
+                Temporada 1 | Nível {sel.level}
+              </p>
+              <h2
+                className="mt-2 text-[26px] font-semibold uppercase leading-[1.25] text-[#f0e6d2] sm:text-[30px]"
+                style={{ fontFamily: SERIF, letterSpacing: "0.03em", textShadow: "0 2px 18px rgba(0,0,0,.6)" }}
+              >
+                {rewardLabel(main)}
+                {selRewards.length > 1 ? ` + ${selRewards.slice(1).map(rewardLabel).join(" + ")}` : ""}
+              </h2>
+              <p className="mt-2 text-[12.5px] text-[#f0e6d2]/85">{kindLabel(main)}</p>
+              <p className="mt-1 text-[11.5px] text-[#f0e6d2]/60">
+                <span className="font-semibold uppercase" style={{ letterSpacing: "0.1em", color: sel.track === "premium" ? "#c8aa6e" : SKY }}>
+                  {sel.track === "premium" ? "Estelar" : "Grátis"}
+                </span>
+                {" · "}
+                {selState === "claimed"
+                  ? "resgatado"
+                  : selState === "ready"
+                    ? "pronto para resgatar"
+                    : selState === "premium_locked"
+                      ? "precisa do Passe Estelar"
+                      : `alcance o nível ${sel.level}`}
+              </p>
+            </div>
+          </div>
+
+          {/* Trilha */}
+          <div className="relative">
+            <div
+              ref={trackRef}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={endDrag}
+              onPointerLeave={endDrag}
+              onClickCapture={(e) => {
+                if (drag.current?.moved) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                }
+              }}
+              className="flex cursor-grab select-none overflow-x-auto overscroll-x-contain px-9 pt-2 active:cursor-grabbing sm:px-12"
+              style={{ scrollbarWidth: "none" }}
+            >
+              {PASS_REWARDS.map((lv) => {
+                const reached = info.level >= lv.level;
+                const current = info.level + 1 === lv.level;
+                const isSel = sel.level === lv.level;
+                return (
+                  <div key={lv.level} data-level={lv.level} className="flex w-[132px] shrink-0 flex-col sm:w-[168px]">
+                    <div className="flex h-[96px] items-end justify-center gap-3 sm:gap-5">
+                      {(["free", "premium"] as Track[]).map((t) => (
+                        <TrackNode
+                          key={t}
+                          reward={lv[t][0]}
+                          track={t}
+                          state={cellState(s, lv.level, t, reached)}
+                          selected={isSel && sel.track === t}
+                          onSelect={() => setSel({ level: lv.level, track: t })}
+                        />
+                      ))}
+                    </div>
+                    {/* Linha + número em hexágono */}
+                    <div className="relative mt-1.5 flex h-7 w-full items-center justify-center">
+                      <span
+                        aria-hidden
+                        className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2"
+                        style={{ background: reached ? "#c8aa6e" : "rgba(240,230,210,.38)" }}
+                      />
+                      <Hex level={lv.level} reached={reached} current={current || isSel} />
+                    </div>
+                  </div>
+                );
+              })}
+              <div className="flex shrink-0 items-end pb-[13px] pl-1" aria-hidden>
+                <span className="h-px w-5" style={{ background: "rgba(240,230,210,.38)" }} />
+                <span className="ml-1.5 h-px w-5" style={{ background: "rgba(240,230,210,.38)" }} />
+              </div>
+            </div>
+            {(["prev", "next"] as const).map((k) => {
+              const hidden = k === "prev" ? edges.start : edges.end;
+              return (
+                <button
+                  key={k}
+                  type="button"
+                  aria-label={k === "prev" ? "Ver níveis anteriores" : "Ver próximos níveis"}
+                  onClick={() => scrollTrack(k === "prev" ? -1 : 1)}
+                  className={`absolute top-[44px] grid h-12 w-9 place-items-center transition-opacity ${k === "prev" ? "left-0" : "right-0"} ${hidden ? "pointer-events-none opacity-25" : "opacity-100"}`}
+                  style={{ color: "#c8aa6e" }}
+                >
+                  {k === "prev" ? <ChevronLeft className="h-8 w-8" strokeWidth={1.5} /> : <ChevronRight className="h-8 w-8" strokeWidth={1.5} />}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Barra de baixo */}
+          <footer className="flex flex-wrap items-center gap-x-3 gap-y-3 px-3 pb-4 pt-3 sm:flex-nowrap sm:px-5">
+            <span
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold tabular-nums text-[#f3ead7]"
+              style={{ boxShadow: `inset 0 0 0 2px ${GOLD_DIM}`, background: "rgba(8,7,12,.6)", fontFamily: SERIF }}
+            >
+              {info.level}
+            </span>
+            <div className="min-w-0 flex-1 sm:flex-none">
+              <p className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] tabular-nums text-[#f3ead7]">
+                <Gem className="h-3.5 w-3.5" style={{ color: SKY }} /> {info.into} / {info.need} XP
+              </p>
+              <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10 sm:w-40">
+                <div className="h-full rounded-full" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${SKY}, ${GOLD})` }} />
+              </div>
+              {boost && (
+                <p className="mt-1 inline-flex items-center gap-1 text-[10.5px]" style={{ color: SKY }}>
+                  <Wind className="h-3 w-3" /> Vento a favor +50%
+                </p>
+              )}
+            </div>
+            <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:shrink-0">
+              <button
+                type="button"
+                onClick={() => (claimSelected ? void onClaim(sel.level, sel.track) : void onClaimAll())}
+                disabled={busy || (!claimSelected && pending === 0)}
+                className="h-10 border px-3 text-[11.5px] font-semibold uppercase transition active:scale-95 disabled:opacity-40 sm:px-5"
+                style={{
+                  borderColor: claimSelected || pending > 0 ? GOLD : "rgba(243,234,215,.25)",
+                  color: claimSelected || pending > 0 ? GOLD : "rgba(243,234,215,.6)",
+                  background: "rgba(8,7,12,.55)",
+                  letterSpacing: "0.12em",
+                  fontFamily: SERIF,
+                }}
+              >
+                {primaryLabel}
+              </button>
+              {!s.premium ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmBuy(true)}
+                  disabled={busy || phase !== "active"}
+                  className="inline-flex h-10 items-center justify-center gap-1.5 border px-3 text-[11.5px] font-semibold uppercase transition active:scale-95 disabled:opacity-50 sm:px-5"
+                  style={{
+                    borderColor: GOLD,
+                    color: "#f3ead7",
+                    background: "linear-gradient(180deg, rgba(232,199,122,.28), rgba(120,90,30,.35))",
+                    letterSpacing: "0.12em",
+                    fontFamily: SERIF,
+                  }}
+                  title={phase === "before" ? "Disponível a partir de 1º de janeiro" : undefined}
+                >
+                  <Crown className="h-3.5 w-3.5" style={{ color: GOLD }} />
+                  {phase === "before" ? "Estelar 1º/jan" : `Estelar · ${PREMIUM_PRICE} ✦`}
+                </button>
+              ) : (
+                <span className="inline-flex h-10 items-center gap-1.5 px-1 text-[11.5px] font-semibold uppercase" style={{ color: GOLD, letterSpacing: "0.12em", fontFamily: SERIF }}>
+                  <Crown className="h-3.5 w-3.5" /> Estelar
+                </span>
+              )}
+            </div>
+          </footer>
+        </div>
+      </section>
+
+      <div className="px-4 sm:px-2">
+        {/* Níveis bônus */}
+        {bonusAvailable(s) > 0 && (
+          <button
+            type="button"
+            onClick={() => void claimBonus()}
+            className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-full bg-white/[0.06] px-4 text-[13px] font-semibold text-foreground"
+          >
+            <Gem className="h-4 w-4" /> Níveis bônus: +{bonusAvailable(s) * BONUS_ARLYS} ✦
+          </button>
+        )}
+
+        {/* Missões da semana */}
+        {phase === "active" && weekly.length > 0 && (
+          <section className="pt-6">
+            <SectionTitle icon={<Target className="h-4 w-4" />} title="Missões da semana" hint="300 XP cada · as não feitas continuam até o fim da temporada" />
+            <ul className="divide-y divide-white/[0.05] border-y border-white/[0.05]">
+              {weekly.map((m) => (
+                <li key={m.id} className="flex items-center gap-3 py-3">
+                  <span
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${m.done ? "text-[#1a1406]" : "bg-white/[0.05] text-muted-foreground"}`}
+                    style={m.done ? { background: GOLD } : undefined}
+                  >
+                    {m.done ? <Check className="h-4 w-4" strokeWidth={3} /> : <Target className="h-4 w-4" />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className={`text-[13.5px] font-medium ${m.done ? "text-muted-foreground line-through" : "text-foreground"}`}>{m.title}</p>
+                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                      <div className="h-full rounded-full" style={{ width: `${(m.progress / m.target) * 100}%`, background: SKY }} />
+                    </div>
+                  </div>
+                  <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
+                    {m.progress}/{m.target}
+                    {m.week < week && !m.done ? ` · sem. ${m.week}` : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <p className="mt-6 text-[12px] text-muted-foreground">
+          {s.xp.toLocaleString("pt-BR")} XP no total
+          {phase === "active" && expectedLevel(now) > 0 ? ` · ritmo da temporada: nível ${expectedLevel(now)}` : ""}
+          {` · depois do nível ${PASS_LEVELS}: +${BONUS_ARLYS} ✦ a cada ${BONUS_XP_STEP.toLocaleString("pt-BR")} XP (até ${BONUS_MAX}×)`}
+        </p>
+
+        {/* Como ganhar XP */}
+        <section className="mt-6 max-w-2xl rounded-2xl bg-white/[0.035] p-4" style={{ boxShadow: "inset 0 0 0 1px rgba(200,170,110,.18)" }}>
+          <h2 className="mb-3 flex items-center gap-1.5 text-[12px] font-semibold uppercase" style={{ color: "#c8aa6e", letterSpacing: "0.12em" }}>
+            <TrendingUp className="h-3.5 w-3.5" /> Como ganhar XP
+          </h2>
+          <XpTable />
+        </section>
+      </div>
+
+      {confirmBuy && (
+        <ConfirmBuy balance={wallet.crystals} onCancel={() => setConfirmBuy(false)} onConfirm={() => void onBuy()} />
+      )}
+    </main>
+  );
+}
+
+function SectionTitle({ icon, title, hint }: { icon: React.ReactNode; title: string; hint?: string }) {
+  return (
+    <div className="mb-2">
+      <h2 className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
+        <span style={{ color: GOLD }}>{icon}</span>
+        {title}
+      </h2>
+      {hint && <p className="mt-0.5 text-[11.5px] text-muted-foreground">{hint}</p>}
+    </div>
+  );
+}
+
+// Pontos de luz do fundo provisório: [x%, y%, tamanho px, opacidade]
+const BOKEH: [number, number, number, number][] = [
+  [8, 30, 26, 0.35],
+  [14, 44, 14, 0.5],
+  [22, 22, 8, 0.6],
+  [70, 12, 18, 0.25],
+  [86, 38, 30, 0.18],
+  [60, 58, 10, 0.4],
+  [30, 64, 20, 0.2],
+  [92, 20, 9, 0.5],
+];
+
+function Hex({ level, reached, current }: { level: number; reached: boolean; current: boolean }) {
+  const clip = "polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%)";
+  const edge = current ? "#e8c77a" : reached ? "#c8aa6e" : "rgba(240,230,210,.55)";
+  return (
+    <span className="relative grid h-[20px] w-[42px] place-items-center" style={{ clipPath: clip, background: edge }}>
+      <span
+        className="absolute inset-[1.5px] grid place-items-center text-[11px] font-semibold tabular-nums"
+        style={{ clipPath: clip, background: "#14131a", color: current ? "#f0e6d2" : "rgba(240,230,210,.8)" }}
+      >
+        {level}
+      </span>
+    </span>
+  );
+}
+
+function TrackNode({
+  reward,
+  track,
+  state,
+  selected,
+  onSelect,
+}: {
+  reward: Reward;
+  track: Track;
+  state: CellState;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  const locked = state === "locked" || state === "premium_locked";
+  const amount = reward.type === "arlys" ? `${reward.amount}` : reward.type === "lp" ? `${reward.amount} LP` : null;
+  const size = track === "premium" ? 46 : 38;
+  return (
+    <button
+      type="button"
+      onClick={onSelect}
+      aria-label={`${rewardLabel(reward)} · ${track === "premium" ? "Estelar" : "Grátis"}`}
+      aria-pressed={selected}
+      className="group relative flex flex-col items-center"
+    >
+      {selected ? (
+        <span
+          className="relative mb-0.5 grid h-[66px] w-[66px] place-items-center"
+          style={{ background: "rgba(20,19,26,.85)", boxShadow: "inset 0 0 0 1.5px #c8aa6e, 0 0 22px rgba(200,170,110,.35)" }}
+        >
+          <span
+            aria-hidden
+            className="absolute -top-[5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45"
+            style={{ background: "#f0e6d2", boxShadow: "0 0 0 1.5px #14131a" }}
+          />
+          <RewardIcon reward={reward} accent={GOLD} size="md" bare plain />
+        </span>
+      ) : (
+        <span
+          className="relative grid place-items-center transition-transform group-hover:scale-110 group-active:scale-95"
+          style={{
+            width: size,
+            height: size,
+            filter: state === "ready" ? "drop-shadow(0 0 10px rgba(232,199,122,.75))" : "drop-shadow(0 4px 8px rgba(0,0,0,.6))",
+            opacity: locked ? 0.8 : 1,
+          }}
+        >
+          <RewardIcon reward={reward} accent={track === "premium" ? GOLD : SKY} size={track === "premium" ? "md" : "sm"} bare plain />
+        </span>
+      )}
+      {state === "claimed" && (
+        <span className="absolute right-0 top-0 grid h-4 w-4 place-items-center rounded-full" style={{ background: "#c8aa6e" }}>
+          <Check className="h-3 w-3 text-[#14131a]" strokeWidth={3.5} />
+        </span>
+      )}
+      <span className="mt-1 h-3 text-[11px] font-semibold leading-3 tabular-nums text-[#f0e6d2]">{amount}</span>
+      <span className="mt-0.5 flex h-3 items-center text-[9.5px] font-bold uppercase leading-3 text-[#f0e6d2]" style={{ letterSpacing: "0.06em" }}>
+        {locked ? <Lock className="h-3 w-3 text-[#f0e6d2]/70" /> : track === "premium" ? <span style={{ color: "#c8aa6e" }}>Estelar</span> : "Grátis"}
+      </span>
+    </button>
+  );
+}
+
+function RewardIcon({
+  reward,
+  accent,
+  size = "md",
+  bare = false,
+  plain = false,
+}: {
+  reward: Reward;
+  accent: string;
+  size?: "sm" | "md" | "lg" | "hero";
+  bare?: boolean;
+  /** Sem moldura: ícone solto, como na trilha da Riot. */
+  plain?: boolean;
+}) {
+  const px = size === "hero" ? 220 : size === "lg" ? 96 : size === "md" ? 46 : 38;
+  const icon = size === "hero" ? "h-36 w-36" : size === "lg" ? "h-10 w-10" : size === "md" ? "h-8 w-8" : "h-6 w-6";
+  const frame: React.CSSProperties = plain
+    ? { width: px, height: px }
+    : {
+        width: px,
+        height: px,
+        background: bare ? "rgba(8,7,12,.55)" : "rgba(255,255,255,.05)",
+        boxShadow: `inset 0 0 0 1px ${accent}55`,
+      };
+  if (reward.type === "cosmetic") {
+    const art = getDynamicCosmetic(walletKeyOfReward(reward))?.artUrl ?? localArt(reward.key);
+    return (
+      <span className="grid shrink-0 place-items-center overflow-hidden" style={plain ? frame : { ...frame, background: "rgba(232,199,122,.10)" }}>
+        {art ? <img src={art} alt="" className="h-full w-full object-contain" /> : <Star className={icon} style={{ color: accent }} fill="currentColor" strokeWidth={size === "hero" ? 0.6 : 1.5} />}
+      </span>
+    );
+  }
+  const Icon =
+    reward.type === "arlys"
+      ? Gem
+      : reward.type === "lp"
+        ? TrendingUp
+        : reward.type === "pack"
+          ? Layers
+          : reward.type === "chest"
+            ? Package
+            : reward.id === "streak_shield"
+              ? Shield
+              : reward.id === "double_lp" || reward.id === "double_arlys"
+                ? Zap
+                : Sparkles;
+  const art = localArt(reward.type === "powerup" ? `icone-${reward.id}` : `icone-${reward.type}`);
+  return (
+    <span className="grid shrink-0 place-items-center overflow-hidden" style={frame}>
+      {art ? <img src={art} alt="" className="h-full w-full object-contain" /> : <Icon className={icon} style={{ color: accent }} strokeWidth={size === "hero" ? 0.8 : 1.75} />}
+    </span>
+  );
+}
+
+const XP_ICON: Partial<Record<XpSource, React.ReactNode>> = {
+  review: <BookOpen className="h-3.5 w-3.5" />,
+  first_study: <Star className="h-3.5 w-3.5" />,
+  daily_mission: <Target className="h-3.5 w-3.5" />,
+  daily_chest: <Gift className="h-3.5 w-3.5" />,
+  duel_played: <Swords className="h-3.5 w-3.5" />,
+  duel_won: <Crown className="h-3.5 w-3.5" />,
+  streak_milestone: <Flame className="h-3.5 w-3.5" />,
+};
+
+function XpTable() {
+  const rows = useMemo(
+    () =>
+      (Object.keys(XP_TABLE) as XpSource[]).map((k) => {
+        const d = XP_TABLE[k];
+        const cap =
+          k === "review"
+            ? `até ${d.dailyCap} cartas por dia`
+            : d.dailyCap
+              ? `até ${d.dailyCap}× por dia`
+              : k === "weekly_mission"
+                ? "3 por semana"
+                : k === "exam_done"
+                  ? "1 por mês"
+                  : "";
+        return { k, label: d.label, xp: d.xp, cap };
+      }),
+    [],
+  );
+  return (
+    <ul className="grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2">
+      {rows.map((r) => (
+        <li key={r.k} className="flex items-center gap-2.5">
+          <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-white/[0.05] text-muted-foreground">
+            {XP_ICON[r.k] ?? <Sparkles className="h-3.5 w-3.5" />}
+          </span>
+          <span className="min-w-0 flex-1 leading-tight">
+            <span className="block truncate text-[13px] text-foreground">{r.label}</span>
+            {r.cap && <span className="block truncate text-[11px] text-muted-foreground">{r.cap}</span>}
+          </span>
+          <span className="shrink-0 text-[13px] font-semibold tabular-nums" style={{ color: GOLD }}>
+            {r.k === "duel_won" ? "+" : ""}
+            {r.xp} XP
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCancel: () => void; onConfirm: () => void }) {
+  const enough = balance >= PREMIUM_PRICE;
+  return (
+    <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/70 p-4 sm:items-center" role="dialog" aria-modal="true">
+      <div className="w-full max-w-sm rounded-3xl bg-[#14111c] p-5 shadow-2xl" style={{ boxShadow: `0 0 0 1px ${GOLD_DIM}, 0 30px 80px -20px rgba(0,0,0,.8)` }}>
+        <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase" style={{ color: GOLD, letterSpacing: "0.16em" }}>
+          <Crown className="h-3.5 w-3.5" /> Passe Estelar
+        </p>
+        <h3 className="mt-1.5 text-[19px] font-semibold text-foreground">Liberar por {PREMIUM_PRICE} ✦?</h3>
+        <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">
+          <li>• 14 cosméticos exclusivos da Temporada 1</li>
+          <li>• 360 ✦ de volta ao longo da trilha</li>
+          <li>• 160 LP, 3 pacotes de cartas, 3 baús e power-ups</li>
+          <li>• Os prêmios dos níveis já alcançados ficam liberados na hora</li>
+        </ul>
+        <p className="mt-3 text-[12.5px] tabular-nums" style={{ color: enough ? undefined : "#fca5a5" }}>
+          Seu saldo: {balance} ✦{enough ? "" : ` · faltam ${PREMIUM_PRICE - balance} ✦`}
+        </p>
+        <div className="mt-4 flex gap-2">
+          <button type="button" onClick={onCancel} className="h-11 flex-1 rounded-full bg-white/[0.06] text-[13.5px] font-semibold text-foreground">
+            Agora não
+          </button>
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={!enough}
+            className="h-11 flex-1 rounded-full text-[13.5px] font-semibold text-[#1a1406] disabled:opacity-50"
+            style={{ background: GOLD }}
+          >
+            Liberar
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}

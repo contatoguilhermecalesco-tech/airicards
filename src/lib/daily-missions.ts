@@ -283,16 +283,19 @@ function bump(type: MissionType, amount = 1) {
 
 // ---- Trackers ----------------------------------------------------------
 export function missionTrackReview(correct: boolean) {
+  void import("@/lib/battle-pass-store").then((m) => m.awardPassXp("review"));
   bump("review_n", 1);
   if (correct) bump("correct_n", 1);
 }
 export function missionTrackEnemyDefeated() {
+  void import("@/lib/battle-pass-store").then((m) => m.awardPassXp("enemy_defeated"));
   bump("defeat_enemies", 1);
 }
 export function missionTrackWriting() {
   bump("writing", 1);
 }
 export function missionTrackStudySession() {
+  void import("@/lib/battle-pass-store").then((m) => m.awardPassXp("study_session"));
   bump("study_session", 1);
 }
 export function missionTrackDuel() {
@@ -315,6 +318,7 @@ export async function claimMission(id: string): Promise<boolean> {
   emit();
   await earn(m.reward, `Desafio diário: ${m.title}`);
   awardLp(m.lp, "daily.mission");
+  void import("@/lib/battle-pass-store").then((m) => m.awardPassXp("daily_mission"));
   await persist();
   claimListeners.forEach((cb) => {
     try {
@@ -361,6 +365,7 @@ export async function claimDailyChest(): Promise<boolean> {
   state.chestClaimed = true;
   emit();
   await earn(CHEST_REWARD.arlys, "Baú dos desafios diários");
+  void import("@/lib/battle-pass-store").then((m) => m.awardPassXp("daily_chest"));
   awardLp(CHEST_REWARD.lp, "daily.chest");
   await persist();
   claimListeners.forEach((cb) => {
