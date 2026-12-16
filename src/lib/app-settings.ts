@@ -20,6 +20,10 @@ export type AppSettings = {
   gifts_enabled: boolean;
   /** Tela "Instalar atualização" (Admin → Tela de atualização). */
   update_screen: UpdateScreenControl;
+  /** Passe da Temporada publicado (Admin → Passe). JSON validado em battle-pass.ts. */
+  battle_pass: unknown;
+  /** Rascunho do passe em edição no Admin (não aparece para os jogadores). */
+  battle_pass_draft: unknown;
 };
 
 export type UpdateScreenControl = {
@@ -79,6 +83,8 @@ const DEFAULTS: AppSettings = {
   marketplace_enabled: true,
   gifts_enabled: true,
   update_screen: { enabled: true, version: "", nonce: 0 },
+  battle_pass: null,
+  battle_pass_draft: null,
 };
 
 let state: AppSettings = { ...DEFAULTS };
@@ -106,6 +112,8 @@ async function fetchAll() {
       next.shop_mascot = parseShopMascot(row.value);
     } else if (row.key === "profile_showcase") {
       next.profile_showcase = parseShowcase(row.value);
+    } else if (row.key === "battle_pass" || row.key === "battle_pass_draft") {
+      next[row.key] = row.value ?? null;
     } else if (row.key === "update_screen") {
       next.update_screen = parseUpdateScreen(row.value);
     } else if (row.key === "forge_enabled" || row.key === "duels_enabled" || row.key === "marketplace_enabled" || row.key === "gifts_enabled") {
@@ -185,6 +193,19 @@ export function useForgeEnabled(): boolean {
 export function isForgeEnabled(): boolean {
   ensureBootstrap();
   return loaded && state.forge_enabled;
+}
+
+/** Para código fora do React: lê as configurações e avisa quando mudam. */
+export function getAppSettings(): AppSettings {
+  ensureBootstrap();
+  return state;
+}
+export function subscribeAppSettings(cb: () => void): () => void {
+  ensureBootstrap();
+  listeners.add(cb);
+  return () => {
+    listeners.delete(cb);
+  };
 }
 
 /** Já leu as configurações do banco? (chame dentro de um componente que usa useAppSettings) */

@@ -31,6 +31,9 @@ import {
   PREMIUM_PRICE,
   PASS_REWARDS,
   rewardsFor,
+  PASS_ART,
+  artKey,
+  trackTotals,
   XP_TABLE,
   BONUS_ARLYS,
   BONUS_XP_STEP,
@@ -62,6 +65,7 @@ import { useWallet } from "@/lib/wallet-store";
 import { getDynamicCosmetic, useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
 import { useCurrentProfile } from "@/lib/profile";
 import { usePassDuelCredit } from "@/components/battlepass/usePassDuelCredit";
+import { usePassConfigVersion } from "@/lib/battle-pass-config";
 
 export const Route = createFileRoute("/passe")({
   component: PassPage,
@@ -121,7 +125,7 @@ function kindLabel(r: Reward): string {
     case "chest":
       return "Baú do passe · um cosmético comum ou raro que você ainda não tem";
     case "cosmetic":
-      return `${SLOT_LABEL[r.slot] ?? "Cosmético"} · exclusivo da Temporada 1`;
+      return `${SLOT_LABEL[r.slot] ?? "Cosmético"} · exclusivo do passe`;
   }
 }
 
@@ -137,6 +141,7 @@ function PassPage() {
   const wallet = useWallet();
   useCosmeticRegistryVersion();
   usePassDuelCredit();
+  usePassConfigVersion();
   const [now, setNow] = useState(() => passNow());
   useEffect(() => {
     const id = window.setInterval(() => setNow(passNow()), 60_000);
@@ -252,8 +257,12 @@ function PassPage() {
   const main = selRewards[0];
   const selReached = info.level >= sel.level;
   const selState = cellState(s, sel.level, sel.track, selReached);
+  const selArt = PASS_ART.rewards[artKey(sel.level, sel.track)];
   const splash =
-    (main.type === "cosmetic" ? localArt(`${main.key}-splash`) : undefined) ?? localArt("fundo");
+    selArt?.splash ??
+    (main.type === "cosmetic" ? localArt(`${main.key}-splash`) : undefined) ??
+    PASS_ART.background ??
+    localArt("fundo");
   const weeksLeft = Math.max(1, Math.ceil(daysBetween(now, PASS_END) / 7));
   const phaseLabel =
     phase === "before"
@@ -302,7 +311,7 @@ function PassPage() {
             {/* Prêmio escolhido grande no lugar da arte */}
             <div className="absolute left-1/2 top-[22%] -translate-x-1/2 -translate-y-1/2 scale-[.62] opacity-70 sm:left-[36%] sm:top-[42%] sm:scale-100 sm:opacity-100">
               <div style={{ filter: "drop-shadow(0 0 40px rgba(232,199,122,.35))", opacity: 0.9 }}>
-                <RewardIcon reward={main} accent={GOLD} size="hero" bare plain />
+                <RewardIcon reward={main} accent={GOLD} size="hero" bare plain art={selArt?.icon} />
               </div>
             </div>
           </div>
@@ -324,7 +333,7 @@ function PassPage() {
             </Link>
             <Crown className="h-5 w-5 shrink-0" style={{ color: "#c9b48a" }} />
             <p className="min-w-0 truncate text-[14px] font-semibold text-[#f0e6d2] sm:text-[16px]" style={{ fontFamily: SERIF }}>
-              <span className="hidden sm:inline">Temporada 1 : </span>
+              <span className="hidden sm:inline">Passe da Temporada : </span>
               <span className="uppercase" style={{ letterSpacing: "0.04em" }}>{PASS_NAME}</span>
             </p>
             <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] sm:ml-3" style={{ color: "#c8aa6e" }}>
@@ -336,7 +345,7 @@ function PassPage() {
           <div className="flex flex-1 items-end px-5 pb-6 pt-10 sm:items-start sm:justify-end sm:px-14 sm:pt-[12%]">
             <div className="max-w-[360px]">
               <p className="text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#c8aa6e", letterSpacing: "0.08em", fontFamily: SERIF }}>
-                Temporada 1 | Nível {sel.level}
+                {PASS_NAME} | Nível {sel.level}
               </p>
               <h2
                 className="mt-2 text-[26px] font-semibold uppercase leading-[1.25] text-[#f0e6d2] sm:text-[30px]"
@@ -390,6 +399,7 @@ function PassPage() {
                         <TrackNode
                           key={t}
                           reward={lv[t][0]}
+                          art={PASS_ART.rewards[artKey(lv.level, t)]?.icon}
                           track={t}
                           state={cellState(s, lv.level, t, reached)}
                           selected={isSel && sel.track === t}
@@ -600,12 +610,15 @@ function Hex({ level, reached, current }: { level: number; reached: boolean; cur
 
 function TrackNode({
   reward,
+  art,
   track,
   state,
   selected,
   onSelect,
 }: {
   reward: Reward;
+  /** Ícone enviado pelo Admin para este prêmio. */
+  art?: string;
   track: Track;
   state: CellState;
   selected: boolean;
@@ -632,7 +645,7 @@ function TrackNode({
             className="absolute -top-[5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45"
             style={{ background: "#f0e6d2", boxShadow: "0 0 0 1.5px #14131a" }}
           />
-          <RewardIcon reward={reward} accent={GOLD} size="md" bare plain />
+          <RewardIcon reward={reward} accent={GOLD} size="md" bare plain art={art} />
         </span>
       ) : (
         <span
@@ -644,7 +657,7 @@ function TrackNode({
             opacity: locked ? 0.8 : 1,
           }}
         >
-          <RewardIcon reward={reward} accent={track === "premium" ? GOLD : SKY} size={track === "premium" ? "md" : "sm"} bare plain />
+          <RewardIcon reward={reward} accent={track === "premium" ? GOLD : SKY} size={track === "premium" ? "md" : "sm"} bare plain art={art} />
         </span>
       )}
       {state === "claimed" && (
@@ -666,6 +679,7 @@ function RewardIcon({
   size = "md",
   bare = false,
   plain = false,
+  art: adminArt,
 }: {
   reward: Reward;
   accent: string;
@@ -673,6 +687,8 @@ function RewardIcon({
   bare?: boolean;
   /** Sem moldura: ícone solto, como na trilha da Riot. */
   plain?: boolean;
+  /** Ícone enviado pelo Admin (tem prioridade). */
+  art?: string;
 }) {
   const px = size === "hero" ? 220 : size === "lg" ? 96 : size === "md" ? 46 : 38;
   const icon = size === "hero" ? "h-36 w-36" : size === "lg" ? "h-10 w-10" : size === "md" ? "h-8 w-8" : "h-6 w-6";
@@ -685,7 +701,7 @@ function RewardIcon({
         boxShadow: `inset 0 0 0 1px ${accent}55`,
       };
   if (reward.type === "cosmetic") {
-    const art = getDynamicCosmetic(walletKeyOfReward(reward))?.artUrl ?? localArt(reward.key);
+    const art = adminArt ?? getDynamicCosmetic(walletKeyOfReward(reward))?.artUrl ?? localArt(reward.key);
     return (
       <span className="grid shrink-0 place-items-center overflow-hidden" style={plain ? frame : { ...frame, background: "rgba(232,199,122,.10)" }}>
         {art ? <img src={art} alt="" className="h-full w-full object-contain" /> : <Star className={icon} style={{ color: accent }} fill="currentColor" strokeWidth={size === "hero" ? 0.6 : 1.5} />}
@@ -706,7 +722,7 @@ function RewardIcon({
               : reward.id === "double_lp" || reward.id === "double_arlys"
                 ? Zap
                 : Sparkles;
-  const art = localArt(reward.type === "powerup" ? `icone-${reward.id}` : `icone-${reward.type}`);
+  const art = adminArt ?? localArt(reward.type === "powerup" ? `icone-${reward.id}` : `icone-${reward.type}`);
   return (
     <span className="grid shrink-0 place-items-center overflow-hidden" style={frame}>
       {art ? <img src={art} alt="" className="h-full w-full object-contain" /> : <Icon className={icon} style={{ color: accent }} strokeWidth={size === "hero" ? 0.8 : 1.75} />}
@@ -764,6 +780,23 @@ function XpTable() {
   );
 }
 
+/** Resumo da trilha Estelar, contado do passe publicado. */
+function premiumPerks(): string[] {
+  const t = trackTotals("premium");
+  const out: string[] = [];
+  if (t.cosmetics) out.push(`${t.cosmetics} cosmético${t.cosmetics > 1 ? "s" : ""} exclusivo${t.cosmetics > 1 ? "s" : ""}`);
+  if (t.arlys) out.push(`${t.arlys} ✦ de volta ao longo da trilha`);
+  const rest = [
+    t.lp ? `${t.lp} LP` : "",
+    t.packs ? `${t.packs} pacote${t.packs > 1 ? "s" : ""} de cartas` : "",
+    t.chests ? `${t.chests} baú${t.chests > 1 ? "s" : ""}` : "",
+    t.powerups ? `${t.powerups} power-up${t.powerups > 1 ? "s" : ""}` : "",
+  ].filter(Boolean);
+  if (rest.length) out.push(rest.join(", "));
+  out.push("Os prêmios dos níveis já alcançados ficam liberados na hora");
+  return out;
+}
+
 function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCancel: () => void; onConfirm: () => void }) {
   const enough = balance >= PREMIUM_PRICE;
   return (
@@ -774,9 +807,9 @@ function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCance
         </p>
         <h3 className="mt-1.5 text-[19px] font-semibold text-foreground">Liberar por {PREMIUM_PRICE} ✦?</h3>
         <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">
-          <li>• 14 cosméticos exclusivos da Temporada 1</li>
-          <li>• 360 ✦ de volta ao longo da trilha</li>
-          <li>• 160 LP, 3 pacotes de cartas, 3 baús e power-ups</li>
+          {premiumPerks().map((t) => (
+            <li key={t}>• {t}</li>
+          ))}
           <li>• Os prêmios dos níveis já alcançados ficam liberados na hora</li>
         </ul>
         <p className="mt-3 text-[12.5px] tabular-nums" style={{ color: enough ? undefined : "#fca5a5" }}>

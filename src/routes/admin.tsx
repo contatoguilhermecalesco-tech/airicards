@@ -77,6 +77,7 @@ import { LightningAdminSection } from "@/components/admin/LightningAdminSection"
 import { ShopMascotAdminSection } from "@/components/admin/ShopMascotAdminSection";
 
 import { ShopItemsSection } from "@/components/admin/ShopItemsSection";
+import { BattlePassAdminSection } from "@/components/admin/BattlePassAdminSection";
 import { RefundsAdminSection } from "@/components/admin/RefundsAdminSection";
 import { GiftsAdminSection } from "@/components/admin/GiftsAdminSection";
 import { BundleBuilderSection } from "@/components/admin/BundleBuilderSection";
@@ -144,7 +145,8 @@ type PanelKey =
   | "concepts"
   | "maintenance"
   | "lightning"
-  | "shop-mascot";
+  | "shop-mascot"
+  | "battle-pass";
 
 type PanelDef = {
   key: PanelKey;
@@ -184,6 +186,7 @@ const ADMIN_PANELS: PanelDef[] = [
   { key: "concepts", label: "Bundle concepts", hint: "Diário criativo dos bundles", Icon: ScrollText, color: "#e879f9", wide: true, group: "loja", keywords: "ideia arte conceito" },
   { key: "refunds", label: "Reembolsos", hint: "Devolver Arlys e remover itens", Icon: Undo2, color: "#fb7185", wide: true, group: "loja", keywords: "devolver compra estorno" },
   { key: "shop-mascot", label: "Airi da Loja", hint: "Normal ou Black Friday", Icon: Sparkles, color: "#e879f9", group: "loja", keywords: "mascote black friday" },
+  { key: "battle-pass", label: "Passe da Temporada", hint: "Criar e editar o passe: níveis, prêmios, XP e artes", Icon: Crown, color: "#e8c77a", wide: true, group: "eventos", keywords: "passe batalha temporada estelar niveis premios xp arte splash" },
   { key: "duels", label: "Duelos", hint: "Encerrar por WO / cancelar", Icon: Swords, color: "#f87171", wide: true, group: "eventos", keywords: "wo partida" },
   { key: "lightning", label: "Desafio Relâmpago", hint: "Abrir, fechar ou liberar nova rodada", Icon: Zap, color: "#c084fc", group: "eventos", keywords: "relampago desafio rodada" },
   { key: "exam", label: "Provas", hint: "Habilitar e resetar prova mensal", Icon: GraduationCap, color: "#22d3ee", group: "eventos", keywords: "simulado exame mensal" },
@@ -507,6 +510,7 @@ function AdminPage() {
                 {openPanel === "concepts" && <BundleConceptsSection />}
                 {openPanel === "maintenance" && <MaintenanceAdminSection />}
                 {openPanel === "lightning" && <LightningAdminSection />}
+                {openPanel === "battle-pass" && <BattlePassAdminSection />}
                 {openPanel === "shop-mascot" && <ShopMascotAdminSection />}
               </div>
             </>

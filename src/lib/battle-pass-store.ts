@@ -11,6 +11,7 @@ import { listShopItems } from "@/lib/shop";
 import { packHasDeck, ownsPack, grantPackDeck } from "@/lib/pack-grant";
 import { rarityForPrice } from "@/lib/shop-pricing";
 import { walletKeyOf } from "@/lib/gift-art";
+import { passConfigReady } from "@/lib/battle-pass-config";
 import {
   PASS_SEASON_ID,
   PASS_START,
@@ -154,7 +155,7 @@ function ensureWeekly(s: PassState, profileId: string, now: Date): PassState {
 }
 
 function canWrite(): boolean {
-  return isStoreHydrated() && !!getCurrentProfile() && currentPassPhase() === "active";
+  return isStoreHydrated() && passConfigReady() && !!getCurrentProfile() && currentPassPhase() === "active";
 }
 
 /* --------------------------------- XP ----------------------------------- */
@@ -373,7 +374,7 @@ export async function claimBonus(): Promise<string[]> {
 
 /** Compra o Passe Estelar com Arlys. */
 export async function buyPremium(): Promise<"ok" | "owned" | "no_funds" | "closed"> {
-  if (!isStoreHydrated() || currentPassPhase() === "ended") return "closed";
+  if (!isStoreHydrated() || !passConfigReady() || currentPassPhase() === "ended") return "closed";
   if (getPass().premium) return "owned";
   const ok = await spend(PREMIUM_PRICE, "Passe Estelar · Temporada 1");
   if (!ok) return "no_funds";

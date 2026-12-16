@@ -1,5 +1,7 @@
 # Artes do Passe da Temporada 1 — "Primeira Luz"
 
+> **Jeito principal agora: Admin → Passe da Temporada.** Lá dá para criar e editar o passe inteiro (níveis, prêmios, XP, datas, preço) e enviar o fundo, os ícones e as splash arts sem mexer no código. Os arquivos desta pasta continuam funcionando como reserva.
+
 Os prêmios exclusivos já funcionam: quem resgata fica com o item na carteira.
 A arte aparece assim que o item existir. Há dois jeitos:
 

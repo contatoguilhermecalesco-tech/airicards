@@ -1,31 +1,42 @@
 // Passe da Temporada — regras puras (sem React, sem Supabase).
 // Especificação aprovada: docs/passe-temporada-1.md (versão 2, 30 níveis).
 
-export const PASS_SEASON_ID = "2027-S1";
-export const PASS_NAME = "Primeira Luz";
-/** 1º de janeiro de 2027, 00:00 (horário do aparelho). */
-export const PASS_START = new Date(2027, 0, 1);
-/** Termina em 31 de março de 2027, 23:59:59. */
-export const PASS_END = new Date(2027, 2, 31, 23, 59, 59);
+// Os valores abaixo são "vivos": começam com o Passe 1 e são trocados pelo
+// passe que o Admin publicar (applyPassConfig). Quem importa vê o valor atual.
+export let PASS_SEASON_ID = "2027-S1";
+export let PASS_NAME = "Primeira Luz";
+/** Início (00:00 do dia, horário do aparelho). */
+export let PASS_START = new Date(2027, 0, 1);
+/** Fim (23:59:59 do último dia). */
+export let PASS_END = new Date(2027, 2, 31, 23, 59, 59);
 
-export const PASS_LEVELS = 30;
-export const PREMIUM_PRICE = 500;
-/** Depois do nível 30: cada 1.000 XP vale 25 ✦, até 10 vezes. */
-export const BONUS_XP_STEP = 1000;
-export const BONUS_ARLYS = 25;
-export const BONUS_MAX = 10;
+export let PASS_LEVELS = 30;
+export let PREMIUM_PRICE = 500;
+/** Depois do último nível: cada BONUS_XP_STEP XP vale BONUS_ARLYS ✦, até BONUS_MAX vezes. */
+export let BONUS_XP_STEP = 1000;
+export let BONUS_ARLYS = 25;
+export let BONUS_MAX = 10;
 /** "Vento a favor": quem está 3+ níveis atrás do ritmo ganha +50%. */
 export const CATCHUP_GAP = 3;
 export const CATCHUP_MULTIPLIER = 1.5;
 
+/** XP da barra de cada nível (índice 0 = nível 1). */
+export let XP_PER_LEVEL: number[] = Array.from({ length: 30 }, (_, i) => (i < 10 ? 600 : i < 20 ? 750 : 900));
+
+/** Artes enviadas pelo Admin: fundo da temporada e ícone/splash de cada prêmio. */
+export type PassArt = {
+  background?: string;
+  /** Chave: "<nível>:<free|premium>". */
+  rewards: Record<string, { icon?: string; splash?: string }>;
+};
+export let PASS_ART: PassArt = { rewards: {} };
+
 /* --------------------------------- XP ---------------------------------- */
 
-/** XP da barra que libera o nível `level` (1–30). */
+/** XP da barra que libera o nível `level`. */
 export function xpForLevel(level: number): number {
   if (level < 1 || level > PASS_LEVELS) return 0;
-  if (level <= 10) return 600;
-  if (level <= 20) return 750;
-  return 900;
+  return XP_PER_LEVEL[level - 1] ?? XP_PER_LEVEL[XP_PER_LEVEL.length - 1] ?? 750;
 }
 
 /** XP acumulado para alcançar o nível (nível 0 = 0 XP). */
@@ -35,8 +46,8 @@ export function xpToReach(level: number): number {
   return total;
 }
 
-/** Total para completar o passe (22.500 XP). */
-export const PASS_TOTAL_XP = xpToReach(PASS_LEVELS);
+/** Total para completar o passe. */
+export let PASS_TOTAL_XP = xpToReach(PASS_LEVELS);
 
 export type LevelInfo = {
   /** Nível alcançado (0–30). Prêmios até este nível estão liberados. */
@@ -104,7 +115,8 @@ export type XpSource =
   | "exam_done"
   | "weekly_mission";
 
-export const XP_TABLE: Record<XpSource, { xp: number; dailyCap?: number; label: string }> = {
+export type XpRule = { xp: number; dailyCap?: number; label: string };
+export const DEFAULT_XP_TABLE: Record<XpSource, XpRule> = {
   review: { xp: 2, dailyCap: 100, label: "Carta revisada" },
   first_study: { xp: 100, dailyCap: 1, label: "Primeiro estudo do dia" },
   daily_mission: { xp: 50, dailyCap: 3, label: "Missão diária" },
@@ -120,6 +132,7 @@ export const XP_TABLE: Record<XpSource, { xp: number; dailyCap?: number; label: 
   exam_done: { xp: 300, label: "Prova mensal" },
   weekly_mission: { xp: 300, label: "Missão semanal" },
 };
+export let XP_TABLE: Record<XpSource, XpRule> = DEFAULT_XP_TABLE;
 
 /* ------------------------------ Recompensas ---------------------------- */
 
@@ -132,15 +145,22 @@ export type PowerupId =
   | "hint_arcana"
   | "promo_amulet";
 
-export type PassCosmeticSlot =
-  | "player_card"
-  | "emote"
-  | "title"
-  | "nameplate"
-  | "enemy_seal"
-  | "table"
-  | "overlay"
-  | "decoration";
+/** Slot do cosmético (os da loja + "emote"). */
+export type PassCosmeticSlot = string;
+
+export const PASS_SLOT_LABEL: Record<string, string> = {
+  player_card: "Cartão de jogador",
+  emote: "Emote da Airi",
+  title: "Título",
+  nameplate: "Placa de nome",
+  enemy_seal: "Selo de inimigo",
+  table: "Mesa",
+  overlay: "Fundo animado",
+  decoration: "Decoração",
+  deck_frame: "Moldura de deck",
+  sound: "Som",
+  charm: "Amuleto",
+};
 
 export type Reward =
   | { type: "arlys"; amount: number }
@@ -166,7 +186,7 @@ export function walletKeyOfReward(r: Extract<Reward, { type: "cosmetic" }>): str
 
 export type PassLevel = { level: number; free: Reward[]; premium: Reward[] };
 
-export const PASS_REWARDS: PassLevel[] = [
+export const DEFAULT_PASS_REWARDS: PassLevel[] = [
   { level: 1, free: [a(30)], premium: [cos("player_card", "s1_primeira_luz", "Cartão “Primeira Luz”")] },
   { level: 2, free: [pu("streak_shield")], premium: [a(40)] },
   { level: 3, free: [lp(25)], premium: [cos("emote", "s1_oi", "Emote da Airi “Oi!”")] },
@@ -207,6 +227,8 @@ export const PASS_REWARDS: PassLevel[] = [
   },
 ];
 
+export let PASS_REWARDS: PassLevel[] = DEFAULT_PASS_REWARDS;
+
 export function rewardsFor(level: number, track: Track): Reward[] {
   return PASS_REWARDS[level - 1]?.[track] ?? [];
 }
@@ -228,7 +250,7 @@ export function rewardLabel(r: Reward): string {
     case "lp":
       return `${r.amount} LP`;
     case "powerup":
-      return POWERUP_LABEL[r.id];
+      return POWERUP_LABEL[r.id] ?? r.id;
     case "pack":
       return "Pacote de cartas";
     case "chest":
@@ -287,10 +309,15 @@ export type WeeklyMission = {
   done: boolean;
 };
 
-/** Semana da temporada (1–13) a partir da data. */
+/** Quantas semanas a temporada tem. */
+export function passWeeks(): number {
+  return Math.max(1, Math.ceil((PASS_END.getTime() - PASS_START.getTime()) / (7 * 86_400_000)));
+}
+
+/** Semana da temporada (1–N) a partir da data. */
 export function passWeek(now: Date): number {
   const days = Math.floor((now.getTime() - PASS_START.getTime()) / 86_400_000);
-  return Math.min(13, Math.max(1, Math.floor(days / 7) + 1));
+  return Math.min(passWeeks(), Math.max(1, Math.floor(days / 7) + 1));
 }
 
 function hash(s: string): number {
@@ -321,3 +348,169 @@ export function weeklyMissionsFor(profileId: string, week: number): WeeklyMissio
     done: false,
   }));
 }
+
+/* ------------------------ Configuração (Admin) ------------------------- */
+
+/** Passe completo como o Admin edita e publica (guardado em app_settings). */
+export type PassConfig = {
+  seasonId: string;
+  name: string;
+  /** "AAAA-MM-DD" */
+  start: string;
+  /** "AAAA-MM-DD" (último dia, inclusive) */
+  end: string;
+  premiumPrice: number;
+  bonus: { step: number; arlys: number; max: number };
+  /** Um item por nível. */
+  levels: { xp: number; free: Reward[]; premium: Reward[] }[];
+  xpTable: Record<XpSource, { xp: number; dailyCap?: number }>;
+  art: PassArt;
+};
+
+const ymd = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
+function parseYmd(v: string, endOfDay: boolean): Date | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+  if (!m) return null;
+  return endOfDay ? new Date(+m[1], +m[2] - 1, +m[3], 23, 59, 59) : new Date(+m[1], +m[2] - 1, +m[3]);
+}
+
+/** O Passe 1 ("Primeira Luz"), que vale enquanto o Admin não publica outro. */
+export function defaultPassConfig(): PassConfig {
+  return {
+    seasonId: "2027-S1",
+    name: "Primeira Luz",
+    start: "2027-01-01",
+    end: "2027-03-31",
+    premiumPrice: 500,
+    bonus: { step: 1000, arlys: 25, max: 10 },
+    levels: DEFAULT_PASS_REWARDS.map((lv, i) => ({
+      xp: i < 10 ? 600 : i < 20 ? 750 : 900,
+      free: lv.free.map((r) => ({ ...r })),
+      premium: lv.premium.map((r) => ({ ...r })),
+    })),
+    xpTable: Object.fromEntries(
+      (Object.keys(DEFAULT_XP_TABLE) as XpSource[]).map((k) => [k, { xp: DEFAULT_XP_TABLE[k].xp, dailyCap: DEFAULT_XP_TABLE[k].dailyCap }]),
+    ) as PassConfig["xpTable"],
+    art: { rewards: {} },
+  };
+}
+
+/** Configuração atual (o que está valendo agora). */
+export function currentPassConfig(): PassConfig {
+  return {
+    seasonId: PASS_SEASON_ID,
+    name: PASS_NAME,
+    start: ymd(PASS_START),
+    end: ymd(PASS_END),
+    premiumPrice: PREMIUM_PRICE,
+    bonus: { step: BONUS_XP_STEP, arlys: BONUS_ARLYS, max: BONUS_MAX },
+    levels: PASS_REWARDS.map((lv) => ({ xp: xpForLevel(lv.level), free: lv.free, premium: lv.premium })),
+    xpTable: Object.fromEntries(
+      (Object.keys(XP_TABLE) as XpSource[]).map((k) => [k, { xp: XP_TABLE[k].xp, dailyCap: XP_TABLE[k].dailyCap }]),
+    ) as PassConfig["xpTable"],
+    art: PASS_ART,
+  };
+}
+
+const num = (v: unknown, min: number, fallback: number) =>
+  typeof v === "number" && Number.isFinite(v) ? Math.max(min, Math.round(v)) : fallback;
+
+function parseReward(v: unknown): Reward | null {
+  if (!v || typeof v !== "object") return null;
+  const o = v as Record<string, unknown>;
+  switch (o.type) {
+    case "arlys":
+    case "lp":
+      return { type: o.type, amount: num(o.amount, 1, 10) };
+    case "powerup":
+      return typeof o.id === "string" ? { type: "powerup", id: o.id as PowerupId } : null;
+    case "pack":
+      return { type: "pack" };
+    case "chest":
+      return { type: "chest" };
+    case "cosmetic":
+      return typeof o.slot === "string" && typeof o.key === "string" && o.key
+        ? { type: "cosmetic", slot: o.slot, key: o.key, name: typeof o.name === "string" && o.name ? o.name : o.key }
+        : null;
+    default:
+      return null;
+  }
+}
+
+/** Valida o que veio do banco. Devolve null se não der para usar. */
+export function parsePassConfig(raw: unknown): PassConfig | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as Record<string, unknown>;
+  const base = defaultPassConfig();
+  const start = typeof o.start === "string" && parseYmd(o.start, false) ? o.start : null;
+  const end = typeof o.end === "string" && parseYmd(o.end, true) ? o.end : null;
+  if (!start || !end || typeof o.seasonId !== "string" || !o.seasonId.trim()) return null;
+  const levelsRaw = Array.isArray(o.levels) ? o.levels : [];
+  const levels = levelsRaw
+    .map((lv) => {
+      const l = (lv ?? {}) as Record<string, unknown>;
+      const list = (x: unknown) => (Array.isArray(x) ? x.map(parseReward).filter((r): r is Reward => Boolean(r)) : []);
+      return { xp: num(l.xp, 1, 750), free: list(l.free), premium: list(l.premium) };
+    })
+    .slice(0, 100);
+  if (!levels.length) return null;
+  const b = (o.bonus ?? {}) as Record<string, unknown>;
+  const xt = (o.xpTable ?? {}) as Record<string, unknown>;
+  const xpTable = { ...base.xpTable };
+  for (const k of Object.keys(xpTable) as XpSource[]) {
+    const r = xt[k] as Record<string, unknown> | undefined;
+    if (r) xpTable[k] = { xp: num(r.xp, 0, xpTable[k].xp), dailyCap: r.dailyCap == null || r.dailyCap === 0 ? undefined : num(r.dailyCap, 1, 1) };
+  }
+  const artRaw = (o.art ?? {}) as Record<string, unknown>;
+  const rewardsArt: PassArt["rewards"] = {};
+  if (artRaw.rewards && typeof artRaw.rewards === "object") {
+    for (const [k, v] of Object.entries(artRaw.rewards as Record<string, unknown>)) {
+      const r = (v ?? {}) as Record<string, unknown>;
+      const icon = typeof r.icon === "string" && r.icon ? r.icon : undefined;
+      const splash = typeof r.splash === "string" && r.splash ? r.splash : undefined;
+      if (icon || splash) rewardsArt[k] = { icon, splash };
+    }
+  }
+  return {
+    seasonId: o.seasonId.trim(),
+    name: typeof o.name === "string" && o.name.trim() ? o.name.trim() : "Passe da Temporada",
+    start,
+    end,
+    premiumPrice: num(o.premiumPrice, 0, base.premiumPrice),
+    bonus: { step: num(b.step, 1, base.bonus.step), arlys: num(b.arlys, 0, base.bonus.arlys), max: num(b.max, 0, base.bonus.max) },
+    levels,
+    xpTable,
+    art: {
+      background: typeof artRaw.background === "string" && artRaw.background ? artRaw.background : undefined,
+      rewards: rewardsArt,
+    },
+  };
+}
+
+/** Troca o passe que está valendo (todos os valores "vivos" acima). */
+export function applyPassConfig(cfg: PassConfig): void {
+  PASS_SEASON_ID = cfg.seasonId;
+  PASS_NAME = cfg.name;
+  PASS_START = parseYmd(cfg.start, false) ?? PASS_START;
+  PASS_END = parseYmd(cfg.end, true) ?? PASS_END;
+  PREMIUM_PRICE = cfg.premiumPrice;
+  BONUS_XP_STEP = cfg.bonus.step;
+  BONUS_ARLYS = cfg.bonus.arlys;
+  BONUS_MAX = cfg.bonus.max;
+  PASS_LEVELS = cfg.levels.length;
+  XP_PER_LEVEL = cfg.levels.map((l) => l.xp);
+  PASS_REWARDS = cfg.levels.map((l, i) => ({ level: i + 1, free: l.free, premium: l.premium }));
+  PASS_TOTAL_XP = xpToReach(PASS_LEVELS);
+  XP_TABLE = Object.fromEntries(
+    (Object.keys(DEFAULT_XP_TABLE) as XpSource[]).map((k) => [
+      k,
+      { label: DEFAULT_XP_TABLE[k].label, xp: cfg.xpTable[k]?.xp ?? DEFAULT_XP_TABLE[k].xp, dailyCap: cfg.xpTable[k] ? cfg.xpTable[k].dailyCap : DEFAULT_XP_TABLE[k].dailyCap },
+    ]),
+  ) as Record<XpSource, XpRule>;
+  PASS_ART = cfg.art;
+}
+
+/** Chave da arte de um prêmio. */
+export const artKey = (level: number, track: Track) => `${level}:${track}`;

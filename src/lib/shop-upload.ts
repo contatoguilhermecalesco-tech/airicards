@@ -229,3 +229,24 @@ export async function measureHatFit(
     brimWidth: (bestX1 - bestX0 + 1) / cw,
   };
 }
+
+/* --------------------------- Passe da Temporada -------------------------- */
+
+/**
+ * Artes do passe em `shop-featured/pass/<temporada>/`.
+ * - "icon": ícone de prêmio (PNG/WebP transparente).
+ * - "wallpaper": fundo da temporada ou splash de prêmio (16:9).
+ */
+export async function uploadPassArt(seasonId: string, name: string, file: File, kind: "icon" | "wallpaper"): Promise<string> {
+  if (!isAcceptedImage(file)) throw new Error("Use uma imagem JPG, PNG ou WebP.");
+  if (kind === "icon" && file.type === "image/jpeg") throw new Error("Ícone: use PNG ou WebP com fundo transparente.");
+  const ready = kind === "wallpaper" ? await compressSplash(file) : await prepareTransparentArt(file);
+  const ext = ready.type === "image/png" ? "png" : ready.type === "image/webp" ? "webp" : "jpg";
+  const safe = (v: string) => v.replace(/[^a-zA-Z0-9._-]/g, "_") || "x";
+  const key = `pass/${safe(seasonId)}/${safe(name)}-${Date.now()}.${ext}`;
+  const { error: upErr } = await supabase.storage.from(BUCKET).upload(key, ready, { upsert: false, contentType: ready.type });
+  if (upErr) throw upErr;
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(key, SIGN_EXPIRY_SECONDS);
+  if (error || !data?.signedUrl) throw error ?? new Error("Falha ao gerar a URL da imagem.");
+  return data.signedUrl;
+}

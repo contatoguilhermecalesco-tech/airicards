@@ -1,4 +1,5 @@
 import { test, expect } from "bun:test";
+import * as live from "./battle-pass";
 import {
   PASS_TOTAL_XP,
   PASS_REWARDS,
@@ -8,6 +9,10 @@ import {
   weeklyMissionsFor,
   passPhase,
   passWeek,
+  defaultPassConfig,
+  parsePassConfig,
+  applyPassConfig,
+  rewardsFor,
 } from "./battle-pass";
 
 test("30 níveis somam 22.500 XP", () => {
@@ -61,4 +66,30 @@ test("fases e semanas", () => {
   expect(passWeek(new Date(2027, 0, 1))).toBe(1);
   expect(passWeek(new Date(2027, 0, 8))).toBe(2);
   expect(passWeek(new Date(2027, 2, 31))).toBe(13);
+});
+
+test("config do Admin: valida, aplica e volta ao Passe 1", () => {
+  const def = defaultPassConfig();
+  expect(parsePassConfig(JSON.parse(JSON.stringify(def)))).toEqual(JSON.parse(JSON.stringify(def)));
+  expect(parsePassConfig({ seasonId: "", start: "x" })).toBeNull();
+  const cfg = parsePassConfig({
+    ...def,
+    seasonId: "2027-S2",
+    start: "2027-04-01",
+    end: "2027-06-30",
+    levels: [
+      { xp: 100, free: [{ type: "arlys", amount: 10 }], premium: [{ type: "cosmetic", slot: "title", key: "s2_x", name: "X" }] },
+      { xp: 200, free: [{ type: "lixo" }], premium: [] },
+    ],
+  });
+  applyPassConfig(cfg);
+  const m = live;
+  expect(m.PASS_LEVELS).toBe(2);
+  expect(m.PASS_TOTAL_XP).toBe(300);
+  expect(levelFromXp(150).level).toBe(1);
+  expect(rewardsFor(2, "free")).toEqual([]);
+  expect(passPhase(new Date(2027, 4, 1))).toBe("active");
+  applyPassConfig(defaultPassConfig());
+  expect(m.PASS_LEVELS).toBe(30);
+  expect(m.PASS_TOTAL_XP).toBe(22500);
 });

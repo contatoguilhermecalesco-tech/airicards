@@ -198,6 +198,11 @@ export function getDynamicCosmeticById(
   return byItemId.get(itemId);
 }
 
+/** Todos os cosméticos criados no Admin (ativos ou não). */
+export function listDynamicCosmetics(): DynamicCosmetic[] {
+  return Array.from(byItemId.values());
+}
+
 /** Admin: registra/atualiza um item recém-criado sem esperar o recarregamento. */
 export function upsertDynamicCosmetic(item: DynamicCosmetic) {
   const list = Array.from(byItemId.values()).filter((c) => c.id !== item.id);
