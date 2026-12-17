@@ -24,11 +24,32 @@ export const CATCHUP_MULTIPLIER = 1.5;
 export let XP_PER_LEVEL: number[] = Array.from({ length: 30 }, (_, i) => (i < 10 ? 600 : i < 20 ? 750 : 900));
 
 /** Artes enviadas pelo Admin: fundo da temporada e ícone/splash de cada prêmio. */
+/**
+ * Enquadramento de uma arte larga no palco do passe, separado para celular
+ * (m) e PC (d): posição em % (x: 0 = esquerda, 100 = direita; y: 0 = topo,
+ * 100 = base) e zoom (1 = sem zoom, até 3).
+ */
+export type ArtFrame = { mx: number; my: number; mz: number; dx: number; dy: number; dz: number };
+export const DEFAULT_FRAME: ArtFrame = { mx: 50, my: 50, mz: 1, dx: 35, dy: 20, dz: 1 };
+
 export type PassArt = {
   background?: string;
+  backgroundFrame?: ArtFrame;
   /** Chave: "<nível>:<free|premium>". */
-  rewards: Record<string, { icon?: string; splash?: string }>;
+  rewards: Record<string, { icon?: string; splash?: string; splashFrame?: ArtFrame }>;
 };
+
+/** Lê o enquadramento salvo (aceita o antigo "FocusX" só da horizontal no celular). */
+export function parseFrame(v: unknown, legacyX?: unknown): ArtFrame | undefined {
+  const pct = (x: unknown, d: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(100, Math.max(0, Math.round(x))) : d);
+  const zoom = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? Math.min(3, Math.max(1, Math.round(x * 100) / 100)) : 1);
+  if (v && typeof v === "object") {
+    const o = v as Record<string, unknown>;
+    return { mx: pct(o.mx, 50), my: pct(o.my, 50), mz: zoom(o.mz), dx: pct(o.dx, 35), dy: pct(o.dy, 20), dz: zoom(o.dz) };
+  }
+  if (typeof legacyX === "number") return { ...DEFAULT_FRAME, mx: pct(legacyX, 50) };
+  return undefined;
+}
 export let PASS_ART: PassArt = { rewards: {} };
 
 /* --------------------------------- XP ---------------------------------- */
@@ -470,7 +491,8 @@ export function parsePassConfig(raw: unknown): PassConfig | null {
       const r = (v ?? {}) as Record<string, unknown>;
       const icon = typeof r.icon === "string" && r.icon ? r.icon : undefined;
       const splash = typeof r.splash === "string" && r.splash ? r.splash : undefined;
-      if (icon || splash) rewardsArt[k] = { icon, splash };
+      const splashFrame = parseFrame(r.splashFrame, r.splashFocusX);
+      if (icon || splash) rewardsArt[k] = { icon, splash, ...(splashFrame ? { splashFrame } : {}) };
     }
   }
   return {
@@ -484,6 +506,10 @@ export function parsePassConfig(raw: unknown): PassConfig | null {
     xpTable,
     art: {
       background: typeof artRaw.background === "string" && artRaw.background ? artRaw.background : undefined,
+      ...((): { backgroundFrame?: ArtFrame } => {
+        const fr = parseFrame(artRaw.backgroundFrame, artRaw.backgroundFocusX);
+        return fr ? { backgroundFrame: fr } : {};
+      })(),
       rewards: rewardsArt,
     },
   };

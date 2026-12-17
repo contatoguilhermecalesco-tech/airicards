@@ -1,13 +1,15 @@
 // Admin → Passe da Temporada: criar e editar o passe inteiro de dentro do app.
 // O rascunho fica em app_settings.battle_pass_draft (só o Admin vê) e o
 // "Publicar" grava em app_settings.battle_pass (vale para todos na hora).
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { ChevronDown, ExternalLink, ImagePlus, Loader2, Plus, Sparkles, Trash2, Upload, X } from "lucide-react";
 import { setSetting, useAppSettings } from "@/lib/app-settings";
 import {
   DEFAULT_XP_TABLE,
+  DEFAULT_FRAME,
+  type ArtFrame,
   PASS_SLOT_LABEL,
   artKey,
   currentPassConfig,
@@ -314,6 +316,13 @@ function GeneralTab({ draft, update, liveSeasonId }: EditProps & { liveSeasonId:
           }}
           onRemove={() => update((d) => void delete d.art.background)}
         />
+        {draft.art.background && (
+          <FramePicker
+            url={draft.art.background}
+            value={draft.art.backgroundFrame ?? DEFAULT_FRAME}
+            onChange={(v) => update((d) => void (d.art.backgroundFrame = v))}
+          />
+        )}
       </div>
     </div>
   );
@@ -435,7 +444,7 @@ function TrackEditor({ draft, update, index, track }: EditProps & { index: numbe
   const rewards = draft.levels[index][track];
   const key = artKey(index + 1, track);
   const art = draft.art.rewards[key] ?? {};
-  const setArt = (patch: { icon?: string | null; splash?: string | null }) =>
+  const setArt = (patch: { icon?: string | null; splash?: string | null; splashFrame?: ArtFrame }) =>
     update((d) => {
       const cur = { ...(d.art.rewards[key] ?? {}) };
       if (patch.icon !== undefined) {
@@ -444,8 +453,12 @@ function TrackEditor({ draft, update, index, track }: EditProps & { index: numbe
       }
       if (patch.splash !== undefined) {
         if (patch.splash) cur.splash = patch.splash;
-        else delete cur.splash;
+        else {
+          delete cur.splash;
+          delete cur.splashFrame;
+        }
       }
+      if (patch.splashFrame !== undefined) cur.splashFrame = patch.splashFrame;
       if (cur.icon || cur.splash) d.art.rewards[key] = cur;
       else delete d.art.rewards[key];
     });
@@ -492,6 +505,11 @@ function TrackEditor({ draft, update, index, track }: EditProps & { index: numbe
             onRemove={() => setArt({ splash: null })}
           />
         </div>
+        {art.splash && (
+          <div className="col-span-2">
+            <FramePicker url={art.splash} value={art.splashFrame ?? DEFAULT_FRAME} onChange={(v) => setArt({ splashFrame: v })} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -750,5 +768,129 @@ function ArtSlot({
         </span>
       )}
     </div>
+  );
+}
+
+/** Prévia do recorte, igual ao palco do passe. */
+function FramePreview({ url, x, y, z, w, h, fade }: { url: string; x: number; y: number; z: number; w: number; h: number; fade?: boolean }) {
+  return (
+    <div className="relative overflow-hidden rounded-md bg-black" style={{ width: w, height: h }}>
+      <img
+        src={url}
+        alt=""
+        draggable={false}
+        className="h-full w-full object-cover"
+        style={{ objectPosition: `${x}% ${y}%`, transformOrigin: `${x}% ${y}%`, transform: `scale(${z})` }}
+      />
+      {fade && <div className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-b from-transparent to-black" />}
+    </div>
+  );
+}
+
+/**
+ * Enquadramento da arte larga: posição (horizontal e vertical) e zoom, com
+ * ajuste separado para celular e PC. Arrastar a prévia também move a arte.
+ */
+function FramePicker({ url, value, onChange }: { url: string; value: ArtFrame; onChange: (v: ArtFrame) => void }) {
+  const [device, setDevice] = useState<"m" | "d">("m");
+  const x = device === "m" ? value.mx : value.dx;
+  const y = device === "m" ? value.my : value.dy;
+  const z = device === "m" ? value.mz : value.dz;
+  const set = (patch: Partial<{ x: number; y: number; z: number }>) =>
+    onChange(
+      device === "m"
+        ? { ...value, mx: patch.x ?? value.mx, my: patch.y ?? value.my, mz: patch.z ?? value.mz }
+        : { ...value, dx: patch.x ?? value.dx, dy: patch.y ?? value.dy, dz: patch.z ?? value.dz },
+    );
+  const drag = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
+  const pct = (v: number) => Math.min(100, Math.max(0, Math.round(v)));
+  // Tamanhos das prévias na mesma proporção do palco (celular ~375×400, PC ~1024×640).
+  const sizes = { m: { w: 96, h: 102 }, d: { w: 176, h: 110 } };
+  return (
+    <div className="mt-2 rounded-lg bg-black/20 p-2.5">
+      <div className="mb-2 flex items-center gap-1">
+        <span className="mr-auto text-[11px] font-medium text-muted-foreground">Enquadramento</span>
+        {(["m", "d"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setDevice(k)}
+            className={`h-7 rounded-md px-2.5 text-[11.5px] font-semibold ${device === k ? "bg-white/10 text-foreground" : "text-muted-foreground"}`}
+          >
+            {k === "m" ? "Celular" : "PC"}
+          </button>
+        ))}
+      </div>
+      <div className="flex flex-wrap items-start gap-3">
+        {(["m", "d"] as const).map((k) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setDevice(k)}
+            onPointerDown={(e) => {
+              if (k !== device) return;
+              (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+              drag.current = { px: e.clientX, py: e.clientY, x, y };
+            }}
+            onPointerMove={(e) => {
+              const d = drag.current;
+              if (!d || k !== device) return;
+              // Arrastar para a direita mostra mais da esquerda (como mover a foto).
+              const { w, h } = sizes[k];
+              set({ x: pct(d.x - ((e.clientX - d.px) / w) * 50 / z), y: pct(d.y - ((e.clientY - d.py) / h) * 50 / z) });
+            }}
+            onPointerUp={() => (drag.current = null)}
+            className={`touch-none rounded-lg p-0.5 ${k === device ? "cursor-move ring-2 ring-[#e8c77a]" : "opacity-60"}`}
+            title={k === device ? "Arraste para mover a arte" : k === "m" ? "Editar o celular" : "Editar o PC"}
+          >
+            <FramePreview url={url} x={k === "m" ? value.mx : value.dx} y={k === "m" ? value.my : value.dy} z={k === "m" ? value.mz : value.dz} {...sizes[k]} fade={k === "m"} />
+            <span className="mt-0.5 block text-center text-[10px] text-muted-foreground">{k === "m" ? "Celular" : "PC"}</span>
+          </button>
+        ))}
+        <div className="min-w-[180px] flex-1 space-y-1.5">
+          <FrameSlider label="Horizontal" value={x} min={0} max={100} onChange={(v) => set({ x: v })} format={(v) => (v < 20 ? "esquerda" : v > 80 ? "direita" : v === 50 ? "centro" : `${v}%`)} />
+          <FrameSlider label="Vertical" value={y} min={0} max={100} onChange={(v) => set({ y: v })} format={(v) => (v < 20 ? "topo" : v > 80 ? "base" : v === 50 ? "meio" : `${v}%`)} />
+          <FrameSlider label="Zoom" value={Math.round(z * 100)} min={100} max={300} step={5} onChange={(v) => set({ z: v / 100 })} format={(v) => `${v}%`} />
+          <button
+            type="button"
+            onClick={() =>
+              onChange(device === "m" ? { ...value, mx: DEFAULT_FRAME.mx, my: DEFAULT_FRAME.my, mz: 1 } : { ...value, dx: DEFAULT_FRAME.dx, dy: DEFAULT_FRAME.dy, dz: 1 })
+            }
+            className="text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+          >
+            Voltar ao padrão ({device === "m" ? "celular" : "PC"})
+          </button>
+        </div>
+      </div>
+      <p className="mt-1.5 text-[10.5px] text-muted-foreground">Dica: arraste a prévia selecionada para mover a arte.</p>
+    </div>
+  );
+}
+
+function FrameSlider({
+  label: text,
+  value,
+  min,
+  max,
+  step = 1,
+  onChange,
+  format,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onChange: (v: number) => void;
+  format: (v: number) => string;
+}) {
+  return (
+    <label className="block">
+      <span className="flex justify-between text-[11px] text-muted-foreground">
+        <span>{text}</span>
+        <span className="tabular-nums text-foreground/80">{format(value)}</span>
+      </span>
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[#e8c77a]" />
+    </label>
   );
 }

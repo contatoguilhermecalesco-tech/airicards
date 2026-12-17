@@ -31,6 +31,8 @@ import {
   PREMIUM_PRICE,
   PASS_REWARDS,
   rewardsFor,
+  DEFAULT_FRAME,
+  type ArtFrame,
   PASS_ART,
   artKey,
   trackTotals,
@@ -263,6 +265,9 @@ function PassPage() {
     (main.type === "cosmetic" ? localArt(`${main.key}-splash`) : undefined) ??
     PASS_ART.background ??
     localArt("fundo");
+  const splashFrame =
+    (selArt?.splash ? selArt.splashFrame : PASS_ART.background && splash === PASS_ART.background ? PASS_ART.backgroundFrame : undefined) ??
+    DEFAULT_FRAME;
   const weeksLeft = Math.max(1, Math.ceil(daysBetween(now, PASS_END) / 7));
   const phaseLabel =
     phase === "before"
@@ -283,7 +288,7 @@ function PassPage() {
       >
         {/* Fundo: arte da temporada (futura) ou palco escuro com brilho */}
         {splash ? (
-          <img key={splash} src={splash} alt="" className="absolute inset-0 -z-20 h-full w-full object-cover object-[35%_20%]" />
+          <SplashArt key={splash} src={splash} frame={splashFrame} />
         ) : (
           <div aria-hidden className="absolute inset-0 -z-20 overflow-hidden">
             <div
@@ -566,6 +571,34 @@ function PassPage() {
         <ConfirmBuy balance={wallet.crystals} onCancel={() => setConfirmBuy(false)} onConfirm={() => void onBuy()} />
       )}
     </main>
+  );
+}
+
+/**
+ * Arte grande do palco. No celular fica no topo e some embaixo; no PC cobre
+ * tudo. O Admin escolhe posição e zoom para cada um.
+ */
+function SplashArt({ src, frame }: { src: string; frame: ArtFrame }) {
+  const vars = {
+    ["--mx" as string]: `${frame.mx}%`,
+    ["--my" as string]: `${frame.my}%`,
+    ["--mz" as string]: String(frame.mz),
+    ["--dx" as string]: `${frame.dx}%`,
+    ["--dy" as string]: `${frame.dy}%`,
+    ["--dz" as string]: String(frame.dz),
+  } as React.CSSProperties;
+  return (
+    <div
+      aria-hidden
+      className="absolute inset-x-0 top-0 -z-20 h-[62%] overflow-hidden [mask-image:linear-gradient(to_bottom,black_65%,transparent)] sm:inset-0 sm:h-full sm:[mask-image:none]"
+      style={vars}
+    >
+      <img
+        src={src}
+        alt=""
+        className="h-full w-full object-cover [object-position:var(--mx)_var(--my)] [transform-origin:var(--mx)_var(--my)] [transform:scale(var(--mz))] sm:[object-position:var(--dx)_var(--dy)] sm:[transform-origin:var(--dx)_var(--dy)] sm:[transform:scale(var(--dz))]"
+      />
+    </div>
   );
 }
 
