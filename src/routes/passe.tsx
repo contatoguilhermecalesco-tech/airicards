@@ -4,6 +4,8 @@ import { toast } from "sonner";
 import {
   ChevronLeft,
   ChevronRight,
+  Eye,
+  Ticket,
   Clock,
   Check,
   Crown,
@@ -68,6 +70,7 @@ import { getDynamicCosmetic, useCosmeticRegistryVersion } from "@/lib/cosmetic-r
 import { useCurrentProfile } from "@/lib/profile";
 import { usePassDuelCredit } from "@/components/battlepass/usePassDuelCredit";
 import { usePassConfigVersion } from "@/lib/battle-pass-config";
+import { PassItemPreview } from "@/components/battlepass/PassItemPreview";
 
 export const Route = createFileRoute("/passe")({
   component: PassPage,
@@ -80,9 +83,11 @@ export const Route = createFileRoute("/passe")({
   }),
 });
 
-const GOLD = "#e8c77a";
-const GOLD_DIM = "rgba(232,199,122,.55)";
-const SKY = "#93c5fd";
+// Paleta "lilás da Airi": neutro, com o lilás só nos detalhes (estilo Riot).
+const GOLD = "#c4b5fd"; // destaque lilás
+const GOLD_DIM = "rgba(196,181,253,.5)";
+const SKY = "#ece8fa"; // trilha grátis: branco-lilás
+const MUTED = "#8f89a8";
 
 // Artes locais opcionais: src/assets/passe/<chave>.webp|png (ex.: s1_oi.webp).
 const LOCAL_ART = import.meta.glob("../assets/passe/*.{webp,png}", { eager: true, import: "default" }) as Record<
@@ -155,6 +160,7 @@ function PassPage() {
   const boost = phase === "active" && catchupMultiplier(info.level, now) > 1;
   const [busy, setBusy] = useState(false);
   const [confirmBuy, setConfirmBuy] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
   const [sel, setSel] = useState<Sel>(() => ({ level: Math.min(PASS_LEVELS, info.level + 1), track: "premium" }));
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -242,8 +248,8 @@ function PassPage() {
     setBusy(true);
     try {
       const r = await buyPremium();
-      if (r === "ok") toast.success("Passe Estelar liberado!", { description: "Os prêmios dos níveis já alcançados estão esperando." });
-      else if (r === "no_funds") toast.error(`Faltam Arlys: o Estelar custa ${PREMIUM_PRICE} ✦.`);
+      if (r === "ok") toast.success("Passe Premium liberado!", { description: "Os prêmios dos níveis já alcançados estão esperando." });
+      else if (r === "no_funds") toast.error(`Faltam Arlys: o Passe Premium custa ${PREMIUM_PRICE} ✦.`);
       else if (r === "closed") toast("A temporada já terminou.");
     } finally {
       setBusy(false);
@@ -295,7 +301,7 @@ function PassPage() {
               className="absolute inset-0"
               style={{
                 background:
-                  "radial-gradient(55% 60% at 38% 42%, rgba(232,199,122,.20), transparent 70%), radial-gradient(40% 45% at 80% 15%, rgba(147,197,253,.08), transparent 70%), radial-gradient(120% 90% at 50% 40%, #1c1820 0%, #0a090d 75%)",
+                  "radial-gradient(55% 60% at 38% 42%, rgba(196,181,253,.20), transparent 70%), radial-gradient(40% 45% at 80% 15%, rgba(147,197,253,.08), transparent 70%), radial-gradient(120% 90% at 50% 40%, #1c1820 0%, #0a090d 75%)",
               }}
             />
             {BOKEH.map((b, i) => (
@@ -307,7 +313,7 @@ function PassPage() {
                   top: `${b[1]}%`,
                   width: b[2],
                   height: b[2],
-                  background: "rgba(232,199,122,.55)",
+                  background: "rgba(196,181,253,.55)",
                   filter: `blur(${b[2] / 3}px)`,
                   opacity: b[3],
                 }}
@@ -315,7 +321,7 @@ function PassPage() {
             ))}
             {/* Prêmio escolhido grande no lugar da arte */}
             <div className="absolute left-1/2 top-[22%] -translate-x-1/2 -translate-y-1/2 scale-[.62] opacity-70 sm:left-[36%] sm:top-[42%] sm:scale-100 sm:opacity-100">
-              <div style={{ filter: "drop-shadow(0 0 40px rgba(232,199,122,.35))", opacity: 0.9 }}>
+              <div style={{ filter: "drop-shadow(0 0 40px rgba(196,181,253,.35))", opacity: 0.9 }}>
                 <RewardIcon reward={main} accent={GOLD} size="hero" bare plain art={selArt?.icon} />
               </div>
             </div>
@@ -326,7 +332,7 @@ function PassPage() {
           className="absolute inset-0 -z-10"
           style={{
             background:
-              "linear-gradient(180deg, rgba(10,9,13,.75) 0%, transparent 14%, transparent 55%, rgba(10,9,13,.85) 80%, #0a090d 100%), linear-gradient(270deg, rgba(10,9,13,.55), transparent 50%)",
+              "linear-gradient(180deg, rgba(10,9,13,.7) 0%, transparent 14%, transparent 50%, rgba(10,9,13,.88) 74%, #0a090d 100%), linear-gradient(270deg, rgba(10,9,13,.82) 0%, rgba(10,9,13,.5) 30%, transparent 58%)",
           }}
         />
 
@@ -336,33 +342,35 @@ function PassPage() {
             <Link to="/" aria-label="Voltar" className="grid h-9 w-7 shrink-0 place-items-center" style={{ color: GOLD }}>
               <ChevronLeft className="h-6 w-6" strokeWidth={1.5} />
             </Link>
-            <Crown className="h-5 w-5 shrink-0" style={{ color: "#c9b48a" }} />
-            <p className="min-w-0 truncate text-[14px] font-semibold text-[#f0e6d2] sm:text-[16px]" style={{ fontFamily: SERIF }}>
+            <Crown className="h-5 w-5 shrink-0" style={{ color: "#b9a8f0" }} />
+            <p className="min-w-0 truncate text-[14px] font-semibold text-[#f3f0fb] sm:text-[16px]" style={{ fontFamily: SERIF }}>
               <span className="hidden sm:inline">Passe da Temporada : </span>
               <span className="uppercase" style={{ letterSpacing: "0.04em" }}>{PASS_NAME}</span>
             </p>
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] sm:ml-3" style={{ color: "#c8aa6e" }}>
+            <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] sm:ml-3" style={{ color: "#b9a8f0" }}>
               <Clock className="h-3.5 w-3.5" /> {phaseLabel}
             </span>
           </header>
 
           {/* Destaque do prêmio escolhido */}
-          <div className="flex flex-1 items-end px-5 pb-6 pt-10 sm:items-start sm:justify-end sm:px-14 sm:pt-[12%]">
+          <div className="flex flex-1 items-end bg-gradient-to-t from-[#0a090d]/80 via-[#0a090d]/35 to-transparent px-5 pb-6 pt-10 sm:items-start sm:justify-end sm:bg-none sm:px-14 sm:pt-[12%]">
             <div className="max-w-[360px]">
-              <p className="text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#c8aa6e", letterSpacing: "0.08em", fontFamily: SERIF }}>
+              <p className="text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#b9a8f0", letterSpacing: "0.08em", fontFamily: SERIF, textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
                 {PASS_NAME} | Nível {sel.level}
               </p>
               <h2
-                className="mt-2 text-[26px] font-semibold uppercase leading-[1.25] text-[#f0e6d2] sm:text-[30px]"
+                className="mt-2 text-[26px] font-semibold uppercase leading-[1.25] text-[#f3f0fb] sm:text-[30px]"
                 style={{ fontFamily: SERIF, letterSpacing: "0.03em", textShadow: "0 2px 18px rgba(0,0,0,.6)" }}
               >
                 {rewardLabel(main)}
                 {selRewards.length > 1 ? ` + ${selRewards.slice(1).map(rewardLabel).join(" + ")}` : ""}
               </h2>
-              <p className="mt-2 text-[12.5px] text-[#f0e6d2]/85">{kindLabel(main)}</p>
-              <p className="mt-1 text-[11.5px] text-[#f0e6d2]/60">
-                <span className="font-semibold uppercase" style={{ letterSpacing: "0.1em", color: sel.track === "premium" ? "#c8aa6e" : SKY }}>
-                  {sel.track === "premium" ? "Estelar" : "Grátis"}
+              <p className="mt-2 text-[12.5px] text-[#f3f0fb]/85" style={{ textShadow: "0 1px 8px rgba(0,0,0,.8)" }}>
+                {kindLabel(main)}
+              </p>
+              <p className="mt-1 text-[11.5px] text-[#f3f0fb]/70" style={{ textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
+                <span className="font-semibold uppercase" style={{ letterSpacing: "0.1em", color: sel.track === "premium" ? "#b9a8f0" : SKY }}>
+                  {sel.track === "premium" ? "Premium" : "Grátis"}
                 </span>
                 {" · "}
                 {selState === "claimed"
@@ -370,9 +378,19 @@ function PassPage() {
                   : selState === "ready"
                     ? "pronto para resgatar"
                     : selState === "premium_locked"
-                      ? "precisa do Passe Estelar"
+                      ? "precisa do Passe Premium"
                       : `alcance o nível ${sel.level}`}
               </p>
+              {main.type === "cosmetic" && (
+                <button
+                  type="button"
+                  onClick={() => setPreviewOpen(true)}
+                  className="mt-4 inline-flex h-9 items-center gap-1.5 border px-4 text-[11.5px] font-semibold uppercase text-[#f3f0fb] transition hover:bg-white/[0.06] active:scale-95"
+                  style={{ borderColor: GOLD_DIM, background: "rgba(10,9,13,.45)", letterSpacing: "0.12em", fontFamily: SERIF }}
+                >
+                  <Eye className="h-3.5 w-3.5" style={{ color: GOLD }} /> Experimentar
+                </button>
+              )}
             </div>
           </div>
 
@@ -417,7 +435,7 @@ function PassPage() {
                       <span
                         aria-hidden
                         className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2"
-                        style={{ background: reached ? "#c8aa6e" : "rgba(240,230,210,.38)" }}
+                        style={{ background: reached ? "#b9a8f0" : "rgba(243,240,251,.38)" }}
                       />
                       <Hex level={lv.level} reached={reached} current={current || isSel} />
                     </div>
@@ -425,8 +443,8 @@ function PassPage() {
                 );
               })}
               <div className="flex shrink-0 items-end pb-[13px] pl-1" aria-hidden>
-                <span className="h-px w-5" style={{ background: "rgba(240,230,210,.38)" }} />
-                <span className="ml-1.5 h-px w-5" style={{ background: "rgba(240,230,210,.38)" }} />
+                <span className="h-px w-5" style={{ background: "rgba(243,240,251,.38)" }} />
+                <span className="ml-1.5 h-px w-5" style={{ background: "rgba(243,240,251,.38)" }} />
               </div>
             </div>
             {(["prev", "next"] as const).map((k) => {
@@ -438,7 +456,7 @@ function PassPage() {
                   aria-label={k === "prev" ? "Ver níveis anteriores" : "Ver próximos níveis"}
                   onClick={() => scrollTrack(k === "prev" ? -1 : 1)}
                   className={`absolute top-[44px] grid h-12 w-9 place-items-center transition-opacity ${k === "prev" ? "left-0" : "right-0"} ${hidden ? "pointer-events-none opacity-25" : "opacity-100"}`}
-                  style={{ color: "#c8aa6e" }}
+                  style={{ color: "#b9a8f0" }}
                 >
                   {k === "prev" ? <ChevronLeft className="h-8 w-8" strokeWidth={1.5} /> : <ChevronRight className="h-8 w-8" strokeWidth={1.5} />}
                 </button>
@@ -449,13 +467,13 @@ function PassPage() {
           {/* Barra de baixo */}
           <footer className="flex flex-wrap items-center gap-x-3 gap-y-3 px-3 pb-4 pt-3 sm:flex-nowrap sm:px-5">
             <span
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold tabular-nums text-[#f3ead7]"
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold tabular-nums text-[#f3f0fb]"
               style={{ boxShadow: `inset 0 0 0 2px ${GOLD_DIM}`, background: "rgba(8,7,12,.6)", fontFamily: SERIF }}
             >
               {info.level}
             </span>
             <div className="min-w-0 flex-1 sm:flex-none">
-              <p className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] tabular-nums text-[#f3ead7]">
+              <p className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] tabular-nums text-[#f3f0fb]">
                 <Gem className="h-3.5 w-3.5" style={{ color: SKY }} /> {info.into} / {info.need} XP
               </p>
               <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10 sm:w-40">
@@ -474,8 +492,8 @@ function PassPage() {
                 disabled={busy || (!claimSelected && pending === 0)}
                 className="h-10 border px-3 text-[11.5px] font-semibold uppercase transition active:scale-95 disabled:opacity-40 sm:px-5"
                 style={{
-                  borderColor: claimSelected || pending > 0 ? GOLD : "rgba(243,234,215,.25)",
-                  color: claimSelected || pending > 0 ? GOLD : "rgba(243,234,215,.6)",
+                  borderColor: claimSelected || pending > 0 ? GOLD : "#3b3650",
+                  color: claimSelected || pending > 0 ? "#f3f0fb" : MUTED,
                   background: "rgba(8,7,12,.55)",
                   letterSpacing: "0.12em",
                   fontFamily: SERIF,
@@ -488,22 +506,22 @@ function PassPage() {
                   type="button"
                   onClick={() => setConfirmBuy(true)}
                   disabled={busy || phase !== "active"}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 border px-3 text-[11.5px] font-semibold uppercase transition active:scale-95 disabled:opacity-50 sm:px-5"
+                  className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap border px-3 text-[11.5px] font-semibold uppercase transition active:scale-95 disabled:opacity-50 sm:px-5"
                   style={{
                     borderColor: GOLD,
-                    color: "#f3ead7",
-                    background: "linear-gradient(180deg, rgba(232,199,122,.28), rgba(120,90,30,.35))",
+                    color: "#f3f0fb",
+                    background: "rgba(196,181,253,.12)",
                     letterSpacing: "0.12em",
                     fontFamily: SERIF,
                   }}
                   title={phase === "before" ? "Disponível a partir de 1º de janeiro" : undefined}
                 >
-                  <Crown className="h-3.5 w-3.5" style={{ color: GOLD }} />
-                  {phase === "before" ? "Estelar 1º/jan" : `Estelar · ${PREMIUM_PRICE} ✦`}
+                  <Ticket className="h-3.5 w-3.5" style={{ color: GOLD }} />
+                  {phase === "before" ? "Premium · 1º/jan" : `Premium · ${PREMIUM_PRICE} ✦`}
                 </button>
               ) : (
                 <span className="inline-flex h-10 items-center gap-1.5 px-1 text-[11.5px] font-semibold uppercase" style={{ color: GOLD, letterSpacing: "0.12em", fontFamily: SERIF }}>
-                  <Crown className="h-3.5 w-3.5" /> Estelar
+                  <Crown className="h-3.5 w-3.5" /> Premium ativo
                 </span>
               )}
             </div>
@@ -531,7 +549,7 @@ function PassPage() {
               {weekly.map((m) => (
                 <li key={m.id} className="flex items-center gap-3 py-3">
                   <span
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${m.done ? "text-[#1a1406]" : "bg-white/[0.05] text-muted-foreground"}`}
+                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${m.done ? "text-[#1d1830]" : "bg-white/[0.05] text-muted-foreground"}`}
                     style={m.done ? { background: GOLD } : undefined}
                   >
                     {m.done ? <Check className="h-4 w-4" strokeWidth={3} /> : <Target className="h-4 w-4" />}
@@ -559,13 +577,26 @@ function PassPage() {
         </p>
 
         {/* Como ganhar XP */}
-        <section className="mt-6 max-w-2xl rounded-2xl bg-white/[0.035] p-4" style={{ boxShadow: "inset 0 0 0 1px rgba(200,170,110,.18)" }}>
-          <h2 className="mb-3 flex items-center gap-1.5 text-[12px] font-semibold uppercase" style={{ color: "#c8aa6e", letterSpacing: "0.12em" }}>
+        <section className="mt-6 max-w-2xl rounded-2xl bg-white/[0.035] p-4" style={{ boxShadow: "inset 0 0 0 1px rgba(196,181,253,.18)" }}>
+          <h2 className="mb-3 flex items-center gap-1.5 text-[12px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.12em" }}>
             <TrendingUp className="h-3.5 w-3.5" /> Como ganhar XP
           </h2>
           <XpTable />
         </section>
       </div>
+
+      {previewOpen && main.type === "cosmetic" && (
+        <PassItemPreview
+          reward={main}
+          level={sel.level}
+          art={selArt?.icon}
+          owned={selState === "claimed" || wallet.cosmetics.includes(walletKeyOfReward(main))}
+          canClaim={selState === "ready"}
+          lockedLabel={selState === "premium_locked" ? "Precisa do Passe Premium" : `Alcance o nível ${sel.level}`}
+          onClaim={() => void onClaim(sel.level, sel.track)}
+          onClose={() => setPreviewOpen(false)}
+        />
+      )}
 
       {confirmBuy && (
         <ConfirmBuy balance={wallet.crystals} onCancel={() => setConfirmBuy(false)} onConfirm={() => void onBuy()} />
@@ -628,12 +659,12 @@ const BOKEH: [number, number, number, number][] = [
 
 function Hex({ level, reached, current }: { level: number; reached: boolean; current: boolean }) {
   const clip = "polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%)";
-  const edge = current ? "#e8c77a" : reached ? "#c8aa6e" : "rgba(240,230,210,.55)";
+  const edge = current ? "#c4b5fd" : reached ? "#b9a8f0" : "rgba(243,240,251,.55)";
   return (
     <span className="relative grid h-[20px] w-[42px] place-items-center" style={{ clipPath: clip, background: edge }}>
       <span
         className="absolute inset-[1.5px] grid place-items-center text-[11px] font-semibold tabular-nums"
-        style={{ clipPath: clip, background: "#14131a", color: current ? "#f0e6d2" : "rgba(240,230,210,.8)" }}
+        style={{ clipPath: clip, background: "#14131a", color: current ? "#f3f0fb" : "rgba(243,240,251,.8)" }}
       >
         {level}
       </span>
@@ -664,19 +695,19 @@ function TrackNode({
     <button
       type="button"
       onClick={onSelect}
-      aria-label={`${rewardLabel(reward)} · ${track === "premium" ? "Estelar" : "Grátis"}`}
+      aria-label={`${rewardLabel(reward)} · ${track === "premium" ? "Premium" : "Grátis"}`}
       aria-pressed={selected}
       className="group relative flex flex-col items-center"
     >
       {selected ? (
         <span
           className="relative mb-0.5 grid h-[66px] w-[66px] place-items-center"
-          style={{ background: "rgba(20,19,26,.85)", boxShadow: "inset 0 0 0 1.5px #c8aa6e, 0 0 22px rgba(200,170,110,.35)" }}
+          style={{ background: "rgba(20,19,26,.85)", boxShadow: "inset 0 0 0 1.5px #b9a8f0, 0 0 22px rgba(196,181,253,.35)" }}
         >
           <span
             aria-hidden
             className="absolute -top-[5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45"
-            style={{ background: "#f0e6d2", boxShadow: "0 0 0 1.5px #14131a" }}
+            style={{ background: "#f3f0fb", boxShadow: "0 0 0 1.5px #14131a" }}
           />
           <RewardIcon reward={reward} accent={GOLD} size="md" bare plain art={art} />
         </span>
@@ -686,7 +717,7 @@ function TrackNode({
           style={{
             width: size,
             height: size,
-            filter: state === "ready" ? "drop-shadow(0 0 10px rgba(232,199,122,.75))" : "drop-shadow(0 4px 8px rgba(0,0,0,.6))",
+            filter: state === "ready" ? "drop-shadow(0 0 10px rgba(196,181,253,.75))" : "drop-shadow(0 4px 8px rgba(0,0,0,.6))",
             opacity: locked ? 0.8 : 1,
           }}
         >
@@ -694,13 +725,20 @@ function TrackNode({
         </span>
       )}
       {state === "claimed" && (
-        <span className="absolute right-0 top-0 grid h-4 w-4 place-items-center rounded-full" style={{ background: "#c8aa6e" }}>
+        <span className="absolute right-0 top-0 grid h-4 w-4 place-items-center rounded-full" style={{ background: "#b9a8f0" }}>
           <Check className="h-3 w-3 text-[#14131a]" strokeWidth={3.5} />
         </span>
       )}
-      <span className="mt-1 h-3 text-[11px] font-semibold leading-3 tabular-nums text-[#f0e6d2]">{amount}</span>
-      <span className="mt-0.5 flex h-3 items-center text-[9.5px] font-bold uppercase leading-3 text-[#f0e6d2]" style={{ letterSpacing: "0.06em" }}>
-        {locked ? <Lock className="h-3 w-3 text-[#f0e6d2]/70" /> : track === "premium" ? <span style={{ color: "#c8aa6e" }}>Estelar</span> : "Grátis"}
+      <span className="mt-1 h-3 text-[11px] font-semibold leading-3 tabular-nums text-[#f3f0fb]">{amount}</span>
+      <span className="mt-0.5 flex h-3 items-center text-[9.5px] font-bold uppercase leading-3 text-[#f3f0fb]" style={{ letterSpacing: "0.06em" }}>
+        {track === "free" ? (
+          <span className="inline-flex items-center gap-1">
+            Grátis
+            {locked && <Lock className="h-2.5 w-2.5" style={{ color: MUTED }} />}
+          </span>
+        ) : locked ? (
+          <Lock className="h-3 w-3" style={{ color: MUTED }} />
+        ) : null}
       </span>
     </button>
   );
@@ -736,7 +774,7 @@ function RewardIcon({
   if (reward.type === "cosmetic") {
     const art = adminArt ?? getDynamicCosmetic(walletKeyOfReward(reward))?.artUrl ?? localArt(reward.key);
     return (
-      <span className="grid shrink-0 place-items-center overflow-hidden" style={plain ? frame : { ...frame, background: "rgba(232,199,122,.10)" }}>
+      <span className="grid shrink-0 place-items-center overflow-hidden" style={plain ? frame : { ...frame, background: "rgba(196,181,253,.10)" }}>
         {art ? <img src={art} alt="" className="h-full w-full object-contain" /> : <Star className={icon} style={{ color: accent }} fill="currentColor" strokeWidth={size === "hero" ? 0.6 : 1.5} />}
       </span>
     );
@@ -813,7 +851,7 @@ function XpTable() {
   );
 }
 
-/** Resumo da trilha Estelar, contado do passe publicado. */
+/** Resumo da trilha Premium, contado do passe publicado. */
 function premiumPerks(): string[] {
   const t = trackTotals("premium");
   const out: string[] = [];
@@ -836,7 +874,7 @@ function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCance
     <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/70 p-4 sm:items-center" role="dialog" aria-modal="true">
       <div className="w-full max-w-sm rounded-3xl bg-[#14111c] p-5 shadow-2xl" style={{ boxShadow: `0 0 0 1px ${GOLD_DIM}, 0 30px 80px -20px rgba(0,0,0,.8)` }}>
         <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase" style={{ color: GOLD, letterSpacing: "0.16em" }}>
-          <Crown className="h-3.5 w-3.5" /> Passe Estelar
+          <Crown className="h-3.5 w-3.5" /> Passe Premium
         </p>
         <h3 className="mt-1.5 text-[19px] font-semibold text-foreground">Liberar por {PREMIUM_PRICE} ✦?</h3>
         <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">
@@ -856,7 +894,7 @@ function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCance
             type="button"
             onClick={onConfirm}
             disabled={!enough}
-            className="h-11 flex-1 rounded-full text-[13.5px] font-semibold text-[#1a1406] disabled:opacity-50"
+            className="h-11 flex-1 rounded-full text-[13.5px] font-semibold text-[#1d1830] disabled:opacity-50"
             style={{ background: GOLD }}
           >
             Liberar

@@ -231,7 +231,7 @@ export function BattlePassAdminSection() {
           disabled={!!busy || !differsFromLive}
           onClick={() => void publish()}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-[#1a1406] disabled:opacity-50"
-          style={{ background: "#e8c77a" }}
+          style={{ background: "#c4b5fd" }}
         >
           {busy === "publish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Publicar
         </button>
@@ -276,7 +276,7 @@ function GeneralTab({ draft, update, liveSeasonId }: EditProps & { liveSeasonId:
           <input type="date" className={field} value={draft.end} onChange={(e) => update((d) => void (d.end = e.target.value))} />
         </div>
         <div>
-          <span className={label}>Preço do Passe Estelar (✦)</span>
+          <span className={label}>Preço do Passe Premium (✦)</span>
           <NumberInput value={draft.premiumPrice} min={0} onChange={(v) => update((d) => void (d.premiumPrice = v))} />
         </div>
         <div className="rounded-lg bg-white/[0.03] p-2.5 text-[12px] text-muted-foreground">
@@ -381,7 +381,7 @@ function LevelsTab({ draft, update }: EditProps) {
                     <span className="text-sky-300">Grátis:</span> {summary("free")}
                   </span>
                   <span className="block truncate text-foreground">
-                    <span style={{ color: "#e8c77a" }}>Estelar:</span> {summary("premium")}
+                    <span style={{ color: "#c4b5fd" }}>Premium:</span> {summary("premium")}
                   </span>
                 </span>
                 <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">{lv.xp} XP</span>
@@ -462,11 +462,11 @@ function TrackEditor({ draft, update, index, track }: EditProps & { index: numbe
       if (cur.icon || cur.splash) d.art.rewards[key] = cur;
       else delete d.art.rewards[key];
     });
-  const accent = track === "premium" ? "#e8c77a" : "#93c5fd";
+  const accent = track === "premium" ? "#c4b5fd" : "#93c5fd";
   return (
     <div className="rounded-xl bg-white/[0.03] p-2.5" style={{ boxShadow: `inset 0 0 0 1px ${accent}33` }}>
       <p className="mb-2 text-[11px] font-bold uppercase" style={{ color: accent, letterSpacing: "0.1em" }}>
-        {track === "premium" ? "Estelar" : "Grátis"}
+        {track === "premium" ? "Premium" : "Grátis"}
       </p>
       <div className="space-y-2">
         {rewards.map((r, ri) => (
@@ -840,7 +840,7 @@ function FramePicker({ url, value, onChange }: { url: string; value: ArtFrame; o
               set({ x: pct(d.x - ((e.clientX - d.px) / w) * 50 / z), y: pct(d.y - ((e.clientY - d.py) / h) * 50 / z) });
             }}
             onPointerUp={() => (drag.current = null)}
-            className={`touch-none rounded-lg p-0.5 ${k === device ? "cursor-move ring-2 ring-[#e8c77a]" : "opacity-60"}`}
+            className={`touch-none rounded-lg p-0.5 ${k === device ? "cursor-move ring-2 ring-[#c4b5fd]" : "opacity-60"}`}
             title={k === device ? "Arraste para mover a arte" : k === "m" ? "Editar o celular" : "Editar o PC"}
           >
             <FramePreview url={url} x={k === "m" ? value.mx : value.dx} y={k === "m" ? value.my : value.dy} z={k === "m" ? value.mz : value.dz} {...sizes[k]} fade={k === "m"} />
@@ -890,7 +890,7 @@ function FrameSlider({
         <span>{text}</span>
         <span className="tabular-nums text-foreground/80">{format(value)}</span>
       </span>
-      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[#e8c77a]" />
+      <input type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} className="w-full accent-[#c4b5fd]" />
     </label>
   );
 }

@@ -13,6 +13,7 @@ import { rarityForPrice } from "@/lib/shop-pricing";
 import { walletKeyOf } from "@/lib/gift-art";
 import { passConfigReady } from "@/lib/battle-pass-config";
 import {
+  PASS_NAME,
   PASS_SEASON_ID,
   PASS_START,
   PASS_LEVELS,
@@ -335,7 +336,7 @@ export async function claimLevel(level: number, track: Track): Promise<string[] 
       claimedFree: track === "free" ? [...s.claimedFree, level] : s.claimedFree,
       claimedPremium: track === "premium" ? [...s.claimedPremium, level] : s.claimedPremium,
     });
-    const reason = `Passe da Temporada · nível ${level}${track === "premium" ? " (Estelar)" : ""}`;
+    const reason = `Passe da Temporada · nível ${level}${track === "premium" ? " (Premium)" : ""}`;
     const got: string[] = [];
     for (const r of rewardsFor(level, track)) got.push(await grantReward(r, reason));
     return got;
@@ -372,11 +373,11 @@ export async function claimBonus(): Promise<string[]> {
   return [`${n * BONUS_ARLYS} ✦`];
 }
 
-/** Compra o Passe Estelar com Arlys. */
+/** Compra o Passe Premium com Arlys. */
 export async function buyPremium(): Promise<"ok" | "owned" | "no_funds" | "closed"> {
   if (!isStoreHydrated() || !passConfigReady() || currentPassPhase() === "ended") return "closed";
   if (getPass().premium) return "owned";
-  const ok = await spend(PREMIUM_PRICE, "Passe Estelar · Temporada 1");
+  const ok = await spend(PREMIUM_PRICE, `Passe Premium · ${PASS_NAME}`);
   if (!ok) return "no_funds";
   save({ ...getPass(), premium: true, premiumAt: Date.now() });
   return "ok";

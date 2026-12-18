@@ -136,6 +136,7 @@ export function ItemPreviewModal({
   blockedLabel,
   wishlistId,
   onGift,
+  footerNote,
 }: {
   item: ShopItem;
   owned: boolean;
@@ -158,6 +159,8 @@ export function ItemPreviewModal({
   wishlistId?: string;
   /** Mostra o botão "Presentear". */
   onGift?: () => void;
+  /** Troca o preço do rodapé por um texto (ex.: prêmio do Passe da Temporada). */
+  footerNote?: string;
 }) {
 
   const wallet = useWallet();
@@ -628,17 +631,21 @@ export function ItemPreviewModal({
 
 
         {/* Footer */}
-        {!owned && !canAfford && !blockedLabel && (
+        {!owned && !canAfford && !blockedLabel && !footerNote && (
           <AiriShopFundsNotice balance={wallet.crystals} price={priceValue ?? item.price} />
         )}
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.07] bg-black/35 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-          <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-white">
-            <ArlysIcon className="h-4 w-4 text-violet-300" strokeWidth={2.25} />
-            {priceValue ?? item.price}
-            <span className="text-[11px] font-medium text-white/45">
-              {priceLabel ?? "Arlys ✦"}
+          {footerNote ? (
+            <span className="min-w-0 text-[12.5px] font-medium leading-tight text-white/70">{footerNote}</span>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-white">
+              <ArlysIcon className="h-4 w-4 text-violet-300" strokeWidth={2.25} />
+              {priceValue ?? item.price}
+              <span className="text-[11px] font-medium text-white/45">
+                {priceLabel ?? "Arlys ✦"}
+              </span>
             </span>
-          </span>
+          )}
           <div className="flex items-center gap-2">
           {wishlistId && <WishlistButton itemId={wishlistId} size="md" />}
           {onGift && (

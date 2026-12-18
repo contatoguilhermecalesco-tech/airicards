@@ -272,7 +272,7 @@ const MORE_ITEMS = [
     label: "Passe da Temporada",
     description: "Suba de nível estudando: Arlys, cosméticos, cartas e LP",
     icon: Crown,
-    color: "#e8c77a",
+    color: "#c4b5fd",
     matcher: (p: string) => p.startsWith("/passe"),
   },
   {
