@@ -169,18 +169,19 @@ export type PowerupId =
 /** Slot do cosmético (os da loja + "emote"). */
 export type PassCosmeticSlot = string;
 
+/** Mesmos nomes de tipo usados no catálogo da loja. */
 export const PASS_SLOT_LABEL: Record<string, string> = {
   player_card: "Cartão de jogador",
   emote: "Emote da Airi",
-  title: "Título",
-  nameplate: "Placa de nome",
-  enemy_seal: "Selo de inimigo",
-  table: "Mesa",
-  overlay: "Fundo animado",
-  decoration: "Decoração",
+  title: "Título de perfil",
+  nameplate: "Coroa / moldura",
+  enemy_seal: "Selo das cartas inimigas",
+  table: "Mesa de revisão",
+  overlay: "Partículas do perfil",
+  decoration: "Aura de avatar",
   deck_frame: "Moldura de deck",
-  sound: "Som",
-  charm: "Amuleto",
+  sound: "Rádio da revisão",
+  charm: "Pingente de carta",
 };
 
 export type Reward =

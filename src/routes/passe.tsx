@@ -36,6 +36,7 @@ import {
   DEFAULT_FRAME,
   type ArtFrame,
   PASS_ART,
+  PASS_SLOT_LABEL,
   artKey,
   trackTotals,
   XP_TABLE,
@@ -108,17 +109,6 @@ const SERIF = '"Cinzel", "Cormorant Garamond", Georgia, serif';
 type Sel = { level: number; track: Track };
 type CellState = "locked" | "ready" | "claimed" | "premium_locked";
 
-const SLOT_LABEL: Record<string, string> = {
-  player_card: "Cartão de jogador",
-  emote: "Emote da Airi",
-  title: "Título",
-  nameplate: "Placa de nome",
-  enemy_seal: "Selo de inimigo",
-  table: "Mesa",
-  overlay: "Fundo animado",
-  decoration: "Decoração",
-};
-
 function kindLabel(r: Reward): string {
   switch (r.type) {
     case "arlys":
@@ -132,7 +122,7 @@ function kindLabel(r: Reward): string {
     case "chest":
       return "Baú do passe · um cosmético comum ou raro que você ainda não tem";
     case "cosmetic":
-      return `${SLOT_LABEL[r.slot] ?? "Cosmético"} · exclusivo do passe`;
+      return `${PASS_SLOT_LABEL[r.slot] ?? "Cosmético"} · exclusivo do passe`;
   }
 }
 
