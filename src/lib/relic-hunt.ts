@@ -799,4 +799,5 @@ export const SLOT_LABEL: Record<string, string> = {
   sound: "Rádio",
   charm: "Pingente",
   player_card: "Cartão de jogador",
+  emote: "Emote da Airi",
 };

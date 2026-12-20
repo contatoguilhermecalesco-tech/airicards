@@ -34,6 +34,7 @@ export const DYNAMIC_SLOTS = [
   "sound",
   "charm",
   "player_card",
+  "emote",
 ] as const;
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 

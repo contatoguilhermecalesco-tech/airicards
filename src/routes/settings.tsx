@@ -20,6 +20,7 @@ import {
   Hand,
   BookOpen,
   Gift,
+  Smile,
   Swords,
   Eye,
   ScrollText,
@@ -291,6 +292,9 @@ function SettingsPage() {
         </Row>
         <Row icon={<Swords className="h-4 w-4" strokeWidth={2.25} />} title="Duelos" subtitle="Lembretes e resultados de duelo no sino.">
           <Toggle id="alert-duel" checked={all.alerts.duels} onChange={(v) => setUserPrefs({ alerts: { duels: v } })} />
+        </Row>
+        <Row icon={<Smile className="h-4 w-4" strokeWidth={2.25} />} title="Emotes no duelo" subtitle="Ver os emotes que o adversário te manda.">
+          <Toggle id="alert-duel-emotes" checked={all.alerts.duelEmotes} onChange={(v) => setUserPrefs({ alerts: { duelEmotes: v } })} />
         </Row>
       </Group>
 

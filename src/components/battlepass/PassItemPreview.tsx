@@ -101,7 +101,7 @@ export function PassItemPreview({
           </div>
         )}
         <p className="mt-3 text-[12px] text-white/55">
-          {isEmote ? "Assim o emote aparece nas suas reações." : "A prévia com o item equipado no perfil chega em breve."}
+          {isEmote ? "Assim o emote aparece para o adversário no duelo." : "A prévia com o item equipado no perfil chega em breve."}
         </p>
         <div className="mt-4 flex items-center justify-between gap-3">
           <span className="text-[12px] text-white/60">

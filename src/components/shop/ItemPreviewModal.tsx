@@ -45,6 +45,7 @@ import { RadioDemo } from "@/components/cosmetics/RadioDemo";
 import { CharmDemo, charmByKey } from "@/components/cosmetics/CardCharm";
 import { playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardDemo } from "@/components/cosmetics/PlayerCardShowcase";
+import { EmoteStage } from "@/components/duel/DuelEmotes";
 import { soundConfigByKey } from "@/lib/cosmetic-sound";
 import { getCompanion } from "@/lib/companion-assets";
 import { CompanionRender } from "@/components/CompanionRender";
@@ -101,6 +102,7 @@ const SLOT_LABEL: Record<string, string> = {
   sound: "Rádio da revisão",
   charm: "Pingente de carta",
   player_card: "Cartão de jogador",
+  emote: "Emote da Airi",
 };
 
 const SLOT_WHERE: Record<string, string> = {
@@ -120,6 +122,7 @@ const SLOT_WHERE: Record<string, string> = {
   sound: "Sons de acerto, erro e sequência durante a revisão.",
   charm: "Pendurado na carta: balança ao virar, acertar e errar. Toque para empurrar.",
   player_card: "Vitrine no seu perfil e faixa atrás do seu nome no ranking e no duelo.",
+  emote: "Mande para o adversário durante o duelo. Aparece na hora na tela dele.",
 };
 
 export function ItemPreviewModal({
@@ -351,6 +354,15 @@ export function ItemPreviewModal({
         hint: SLOT_WHERE.player_card,
         Icon: Sparkles,
         node: <PlayerCardDemo walletKey={walletKey} />,
+      });
+    }
+    if (slot === "emote") {
+      list.push({
+        id: "emote",
+        label: "Duelo",
+        hint: SLOT_WHERE.emote,
+        Icon: Swords,
+        node: <EmoteStage art={art ?? null} name={active.name} />,
       });
     }
     if (slot === "sound" && soundConfigByKey(walletKey)) {

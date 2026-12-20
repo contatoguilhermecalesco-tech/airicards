@@ -45,6 +45,7 @@ const SLOT_LABEL: Record<string, string> = {
   avatar_crown: "Coroa",
   cover_effect: "Efeito na capa",
   player_card: "Cartão",
+  emote: "Emote",
   card_frame: "Moldura de carta",
   table: "Mesa",
   enemy_seal: "Selo",

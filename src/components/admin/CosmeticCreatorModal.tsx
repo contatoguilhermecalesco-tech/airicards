@@ -11,6 +11,7 @@ import {
   Layers,
   Loader2,
   Radio,
+  Smile,
   Sparkles,
   Stamp,
   Trash2,
@@ -51,6 +52,7 @@ import {
 } from "@/components/cosmetics/DeckFrame";
 import { RARITY_META, RARITY_ORDER, type Rarity } from "@/components/shop/shop-visuals";
 import { SOUND_PRESETS, type SoundPreset } from "@/lib/cosmetic-sound";
+import { EmoteStage } from "@/components/duel/DuelEmotes";
 import { RadioPanel } from "@/components/cosmetics/RadioDemo";
 import { CharmStage, DEFAULT_CHARM, type CharmSide } from "@/components/cosmetics/CardCharm";
 import { DEFAULT_PLAYER_CARD } from "@/components/cosmetics/PlayerCard";
@@ -71,6 +73,7 @@ const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[
   { id: "sound", label: "Rádio", hint: "Sons de acerto e erro na revisão", Icon: Radio },
   { id: "charm", label: "Pingente", hint: "Chaveiro pendurado na carta", Icon: Gem },
   { id: "player_card", label: "Cartão", hint: "Cartão de jogador: perfil, ranking e duelo", Icon: IdCard },
+  { id: "emote", label: "Emote", hint: "Reação da Airi enviada no duelo", Icon: Smile },
 ];
 
 const AURA_KINDS: { id: AuraKind; label: string }[] = [
@@ -250,7 +253,7 @@ export function CosmeticCreatorModal({
   }
 
   const needsArt =
-    slot === "nameplate" || slot === "table" || slot === "charm" || slot === "player_card";
+    slot === "nameplate" || slot === "table" || slot === "charm" || slot === "player_card" || slot === "emote";
   const takesArt =
     needsArt || slot === "overlay" || slot === "enemy_seal" || slot === "deck_frame" || slot === "decoration";
   const artKind = slot === "table" || slot === "player_card" ? "wallpaper" : "transparent";
@@ -600,6 +603,8 @@ export function CosmeticCreatorModal({
                               ? "PNG transparente do chaveiro (ex.: 512×512), argola no topo"
                             : slot === "player_card"
                               ? "Arte vertical 2:5 (ex.: 536×1340), JPG ou PNG, personagem no terço de cima"
+                            : slot === "emote"
+                              ? "Emote em PNG transparente, quadrado (ex.: 1024×1024)"
                             : "PNG transparente só com o adereço"
                       }
                       onFile={handleFile}
@@ -1053,6 +1058,7 @@ const SLOT_ICON: Record<DynamicSlot, string> = {
   sound: "sparkles",
   charm: "gift",
   player_card: "star",
+  emote: "sparkles",
 };
 
 /* ------------------------------ Prévia ao vivo ------------------------------ */
@@ -1219,6 +1225,14 @@ export function Preview({
             bounce: config.charm?.bounce ?? DEFAULT_CHARM.bounce,
           }}
         />
+      </div>
+    );
+  }
+
+  if (slot === "emote") {
+    return (
+      <div className={box}>
+        <EmoteStage art={art} name={name || "Emote"} />
       </div>
     );
   }

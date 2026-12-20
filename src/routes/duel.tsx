@@ -29,6 +29,9 @@ import { ProfilePlayerCardBg } from "@/components/cosmetics/PlayerCard";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { useWallet } from "@/lib/wallet-store";
 import { victorySplashFromEquipped } from "@/lib/eclipse-cosmetics";
+import { DuelEmoteBar, EmoteBubble } from "@/components/duel/DuelEmotes";
+import { useDuelEmotes, type EmoteDef } from "@/lib/duel-emotes";
+import { canReact } from "@/lib/duel-emote-rules";
 import { VictorySplash } from "@/components/duel/VictorySplash";
 import { useCurrentProfile } from "@/lib/profile";
 import { RivalPicker } from "@/components/social/RivalPicker";
@@ -488,11 +491,13 @@ function DuelPanel({
   const oppRow = results.find((r) => r.profileId === oppId);
   const iFinished = hasFinished(duel, meId, results);
   const oppFinished = hasFinished(duel, oppId, results);
+  const emotes = useDuelEmotes(duel.id, meId, oppId);
 
   if (duel.status === "completed") {
     return (
       <>
-        <DuelSummary duel={duel} meId={meId} results={results} />
+        <DuelSummary duel={duel} meId={meId} results={results} emotes={emotes.last} />
+        {canReact(duel, Date.now()) && <DuelEmoteBar state={emotes} oppId={oppId} className="mt-2" />}
         {duel.format >= 2 && results.length >= 2 && <DuelBreakdown duel={duel} meId={meId} results={results} />}
         <ShareDuel duel={duel} meId={meId} results={results} />
         {footer}
@@ -545,9 +550,10 @@ function DuelPanel({
       </p>
       <DeadlinePill duel={duel} />
       <div className="mt-4 grid grid-cols-2 gap-2.5">
-        <PlayerStatus profile={me} result={iFinished ? myRow : undefined} finished={iFinished} isMe v2={v2} />
-        <PlayerStatus profile={opp} result={oppRow} finished={oppFinished} hidden={v2 && oppFinished && !oppRow} v2={v2} />
+        <PlayerStatus profile={me} result={iFinished ? myRow : undefined} finished={iFinished} isMe v2={v2} emote={emotes.last[meId]} />
+        <PlayerStatus profile={opp} result={oppRow} finished={oppFinished} hidden={v2 && oppFinished && !oppRow} v2={v2} emote={emotes.last[oppId]} />
       </div>
+      <DuelEmoteBar state={emotes} oppId={oppId} className="mt-2" />
       {v2 && !iFinished && <HowToScore />}
       {!iFinished ? (
         <button
@@ -667,6 +673,7 @@ function PlayerStatus({
   finished,
   hidden,
   v2,
+  emote,
 }: {
   profile: Profile;
   result: DuelResult | undefined;
@@ -674,11 +681,18 @@ function PlayerStatus({
   finished?: boolean;
   hidden?: boolean;
   v2?: boolean;
+  /** Último emote que a pessoa mandou neste duelo. */
+  emote?: EmoteDef | null;
 }) {
   const showResult = result && (result.finished || !v2);
   return (
     <div className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] p-3">
       <ProfilePlayerCardBg profileId={profile.id} />
+      {emote && (
+        <span className="absolute right-1 top-1">
+          <EmoteBubble key={emote.key} art={emote.art} name={`Último emote: ${emote.name}`} size={44} />
+        </span>
+      )}
       <div className="relative">
         <div className="flex items-center gap-2">
           <ProfileAvatar profileId={profile.id} initial={profile.initial} gradient={profile.gradient} size={28} fontScale={0.42} />
@@ -715,7 +729,17 @@ function PlayerStatus({
   );
 }
 
-function DuelSummary({ duel, meId, results }: { duel: Duel; meId: ProfileId; results: DuelResult[] }) {
+function DuelSummary({
+  duel,
+  meId,
+  results,
+  emotes,
+}: {
+  duel: Duel;
+  meId: ProfileId;
+  results: DuelResult[];
+  emotes: Record<string, EmoteDef | null>;
+}) {
   const winner = duel.winner ? profileMeta(duel.winner) : null;
   const iWon = duel.winner === meId;
 
@@ -783,6 +807,7 @@ function DuelSummary({ duel, meId, results }: { duel: Duel; meId: ProfileId; res
               result={results.find((x) => x.profileId === p.id)}
               isMe={p.id === meId}
               v2={duel.format >= 2}
+              emote={emotes[p.id]}
             />
           ))}
       </div>
@@ -893,6 +918,8 @@ function DuelPlayV2({ duel, meId, onDone }: { duel: Duel; meId: ProfileId; onDon
   const cardStart = useRef<number>(0);
   const locked = useRef(false);
   const rowRef = useRef<DuelResult | null>(null);
+  const oppId = duel.createdBy === meId ? duel.opponent : duel.createdBy;
+  const emotes = useDuelEmotes(duel.id, meId, oppId);
 
   const idx = answers.length;
   const finished = (row?.finished ?? false) || idx >= total;
@@ -1023,6 +1050,7 @@ function DuelPlayV2({ duel, meId, onDone }: { duel: Duel; meId: ProfileId; onDon
           >
             Ver duelo
           </button>
+          <DuelEmoteBar state={emotes} oppId={oppId} className="mx-auto mt-3 max-w-xs" />
         </div>
       </main>
     );
@@ -1122,6 +1150,7 @@ function DuelPlayV2({ duel, meId, onDone }: { duel: Duel; meId: ProfileId; onDon
           );
         })}
       </div>
+      <DuelEmoteBar state={emotes} oppId={oppId} className="mt-3" />
     </main>
   );
 }

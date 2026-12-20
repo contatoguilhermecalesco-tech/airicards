@@ -32,6 +32,7 @@ import {
   Gem,
   TrendingUp,
   IdCard,
+  Smile,
 } from "lucide-react";
 import { Pencil as PencilIcon, ImagePlus } from "lucide-react";
 import { PROFILE_ACCENT, ProfileBadgeStrip, ProfileRows, type BadgeEntry } from "@/components/profile/ProfileBits";
@@ -254,6 +255,11 @@ const SLOT_META: Record<
     hint: "Vitrine no perfil e faixa atrás do seu nome no ranking e no duelo.",
     icon: IdCard,
   },
+  emote: {
+    label: "Emote",
+    hint: "Reação da Airi no duelo. O equipado é o primeiro da sua lista.",
+    icon: Smile,
+  },
 };
 
 const SLOT_ORDER: CosmeticSlot[] = [
@@ -273,6 +279,7 @@ const SLOT_ORDER: CosmeticSlot[] = [
   "sound",
   "charm",
   "player_card",
+  "emote",
 ];
 
 /** Slots agrupados por onde o cosmético aparece. */
@@ -293,8 +300,8 @@ const SLOT_GROUPS: SlotGroup[] = [
   {
     id: "conquistas",
     label: "Conquistas",
-    where: "Aparece quando você vence duelos ou mantém a sequência.",
-    slots: ["victory_splash", "streak_flame"],
+    where: "Aparece nos duelos ou quando você mantém a sequência.",
+    slots: ["victory_splash", "emote", "streak_flame"],
   },
 ];
 
@@ -586,6 +593,7 @@ function PerfilPage() {
       sound: [],
       charm: [],
       player_card: [],
+      emote: [],
 
 
     };

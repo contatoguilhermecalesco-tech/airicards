@@ -35,6 +35,8 @@ export type AlertPrefs = {
   studyCall: boolean;
   gifts: boolean;
   duels: boolean;
+  /** Ver os emotes que o adversário manda no duelo. */
+  duelEmotes: boolean;
 };
 
 export type PrivacyPrefs = {
@@ -63,7 +65,7 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 export const DEFAULT_USER_PREFS: UserPrefs = {
   notifications: DEFAULT_NOTIFICATION_PREFS,
   study: { dailyGoal: 20, sessionSize: 0, voiceURI: null, speechRate: 1 },
-  alerts: { poke: true, studyCall: true, gifts: true, duels: true },
+  alerts: { poke: true, studyCall: true, gifts: true, duels: true, duelEmotes: true },
   privacy: { showOnline: true, acceptPokes: true, acceptStudyCalls: true, showInFeed: true },
 };
 

@@ -76,6 +76,7 @@ export const SLOT_LABELS: Record<string, string> = {
   deck_frame: "Moldura de deck",
   charm: "Pingente",
   sound: "Som",
+  emote: "Emote da Airi",
 };
 
 export function isBundleTier(v: unknown): v is BundleTier {
