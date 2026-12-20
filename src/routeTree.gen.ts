@@ -22,6 +22,7 @@ import { Route as InventoryRouteImport } from './routes/inventory'
 import { Route as MarketplaceRouteImport } from './routes/marketplace'
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as NovidadesRouteImport } from './routes/novidades'
+import { Route as PasseRouteImport } from './routes/passe'
 import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as RankRouteImport } from './routes/rank'
 import { Route as ReviewRouteImport } from './routes/review'
@@ -127,6 +128,11 @@ const NotificacoesRoute = NotificacoesRouteImport.update({
 const NovidadesRoute = NovidadesRouteImport.update({
   id: '/novidades',
   path: '/novidades',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PasseRoute = PasseRouteImport.update({
+  id: '/passe',
+  path: '/passe',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PerfilRoute = PerfilRouteImport.update({
@@ -353,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/marketplace': typeof MarketplaceRoute
   '/notificacoes': typeof NotificacoesRoute
   '/novidades': typeof NovidadesRouteWithChildren
+  '/passe': typeof PasseRoute
   '/perfil': typeof PerfilRoute
   '/rank': typeof RankRoute
   '/review': typeof ReviewRoute
@@ -408,6 +415,7 @@ export interface FileRoutesByTo {
   '/inventory': typeof InventoryRoute
   '/marketplace': typeof MarketplaceRoute
   '/notificacoes': typeof NotificacoesRoute
+  '/passe': typeof PasseRoute
   '/perfil': typeof PerfilRoute
   '/rank': typeof RankRoute
   '/review': typeof ReviewRoute
@@ -460,6 +468,7 @@ export interface FileRoutesById {
   '/marketplace': typeof MarketplaceRoute
   '/notificacoes': typeof NotificacoesRoute
   '/novidades': typeof NovidadesRouteWithChildren
+  '/passe': typeof PasseRoute
   '/perfil': typeof PerfilRoute
   '/rank': typeof RankRoute
   '/review': typeof ReviewRoute
@@ -518,6 +527,7 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/notificacoes'
     | '/novidades'
+    | '/passe'
     | '/perfil'
     | '/rank'
     | '/review'
@@ -573,6 +583,7 @@ export interface FileRouteTypes {
     | '/inventory'
     | '/marketplace'
     | '/notificacoes'
+    | '/passe'
     | '/perfil'
     | '/rank'
     | '/review'
@@ -624,6 +635,7 @@ export interface FileRouteTypes {
     | '/marketplace'
     | '/notificacoes'
     | '/novidades'
+    | '/passe'
     | '/perfil'
     | '/rank'
     | '/review'
@@ -681,6 +693,7 @@ export interface RootRouteChildren {
   MarketplaceRoute: typeof MarketplaceRoute
   NotificacoesRoute: typeof NotificacoesRoute
   NovidadesRoute: typeof NovidadesRouteWithChildren
+  PasseRoute: typeof PasseRoute
   PerfilRoute: typeof PerfilRoute
   RankRoute: typeof RankRoute
   ReviewRoute: typeof ReviewRoute
@@ -803,6 +816,13 @@ declare module '@tanstack/react-router' {
       path: '/novidades'
       fullPath: '/novidades'
       preLoaderRoute: typeof NovidadesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/passe': {
+      id: '/passe'
+      path: '/passe'
+      fullPath: '/passe'
+      preLoaderRoute: typeof PasseRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/perfil': {
@@ -1190,6 +1210,7 @@ const rootRouteChildren: RootRouteChildren = {
   MarketplaceRoute: MarketplaceRoute,
   NotificacoesRoute: NotificacoesRoute,
   NovidadesRoute: NovidadesRouteWithChildren,
+  PasseRoute: PasseRoute,
   PerfilRoute: PerfilRoute,
   RankRoute: RankRoute,
   ReviewRoute: ReviewRoute,
