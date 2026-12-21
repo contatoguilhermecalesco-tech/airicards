@@ -29,7 +29,16 @@ export let XP_PER_LEVEL: number[] = Array.from({ length: 30 }, (_, i) => (i < 10
  * (m) e PC (d): posição em % (x: 0 = esquerda, 100 = direita; y: 0 = topo,
  * 100 = base) e zoom (1 = sem zoom, até 3).
  */
-export type ArtFrame = { mx: number; my: number; mz: number; dx: number; dy: number; dz: number };
+export type ArtFrame = {
+  mx: number;
+  my: number;
+  mz: number;
+  dx: number;
+  dy: number;
+  dz: number;
+  /** PC: de que lado fica o nome do prêmio (o desenho fica do outro). Padrão: esquerda. */
+  side?: "left" | "right";
+};
 export const DEFAULT_FRAME: ArtFrame = { mx: 50, my: 50, mz: 1, dx: 35, dy: 20, dz: 1 };
 
 export type PassArt = {
@@ -45,7 +54,15 @@ export function parseFrame(v: unknown, legacyX?: unknown): ArtFrame | undefined 
   const zoom = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? Math.min(3, Math.max(1, Math.round(x * 100) / 100)) : 1);
   if (v && typeof v === "object") {
     const o = v as Record<string, unknown>;
-    return { mx: pct(o.mx, 50), my: pct(o.my, 50), mz: zoom(o.mz), dx: pct(o.dx, 35), dy: pct(o.dy, 20), dz: zoom(o.dz) };
+    return {
+      mx: pct(o.mx, 50),
+      my: pct(o.my, 50),
+      mz: zoom(o.mz),
+      dx: pct(o.dx, 35),
+      dy: pct(o.dy, 20),
+      dz: zoom(o.dz),
+      ...(o.side === "right" ? { side: "right" as const } : {}),
+    };
   }
   if (typeof legacyX === "number") return { ...DEFAULT_FRAME, mx: pct(legacyX, 50) };
   return undefined;

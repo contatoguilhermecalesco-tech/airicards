@@ -851,6 +851,30 @@ function FramePicker({ url, value, onChange }: { url: string; value: ArtFrame; o
           <FrameSlider label="Horizontal" value={x} min={0} max={100} onChange={(v) => set({ x: v })} format={(v) => (v < 20 ? "esquerda" : v > 80 ? "direita" : v === 50 ? "centro" : `${v}%`)} />
           <FrameSlider label="Vertical" value={y} min={0} max={100} onChange={(v) => set({ y: v })} format={(v) => (v < 20 ? "topo" : v > 80 ? "base" : v === 50 ? "meio" : `${v}%`)} />
           <FrameSlider label="Zoom" value={Math.round(z * 100)} min={100} max={300} step={5} onChange={(v) => set({ z: v / 100 })} format={(v) => `${v}%`} />
+          {device === "d" && (
+            <div className="flex items-center gap-2 pt-0.5">
+              <span className="w-[72px] shrink-0 text-[11px] text-muted-foreground">Texto no PC</span>
+              {(["left", "right"] as const).map((sd) => {
+                const on = (value.side ?? "left") === sd;
+                return (
+                  <button
+                    key={sd}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => {
+                      const next = { ...value };
+                      if (sd === "right") next.side = "right";
+                      else delete next.side;
+                      onChange(next);
+                    }}
+                    className={`h-7 rounded-md px-2.5 text-[11.5px] font-semibold ${on ? "bg-white/10 text-foreground" : "text-muted-foreground"}`}
+                  >
+                    {sd === "left" ? "Esquerda" : "Direita"}
+                  </button>
+                );
+              })}
+            </div>
+          )}
           <button
             type="button"
             onClick={() =>

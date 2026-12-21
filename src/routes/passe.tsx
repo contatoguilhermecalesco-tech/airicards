@@ -24,6 +24,8 @@ import {
   Flame,
   Shield,
   Layers,
+  CircleHelp,
+  X,
 } from "lucide-react";
 import {
   PASS_LEVELS,
@@ -151,6 +153,7 @@ function PassPage() {
   const [busy, setBusy] = useState(false);
   const [confirmBuy, setConfirmBuy] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
+  const [xpHelpOpen, setXpHelpOpen] = useState(false);
   const [sel, setSel] = useState<Sel>(() => ({ level: Math.min(PASS_LEVELS, info.level + 1), track: "premium" }));
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -264,6 +267,8 @@ function PassPage() {
   const splashFrame =
     (selArt?.splash ? selArt.splashFrame : PASS_ART.background && splash === PASS_ART.background ? PASS_ART.backgroundFrame : undefined) ??
     DEFAULT_FRAME;
+  // PC: o nome do prêmio fica do lado oposto ao desenho (definido no Admin).
+  const textRight = splashFrame.side === "right";
   const weeksLeft = Math.max(1, Math.ceil(daysBetween(now, PASS_END) / 7));
   const phaseLabel =
     phase === "before"
@@ -276,11 +281,11 @@ function PassPage() {
   const primaryLabel = claimSelected ? "Resgatar" : pending > 0 ? `Resgatar tudo (${pending})` : "Resgatar";
 
   return (
-    <main className="mx-auto max-w-5xl pb-28 sm:px-4 sm:pb-12">
+    <main className="w-full pb-28 sm:pb-12">
       {/* ============ Palco (estilo Riot) ============ */}
       <section
-        className="relative isolate overflow-hidden sm:mt-4 sm:rounded-md"
-        style={{ minHeight: "min(90svh, 640px)", background: "#0a090d" }}
+        className="relative isolate flex min-h-[max(600px,calc(100svh-140px))] flex-col overflow-hidden sm:min-h-[max(620px,calc(100svh-92px))]"
+        style={{ background: "#0a090d" }}
       >
         {/* Fundo: arte da temporada (futura) ou palco escuro com brilho */}
         {splash ? (
@@ -322,13 +327,13 @@ function PassPage() {
           className="absolute inset-0 -z-10"
           style={{
             background:
-              "linear-gradient(180deg, rgba(10,9,13,.7) 0%, transparent 14%, transparent 50%, rgba(10,9,13,.88) 74%, #0a090d 100%), linear-gradient(270deg, rgba(10,9,13,.82) 0%, rgba(10,9,13,.5) 30%, transparent 58%)",
+              `linear-gradient(180deg, rgba(10,9,13,.7) 0%, transparent 14%, transparent 52%, rgba(10,9,13,.85) 78%, #0a090d 100%), linear-gradient(${textRight ? 270 : 90}deg, rgba(10,9,13,.7) 0%, rgba(10,9,13,.3) 26%, transparent 45%)`,
           }}
         />
 
-        <div className="flex flex-col" style={{ minHeight: "inherit" }}>
+        <div className="flex flex-1 flex-col">
           {/* Barra de cima */}
-          <header className="flex items-center gap-2.5 px-3 pt-3 sm:px-5 sm:pt-4">
+          <header className="flex items-center gap-2.5 px-3 pt-3 sm:px-10 sm:pt-5 lg:px-14">
             <Link to="/" aria-label="Voltar" className="grid h-9 w-7 shrink-0 place-items-center" style={{ color: GOLD }}>
               <ChevronLeft className="h-6 w-6" strokeWidth={1.5} />
             </Link>
@@ -339,11 +344,23 @@ function PassPage() {
             <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] sm:ml-3" style={{ color: "#b9a8f0" }}>
               <Clock className="h-3.5 w-3.5" /> {phaseLabel}
             </span>
+            <button
+              type="button"
+              onClick={() => setXpHelpOpen(true)}
+              aria-label="Como ganhar XP"
+              title="Como ganhar XP"
+              className="grid h-7 w-7 shrink-0 place-items-center transition hover:scale-110"
+              style={{ color: "#b9a8f0" }}
+            >
+              <CircleHelp className="h-[18px] w-[18px]" />
+            </button>
           </header>
 
           {/* Destaque do prêmio escolhido */}
-          <div className="flex flex-1 items-end bg-gradient-to-t from-[#0a090d]/80 via-[#0a090d]/35 to-transparent px-5 pb-6 pt-10 sm:items-start sm:justify-end sm:bg-none sm:px-14 sm:pt-[12%]">
-            <div className="relative max-w-[360px]">
+          <div
+            className={`flex flex-1 items-end bg-gradient-to-t from-[#0a090d]/80 via-[#0a090d]/35 to-transparent px-5 pb-6 pt-10 sm:bg-none sm:px-12 sm:pb-8 lg:px-16 ${textRight ? "sm:justify-end" : ""}`}
+          >
+            <div className="relative max-w-[380px]">
               <p className="text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#b9a8f0", letterSpacing: "0.08em", fontFamily: SERIF, textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
                 Nível {sel.level}
                 <span className="mx-2 opacity-60">|</span>
@@ -405,8 +422,8 @@ function PassPage() {
                 // Linha de progresso: cheia até o nível alcançado e parcial no próximo.
                 const fill = reached ? 100 : current ? pct : 0;
                 return (
-                  <div key={lv.level} data-level={lv.level} className="flex w-[150px] shrink-0 flex-col sm:w-[176px]">
-                    <div className="flex h-[92px] items-end justify-center gap-3 sm:gap-5">
+                  <div key={lv.level} data-level={lv.level} className="flex w-[160px] shrink-0 flex-col sm:w-[208px]">
+                    <div className="grid h-[96px] grid-cols-2 items-end justify-items-center sm:h-[108px]">
                       {(["free", "premium"] as Track[]).map((t) => (
                         <TrackNode
                           key={t}
@@ -441,7 +458,7 @@ function PassPage() {
                   type="button"
                   aria-label={k === "prev" ? "Ver níveis anteriores" : "Ver próximos níveis"}
                   onClick={() => scrollTrack(k === "prev" ? -1 : 1)}
-                  className={`absolute top-[40px] z-20 grid h-12 w-9 place-items-center transition-opacity ${k === "prev" ? "left-0" : "right-0"} ${hidden ? "pointer-events-none opacity-25" : "opacity-100"}`}
+                  className={`absolute top-[46px] z-20 grid h-12 w-9 place-items-center sm:top-[54px] transition-opacity ${k === "prev" ? "left-0" : "right-0"} ${hidden ? "pointer-events-none opacity-25" : "opacity-100"}`}
                   style={{ color: "#b9a8f0" }}
                 >
                   {k === "prev" ? <ChevronLeft className="h-8 w-8" strokeWidth={1.5} /> : <ChevronRight className="h-8 w-8" strokeWidth={1.5} />}
@@ -451,20 +468,40 @@ function PassPage() {
           </div>
 
           {/* Barra de baixo */}
-          <footer className="flex flex-wrap items-center gap-x-3 gap-y-3 px-3 pb-4 pt-3 sm:flex-nowrap sm:px-5">
+          <footer className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 pb-5 pt-3 sm:flex-nowrap sm:px-12 lg:px-16">
             <span
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-[15px] font-semibold tabular-nums text-[#f3f0fb]"
-              style={{ boxShadow: `inset 0 0 0 2px ${GOLD_DIM}`, background: "rgba(8,7,12,.6)", fontFamily: SERIF }}
+              className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-[17px] font-semibold tabular-nums text-[#f3f0fb]"
+              style={{ background: "rgba(8,7,12,.6)", fontFamily: SERIF }}
+              role="img"
+              aria-label={`Nível ${info.level}, ${pct}% do próximo`}
             >
+              <svg aria-hidden viewBox="0 0 56 56" className="absolute inset-0 -rotate-90">
+                <circle cx="28" cy="28" r="25" fill="none" stroke="rgba(255,255,255,.12)" strokeWidth="3" />
+                <circle
+                  cx="28"
+                  cy="28"
+                  r="25"
+                  fill="none"
+                  stroke="#c4b5fd"
+                  strokeWidth="3"
+                  strokeLinecap="round"
+                  strokeDasharray={2 * Math.PI * 25}
+                  strokeDashoffset={2 * Math.PI * 25 * (1 - pct / 100)}
+                  style={{ transition: "stroke-dashoffset .7s", filter: "drop-shadow(0 0 4px rgba(196,181,253,.6))" }}
+                />
+              </svg>
               {info.level}
             </span>
             <div className="min-w-0 flex-1 sm:flex-none">
-              <p className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] tabular-nums text-[#f3f0fb]">
+              <button
+                type="button"
+                onClick={() => setXpHelpOpen(true)}
+                title="Como ganhar XP"
+                className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] tabular-nums text-[#f3f0fb] hover:text-white"
+              >
                 <Gem className="h-3.5 w-3.5" style={{ color: SKY }} /> {info.into} / {info.need} XP
-              </p>
-              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10 sm:w-44">
-                <div className="h-full rounded-full" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${SKY}, ${GOLD})` }} />
-              </div>
+                <CircleHelp className="h-3 w-3 opacity-50" />
+              </button>
               <p className="mt-1 text-[10.5px] tabular-nums text-[#f3f0fb]/55">
                 {s.xp.toLocaleString("pt-BR")} XP no total
                 {phase === "active" && expectedLevel(now) > 0 ? ` · ritmo: nível ${expectedLevel(now)}` : ""}
@@ -519,7 +556,7 @@ function PassPage() {
         </div>
       </section>
 
-      <div className="px-4 sm:px-2">
+      <div className="mx-auto max-w-5xl px-4 sm:px-6">
         {/* Níveis bônus */}
         {bonusAvailable(s) > 0 && (
           <button
@@ -561,16 +598,6 @@ function PassPage() {
         )}
 
 
-        {/* Como ganhar XP */}
-        <section className="mt-6 max-w-2xl rounded-2xl bg-white/[0.035] p-4" style={{ boxShadow: "inset 0 0 0 1px rgba(196,181,253,.18)" }}>
-          <h2 className="mb-3 flex items-center gap-1.5 text-[12px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.12em" }}>
-            <TrendingUp className="h-3.5 w-3.5" /> Como ganhar XP
-          </h2>
-          <XpTable />
-          <p className="mt-3 border-t border-white/[0.06] pt-3 text-[11.5px] text-muted-foreground">
-            Depois do nível {PASS_LEVELS}: +{BONUS_ARLYS} ✦ a cada {BONUS_XP_STEP.toLocaleString("pt-BR")} XP (até {BONUS_MAX}×).
-          </p>
-        </section>
       </div>
 
       {previewOpen && main.type === "cosmetic" && (
@@ -587,6 +614,8 @@ function PassPage() {
           trackLabel={sel.track === "premium" ? "Premium" : "Grátis"}
         />
       )}
+
+      {xpHelpOpen && <XpHelp onClose={() => setXpHelpOpen(false)} />}
 
       {confirmBuy && (
         <ConfirmBuy balance={wallet.crystals} onCancel={() => setConfirmBuy(false)} onConfirm={() => void onBuy()} />
@@ -688,7 +717,7 @@ function TrackNode({
       onClick={onSelect}
       aria-label={`${rewardLabel(reward)} · ${track === "premium" ? "Premium" : "Grátis"} · ${stateLabel}`}
       aria-pressed={selected}
-      className="group relative grid h-[64px] w-[64px] place-items-center transition-transform active:scale-95 sm:h-[70px] sm:w-[70px]"
+      className="group relative grid h-[68px] w-[68px] place-items-center transition-transform active:scale-95 sm:h-[84px] sm:w-[84px]"
     >
       {selected && (
         <span
@@ -862,6 +891,40 @@ function premiumPerks(): string[] {
   if (rest.length) out.push(rest.join(", "));
   out.push("Os prêmios dos níveis já alcançados ficam liberados na hora");
   return out;
+}
+
+/** Janela "Como ganhar XP" (abre pelo ícone de ajuda, estilo Riot). */
+function XpHelp({ onClose }: { onClose: () => void }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/80 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Como ganhar XP" onClick={onClose}>
+      <div
+        className="relative w-full max-w-xl bg-[#0f0d14] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 sm:rounded-md sm:px-7 sm:pb-6"
+        style={{ boxShadow: `0 0 0 1px ${GOLD_DIM}, 0 30px 80px -20px rgba(0,0,0,.85)` }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button type="button" aria-label="Fechar" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center text-white/60 hover:text-white">
+          <X className="h-4 w-4" />
+        </button>
+        <p className="text-[11.5px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.1em", fontFamily: SERIF }}>
+          {PASS_NAME}
+        </p>
+        <h3 className="mt-1 text-[22px] font-semibold uppercase text-[#f3f0fb]" style={{ fontFamily: SERIF, letterSpacing: "0.03em" }}>
+          Como ganhar XP
+        </h3>
+        <div className="mt-4 border-t border-white/10 pt-4">
+          <XpTable />
+        </div>
+        <p className="mt-4 border-t border-white/10 pt-3 text-[12px] text-white/55">
+          Depois do nível {PASS_LEVELS}: +{BONUS_ARLYS} ✦ a cada {BONUS_XP_STEP.toLocaleString("pt-BR")} XP (até {BONUS_MAX}×).
+        </p>
+      </div>
+    </div>
+  );
 }
 
 function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCancel: () => void; onConfirm: () => void }) {
