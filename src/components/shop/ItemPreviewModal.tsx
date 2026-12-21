@@ -66,6 +66,8 @@ import {
   VICTORY_SPLASH_THEMES,
 } from "@/lib/eclipse-cosmetics";
 
+const PASS_SERIF = '"Cinzel", "Cormorant Garamond", Georgia, serif';
+
 type Ctx = {
   id: string;
   label: string;
@@ -140,6 +142,9 @@ export function ItemPreviewModal({
   wishlistId,
   onGift,
   footerNote,
+  variant = "default",
+  backdrop,
+  eyebrow,
 }: {
   item: ShopItem;
   owned: boolean;
@@ -164,7 +169,14 @@ export function ItemPreviewModal({
   onGift?: () => void;
   /** Troca o preço do rodapé por um texto (ex.: prêmio do Passe da Temporada). */
   footerNote?: string;
+  /** "pass": visual do Passe da Temporada (palco escuro, estilo Riot). */
+  variant?: "default" | "pass";
+  /** Arte de fundo do palco (só no visual do passe). */
+  backdrop?: string;
+  /** Linha acima do nome (ex.: "Nível 5 | Grátis"). */
+  eyebrow?: string;
 }) {
+  const pass = variant === "pass";
 
   const wallet = useWallet();
 
@@ -416,13 +428,31 @@ export function ItemPreviewModal({
 
   return (
     <div
-      className="fixed inset-0 z-[140] flex items-end justify-center bg-black/85 p-0 backdrop-blur-md sm:items-center sm:p-4"
+      className={`fixed inset-0 z-[140] flex items-end justify-center p-0 sm:items-center sm:p-4 ${pass ? "bg-black/90" : "bg-black/85 backdrop-blur-md"}`}
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className={`relative flex max-h-[92vh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-[28px] border ${rarity && RARITY_META[rarity].border} bg-[oklch(0.13_0.025_300)] shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)] sm:rounded-[28px]`}
+        className={
+          pass
+            ? "relative isolate flex max-h-[94svh] w-full max-w-[720px] flex-col overflow-hidden bg-[#0a090d] shadow-[0_30px_90px_-20px_rgba(0,0,0,0.9)] sm:rounded-md"
+            : `relative flex max-h-[92vh] w-full max-w-[560px] flex-col overflow-hidden rounded-t-[28px] border ${rarity && RARITY_META[rarity].border} bg-[oklch(0.13_0.025_300)] shadow-[0_30px_90px_-20px_rgba(0,0,0,0.85)] sm:rounded-[28px]`
+        }
+        style={pass ? { boxShadow: `0 0 0 1px ${RARITY_META[rarity].ring}55, 0 30px 90px -20px rgba(0,0,0,.9)` } : undefined}
       >
+        {pass && (
+          <div aria-hidden className="absolute inset-0 -z-10 overflow-hidden">
+            {backdrop && (
+              <img src={backdrop} alt="" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-55 blur-[3px]" />
+            )}
+            <div
+              className="absolute inset-0"
+              style={{
+                background: `radial-gradient(70% 50% at 50% 45%, ${RARITY_META[rarity].glow}, transparent 70%), linear-gradient(180deg, rgba(10,9,13,.55) 0%, rgba(10,9,13,.82) 55%, #0a090d 100%)`,
+              }}
+            />
+          </div>
+        )}
         {/* grabber mobile */}
         <span
           aria-hidden
@@ -431,13 +461,38 @@ export function ItemPreviewModal({
 
         <button
           onClick={onClose}
-          className="absolute right-3 top-3 z-30 grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-black/55 text-white/85 backdrop-blur transition hover:bg-black/75"
+          className={
+            pass
+              ? "absolute right-3 top-3 z-30 grid h-10 w-10 place-items-center text-white/70 transition hover:text-white"
+              : "absolute right-3 top-3 z-30 grid h-11 w-11 place-items-center rounded-full border border-white/10 bg-black/55 text-white/85 backdrop-blur transition hover:bg-black/75"
+          }
           aria-label="Fechar"
         >
           <X className="h-4 w-4" strokeWidth={2.5} />
         </button>
 
         {/* Header */}
+        {pass ? (
+          <div className="px-5 pb-2 pt-5 sm:px-7 sm:pt-6">
+            <p className="text-[11.5px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.1em", fontFamily: PASS_SERIF }}>
+              {eyebrow ?? footerNote}
+            </p>
+            <h3
+              className="mt-1.5 pr-10 text-[24px] font-semibold uppercase leading-tight text-[#f3f0fb] sm:text-[28px]"
+              style={{ fontFamily: PASS_SERIF, letterSpacing: "0.03em" }}
+            >
+              {active.name}
+            </h3>
+            <p className="mt-1.5 text-[12px] font-semibold uppercase" style={{ letterSpacing: "0.14em" }}>
+              <span style={{ color: RARITY_META[rarity].ring }}>{RARITY_META[rarity].label}</span>
+              <span className="mx-2 text-white/25">|</span>
+              <span className="text-white/60">{SLOT_LABEL[slot] ?? "Cosmético"}</span>
+            </p>
+            {(active.description || SLOT_WHERE[slot]) && (
+              <p className="mt-2 max-w-[520px] text-[13px] leading-snug text-white/65">{active.description || SLOT_WHERE[slot]}</p>
+            )}
+          </div>
+        ) : (
         <div className="flex items-start gap-3 px-5 pb-3 pt-4">
           {art && (
             <span
@@ -469,6 +524,7 @@ export function ItemPreviewModal({
             </p>
           </div>
         </div>
+        )}
 
         {/* Rail de itens do bundle — prova item por item */}
         {contents.length > 1 && (
@@ -543,9 +599,24 @@ export function ItemPreviewModal({
         )}
 
         {/* Context tabs */}
-        <div className="flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div
+          className={`flex shrink-0 items-center overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${pass ? "gap-5 border-b border-white/10 px-5 sm:px-7" : "gap-1.5 px-5 pb-3"}`}
+        >
           {contexts.map((c, i) => {
             const active2 = i === ctxIndex;
+            if (pass)
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => setCtxIndex(i)}
+                  className={`relative inline-flex shrink-0 items-center gap-1.5 py-2.5 text-[11.5px] font-semibold uppercase transition ${active2 ? "text-[#f3f0fb]" : "text-white/45 hover:text-white/75"}`}
+                  style={{ letterSpacing: "0.14em", fontFamily: PASS_SERIF }}
+                >
+                  <c.Icon className="h-3.5 w-3.5" strokeWidth={2} />
+                  {c.label}
+                  {active2 && <span aria-hidden className="absolute inset-x-0 -bottom-px h-0.5" style={{ background: "#c4b5fd" }} />}
+                </button>
+              );
             return (
               <button
                 key={c.id}
@@ -629,13 +700,19 @@ export function ItemPreviewModal({
         )}
 
         {/* Stage */}
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+        <div className={`min-h-0 flex-1 overflow-y-auto ${pass ? "px-5 pb-5 pt-4 sm:px-7" : "px-5 pb-5"}`}>
           <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] text-white/40">
             <Eye className="h-3 w-3" strokeWidth={2.5} />
             {ctx.hint}
           </p>
-          {ctx.node}
-          {active.description && (
+          {pass ? (
+            <div style={{ filter: `drop-shadow(0 24px 40px ${RARITY_META[rarity].glow})` }}>
+              {ctx.node}
+            </div>
+          ) : (
+            ctx.node
+          )}
+          {!pass && active.description && (
             <p className="mt-3 text-[12px] leading-snug text-white/45">{active.description}</p>
           )}
         </div>
@@ -646,8 +723,14 @@ export function ItemPreviewModal({
         {!owned && !canAfford && !blockedLabel && !footerNote && (
           <AiriShopFundsNotice balance={wallet.crystals} price={priceValue ?? item.price} />
         )}
-        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/[0.07] bg-black/35 px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))]">
-          {footerNote ? (
+        <div
+          className={`flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] ${pass ? "border-white/10 bg-[#0a090d]/80 sm:px-7" : "border-white/[0.07] bg-black/35"}`}
+        >
+          {pass ? (
+            <span className="hidden min-w-0 text-[11.5px] uppercase leading-tight text-white/50 sm:inline" style={{ letterSpacing: "0.1em", fontFamily: PASS_SERIF }}>
+              {footerNote}
+            </span>
+          ) : footerNote ? (
             <span className="min-w-0 text-[12.5px] font-medium leading-tight text-white/70">{footerNote}</span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-[15px] font-semibold text-white">
@@ -658,7 +741,7 @@ export function ItemPreviewModal({
               </span>
             </span>
           )}
-          <div className="flex items-center gap-2">
+          <div className={`flex items-center gap-2 ${pass ? "flex-1 justify-end sm:flex-none" : ""}`}>
           {wishlistId && <WishlistButton itemId={wishlistId} size="md" />}
           {onGift && (
             <button
@@ -675,11 +758,18 @@ export function ItemPreviewModal({
           <button
             onClick={owned ? onClose : onBuy}
             disabled={busy || (!owned && !canAfford)}
-            className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold transition disabled:opacity-40 ${
-              owned
-                ? "border border-white/12 bg-white/[0.06] text-white/85"
-                : "bg-primary text-primary-foreground hover:opacity-95"
-            }`}
+            className={
+              pass
+                ? `inline-flex h-10 w-full items-center justify-center gap-1.5 whitespace-nowrap border px-5 sm:w-auto text-[11.5px] font-semibold uppercase transition active:scale-95 disabled:opacity-45 ${
+                    owned || !canAfford ? "border-[#3b3650] text-white/60" : "border-[#c4b5fd] bg-[#c4b5fd]/15 text-[#f3f0fb] hover:bg-[#c4b5fd]/25"
+                  }`
+                : `inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-[13px] font-semibold transition disabled:opacity-40 ${
+                    owned
+                      ? "border border-white/12 bg-white/[0.06] text-white/85"
+                      : "bg-primary text-primary-foreground hover:opacity-95"
+                  }`
+            }
+            style={pass ? { letterSpacing: "0.12em", fontFamily: PASS_SERIF } : undefined}
           >
             {busy ? (
               <>

@@ -19,6 +19,8 @@ export function PassItemPreview({
   lockedLabel,
   onClaim,
   onClose,
+  backdrop,
+  trackLabel,
 }: {
   reward: CosmeticReward;
   level: number;
@@ -30,6 +32,10 @@ export function PassItemPreview({
   lockedLabel: string;
   onClaim: () => void;
   onClose: () => void;
+  /** Arte do palco do nível (fica de fundo, desfocada). */
+  backdrop?: string;
+  /** "Grátis" ou "Premium". */
+  trackLabel?: string;
 }) {
   const walletKey = walletKeyOfReward(reward);
   const [item, setItem] = useState<ShopItem | null | undefined>(undefined);
@@ -65,6 +71,9 @@ export function PassItemPreview({
         actionLabel="Resgatar"
         blockedLabel={lockedLabel}
         footerNote={`${PASS_NAME} · nível ${level}`}
+        variant="pass"
+        backdrop={backdrop}
+        eyebrow={`Nível ${level}${trackLabel ? ` | ${trackLabel}` : ""}`}
       />
     );
   }

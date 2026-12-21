@@ -583,6 +583,8 @@ function PassPage() {
           lockedLabel={selState === "premium_locked" ? "Precisa do Passe Premium" : `Alcance o nível ${sel.level}`}
           onClaim={() => void onClaim(sel.level, sel.track)}
           onClose={() => setPreviewOpen(false)}
+          backdrop={splash}
+          trackLabel={sel.track === "premium" ? "Premium" : "Grátis"}
         />
       )}
 
