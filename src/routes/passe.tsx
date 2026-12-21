@@ -154,6 +154,7 @@ function PassPage() {
   const [confirmBuy, setConfirmBuy] = useState(false);
   const [previewOpen, setPreviewOpen] = useState(false);
   const [xpHelpOpen, setXpHelpOpen] = useState(false);
+  const [missionsOpen, setMissionsOpen] = useState(false);
   const [sel, setSel] = useState<Sel>(() => ({ level: Math.min(PASS_LEVELS, info.level + 1), track: "premium" }));
   const trackRef = useRef<HTMLDivElement>(null);
 
@@ -281,10 +282,10 @@ function PassPage() {
   const primaryLabel = claimSelected ? "Resgatar" : pending > 0 ? `Resgatar tudo (${pending})` : "Resgatar";
 
   return (
-    <main className="w-full pb-28 sm:pb-12">
+    <main className="w-full">
       {/* ============ Palco (estilo Riot) ============ */}
       <section
-        className="relative isolate flex min-h-[max(600px,calc(100svh-140px))] flex-col overflow-hidden sm:min-h-[max(620px,calc(100svh-92px))]"
+        className="relative isolate flex h-[calc(100svh-154px-env(safe-area-inset-bottom))] flex-col overflow-hidden sm:h-[calc(100svh-92px)]"
         style={{ background: "#0a090d" }}
       >
         {/* Fundo: arte da temporada (futura) ou palco escuro com brilho */}
@@ -344,6 +345,23 @@ function PassPage() {
             <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] sm:ml-3" style={{ color: "#b9a8f0" }}>
               <Clock className="h-3.5 w-3.5" /> {phaseLabel}
             </span>
+            {phase === "active" && weekly.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setMissionsOpen(true)}
+                aria-label="Missões da semana"
+                title="Missões da semana"
+                className="relative ml-auto grid h-7 w-7 shrink-0 place-items-center transition hover:scale-110 sm:ml-2"
+                style={{ color: "#b9a8f0" }}
+              >
+                <Target className="h-[18px] w-[18px]" />
+                {weekly.some((m) => !m.done) && (
+                  <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-[#c4b5fd] px-0.5 text-[9px] font-bold text-[#1d1830]">
+                    {weekly.filter((m) => !m.done).length}
+                  </span>
+                )}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setXpHelpOpen(true)}
@@ -358,7 +376,7 @@ function PassPage() {
 
           {/* Destaque do prêmio escolhido */}
           <div
-            className={`flex flex-1 items-end bg-gradient-to-t from-[#0a090d]/80 via-[#0a090d]/35 to-transparent px-5 pb-6 pt-10 sm:bg-none sm:px-12 sm:pb-8 lg:px-16 ${textRight ? "sm:justify-end" : ""}`}
+            className={`flex min-h-0 flex-1 items-end bg-gradient-to-t from-[#0a090d]/80 via-[#0a090d]/35 to-transparent px-5 pb-6 pt-10 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 sm:bg-none sm:px-12 sm:pb-8 lg:px-16 ${textRight ? "sm:justify-end" : ""}`}
           >
             <div className="relative max-w-[380px]">
               <p className="text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#b9a8f0", letterSpacing: "0.08em", fontFamily: SERIF, textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
@@ -423,7 +441,7 @@ function PassPage() {
                 const fill = reached ? 100 : current ? pct : 0;
                 return (
                   <div key={lv.level} data-level={lv.level} className="flex w-[160px] shrink-0 flex-col sm:w-[208px]">
-                    <div className="grid h-[96px] grid-cols-2 items-end justify-items-center sm:h-[108px]">
+                    <div className="grid h-[96px] grid-cols-2 items-end justify-items-center sm:h-[108px] [@media(max-height:700px)]:h-[78px]">
                       {(["free", "premium"] as Track[]).map((t) => (
                         <TrackNode
                           key={t}
@@ -468,9 +486,9 @@ function PassPage() {
           </div>
 
           {/* Barra de baixo */}
-          <footer className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 pb-5 pt-3 sm:flex-nowrap sm:px-12 lg:px-16">
+          <footer className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 pb-5 pt-3 sm:flex-nowrap sm:px-12 lg:px-16 [@media(max-height:700px)]:gap-y-2 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-1">
             <span
-              className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-[17px] font-semibold tabular-nums text-[#f3f0fb]"
+              className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-[17px] [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:w-11 font-semibold tabular-nums text-[#f3f0fb]"
               style={{ background: "rgba(8,7,12,.6)", fontFamily: SERIF }}
               role="img"
               aria-label={`Nível ${info.level}, ${pct}% do próximo`}
@@ -502,10 +520,20 @@ function PassPage() {
                 <Gem className="h-3.5 w-3.5" style={{ color: SKY }} /> {info.into} / {info.need} XP
                 <CircleHelp className="h-3 w-3 opacity-50" />
               </button>
-              <p className="mt-1 text-[10.5px] tabular-nums text-[#f3f0fb]/55">
+              <p className="mt-1 text-[10.5px] tabular-nums text-[#f3f0fb]/55 [@media(max-height:700px)]:hidden">
                 {s.xp.toLocaleString("pt-BR")} XP no total
                 {phase === "active" && expectedLevel(now) > 0 ? ` · ritmo: nível ${expectedLevel(now)}` : ""}
               </p>
+              {bonusAvailable(s) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => void claimBonus()}
+                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold"
+                  style={{ color: GOLD }}
+                >
+                  <Gem className="h-3 w-3" /> Níveis bônus: +{bonusAvailable(s) * BONUS_ARLYS} ✦
+                </button>
+              )}
               {boost && (
                 <p className="mt-1 inline-flex items-center gap-1 text-[10.5px]" style={{ color: SKY }}>
                   <Wind className="h-3 w-3" /> Vento a favor +50%
@@ -556,49 +584,33 @@ function PassPage() {
         </div>
       </section>
 
-      <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        {/* Níveis bônus */}
-        {bonusAvailable(s) > 0 && (
-          <button
-            type="button"
-            onClick={() => void claimBonus()}
-            className="mt-5 inline-flex h-10 items-center gap-1.5 rounded-full bg-white/[0.06] px-4 text-[13px] font-semibold text-foreground"
-          >
-            <Gem className="h-4 w-4" /> Níveis bônus: +{bonusAvailable(s) * BONUS_ARLYS} ✦
-          </button>
-        )}
-
-        {/* Missões da semana */}
-        {phase === "active" && weekly.length > 0 && (
-          <section className="pt-6">
-            <SectionTitle icon={<Target className="h-4 w-4" />} title="Missões da semana" hint="300 XP cada · as não feitas continuam até o fim da temporada" />
-            <ul className="divide-y divide-white/[0.05] border-y border-white/[0.05]">
-              {weekly.map((m) => (
-                <li key={m.id} className="flex items-center gap-3 py-3">
-                  <span
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${m.done ? "text-[#1d1830]" : "bg-white/[0.05] text-muted-foreground"}`}
-                    style={m.done ? { background: GOLD } : undefined}
-                  >
-                    {m.done ? <Check className="h-4 w-4" strokeWidth={3} /> : <Target className="h-4 w-4" />}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className={`text-[13.5px] font-medium ${m.done ? "text-muted-foreground line-through" : "text-foreground"}`}>{m.title}</p>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
-                      <div className="h-full rounded-full" style={{ width: `${(m.progress / m.target) * 100}%`, background: SKY }} />
-                    </div>
+      {missionsOpen && (
+        <PassSheet title="Missões da semana" onClose={() => setMissionsOpen(false)}>
+          <p className="mb-3 text-[12px] text-white/55">300 XP cada · as não feitas continuam até o fim da temporada</p>
+          <ul className="divide-y divide-white/[0.06] border-y border-white/[0.06]">
+            {weekly.map((m) => (
+              <li key={m.id} className="flex items-center gap-3 py-3">
+                <span
+                  className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${m.done ? "text-[#1d1830]" : "bg-white/[0.05] text-muted-foreground"}`}
+                  style={m.done ? { background: GOLD } : undefined}
+                >
+                  {m.done ? <Check className="h-4 w-4" strokeWidth={3} /> : <Target className="h-4 w-4" />}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className={`text-[13.5px] font-medium ${m.done ? "text-muted-foreground line-through" : "text-foreground"}`}>{m.title}</p>
+                  <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-white/[0.06]">
+                    <div className="h-full rounded-full" style={{ width: `${(m.progress / m.target) * 100}%`, background: SKY }} />
                   </div>
-                  <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
-                    {m.progress}/{m.target}
-                    {m.week < week && !m.done ? ` · sem. ${m.week}` : ""}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
-
-
-      </div>
+                </div>
+                <span className="shrink-0 text-[11.5px] tabular-nums text-muted-foreground">
+                  {m.progress}/{m.target}
+                  {m.week < week && !m.done ? ` · sem. ${m.week}` : ""}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </PassSheet>
+      )}
 
       {previewOpen && main.type === "cosmetic" && (
         <PassItemPreview
@@ -648,18 +660,6 @@ function SplashArt({ src, frame }: { src: string; frame: ArtFrame }) {
         alt=""
         className="h-full w-full object-cover [object-position:var(--mx)_var(--my)] [transform-origin:var(--mx)_var(--my)] [transform:scale(var(--mz))] sm:[object-position:var(--dx)_var(--dy)] sm:[transform-origin:var(--dx)_var(--dy)] sm:[transform:scale(var(--dz))]"
       />
-    </div>
-  );
-}
-
-function SectionTitle({ icon, title, hint }: { icon: React.ReactNode; title: string; hint?: string }) {
-  return (
-    <div className="mb-2">
-      <h2 className="flex items-center gap-2 text-[15px] font-semibold text-foreground">
-        <span style={{ color: GOLD }}>{icon}</span>
-        {title}
-      </h2>
-      {hint && <p className="mt-0.5 text-[11.5px] text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -717,7 +717,7 @@ function TrackNode({
       onClick={onSelect}
       aria-label={`${rewardLabel(reward)} · ${track === "premium" ? "Premium" : "Grátis"} · ${stateLabel}`}
       aria-pressed={selected}
-      className="group relative grid h-[68px] w-[68px] place-items-center transition-transform active:scale-95 sm:h-[84px] sm:w-[84px]"
+      className="group relative grid h-[68px] w-[68px] place-items-center transition-transform active:scale-95 sm:h-[84px] sm:w-[84px] [@media(max-height:700px)]:h-[58px] [@media(max-height:700px)]:w-[58px]"
     >
       {selected && (
         <span
@@ -893,17 +893,17 @@ function premiumPerks(): string[] {
   return out;
 }
 
-/** Janela "Como ganhar XP" (abre pelo ícone de ajuda, estilo Riot). */
-function XpHelp({ onClose }: { onClose: () => void }) {
+/** Janela do passe (abre de baixo no celular, centralizada no PC). */
+function PassSheet({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/80 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label="Como ganhar XP" onClick={onClose}>
+    <div className="fixed inset-0 z-[200] flex items-end justify-center bg-black/80 sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title} onClick={onClose}>
       <div
-        className="relative w-full max-w-xl bg-[#0f0d14] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 sm:rounded-md sm:px-7 sm:pb-6"
+        className="relative max-h-[88svh] w-full max-w-xl overflow-y-auto bg-[#0f0d14] px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 sm:rounded-md sm:px-7 sm:pb-6"
         style={{ boxShadow: `0 0 0 1px ${GOLD_DIM}, 0 30px 80px -20px rgba(0,0,0,.85)` }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -913,17 +913,26 @@ function XpHelp({ onClose }: { onClose: () => void }) {
         <p className="text-[11.5px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.1em", fontFamily: SERIF }}>
           {PASS_NAME}
         </p>
-        <h3 className="mt-1 text-[22px] font-semibold uppercase text-[#f3f0fb]" style={{ fontFamily: SERIF, letterSpacing: "0.03em" }}>
-          Como ganhar XP
+        <h3 className="mb-4 mt-1 text-[22px] font-semibold uppercase text-[#f3f0fb]" style={{ fontFamily: SERIF, letterSpacing: "0.03em" }}>
+          {title}
         </h3>
-        <div className="mt-4 border-t border-white/10 pt-4">
-          <XpTable />
-        </div>
-        <p className="mt-4 border-t border-white/10 pt-3 text-[12px] text-white/55">
-          Depois do nível {PASS_LEVELS}: +{BONUS_ARLYS} ✦ a cada {BONUS_XP_STEP.toLocaleString("pt-BR")} XP (até {BONUS_MAX}×).
-        </p>
+        {children}
       </div>
     </div>
+  );
+}
+
+/** Janela "Como ganhar XP" (abre pelo ícone de ajuda, estilo Riot). */
+function XpHelp({ onClose }: { onClose: () => void }) {
+  return (
+    <PassSheet title="Como ganhar XP" onClose={onClose}>
+      <div className="border-t border-white/10 pt-4">
+        <XpTable />
+      </div>
+      <p className="mt-4 border-t border-white/10 pt-3 text-[12px] text-white/55">
+        Depois do nível {PASS_LEVELS}: +{BONUS_ARLYS} ✦ a cada {BONUS_XP_STEP.toLocaleString("pt-BR")} XP (até {BONUS_MAX}×).
+      </p>
+    </PassSheet>
   );
 }
 
