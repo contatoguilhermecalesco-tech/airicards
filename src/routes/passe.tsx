@@ -334,7 +334,6 @@ function PassPage() {
             </Link>
             <Crown className="h-5 w-5 shrink-0" style={{ color: "#b9a8f0" }} />
             <p className="min-w-0 truncate text-[14px] font-semibold text-[#f3f0fb] sm:text-[16px]" style={{ fontFamily: SERIF }}>
-              <span className="hidden sm:inline">Passe da Temporada : </span>
               <span className="uppercase" style={{ letterSpacing: "0.04em" }}>{PASS_NAME}</span>
             </p>
             <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] sm:ml-3" style={{ color: "#b9a8f0" }}>
@@ -344,9 +343,11 @@ function PassPage() {
 
           {/* Destaque do prêmio escolhido */}
           <div className="flex flex-1 items-end bg-gradient-to-t from-[#0a090d]/80 via-[#0a090d]/35 to-transparent px-5 pb-6 pt-10 sm:items-start sm:justify-end sm:bg-none sm:px-14 sm:pt-[12%]">
-            <div className="max-w-[360px]">
+            <div className="relative max-w-[360px]">
               <p className="text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#b9a8f0", letterSpacing: "0.08em", fontFamily: SERIF, textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
-                {PASS_NAME} | Nível {sel.level}
+                Nível {sel.level}
+                <span className="mx-2 opacity-60">|</span>
+                <span style={{ color: sel.track === "premium" ? "#b9a8f0" : SKY }}>{sel.track === "premium" ? "Premium" : "Grátis"}</span>
               </p>
               <h2
                 className="mt-2 text-[26px] font-semibold uppercase leading-[1.25] text-[#f3f0fb] sm:text-[30px]"
@@ -359,14 +360,10 @@ function PassPage() {
                 {kindLabel(main)}
               </p>
               <p className="mt-1 text-[11.5px] text-[#f3f0fb]/70" style={{ textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
-                <span className="font-semibold uppercase" style={{ letterSpacing: "0.1em", color: sel.track === "premium" ? "#b9a8f0" : SKY }}>
-                  {sel.track === "premium" ? "Premium" : "Grátis"}
-                </span>
-                {" · "}
                 {selState === "claimed"
                   ? "resgatado"
                   : selState === "ready"
-                    ? "pronto para resgatar"
+                    ? "pronto para resgatar ✦"
                     : selState === "premium_locked"
                       ? "precisa do Passe Premium"
                       : `alcance o nível ${sel.level}`}
@@ -398,16 +395,18 @@ function PassPage() {
                   e.stopPropagation();
                 }
               }}
-              className="flex cursor-grab select-none overflow-x-auto overscroll-x-contain px-9 pt-2 active:cursor-grabbing sm:px-12"
+              className="flex cursor-grab select-none overflow-x-auto overscroll-x-contain px-9 pt-3 active:cursor-grabbing sm:px-12"
               style={{ scrollbarWidth: "none" }}
             >
               {PASS_REWARDS.map((lv) => {
                 const reached = info.level >= lv.level;
                 const current = info.level + 1 === lv.level;
                 const isSel = sel.level === lv.level;
+                // Linha de progresso: cheia até o nível alcançado e parcial no próximo.
+                const fill = reached ? 100 : current ? pct : 0;
                 return (
-                  <div key={lv.level} data-level={lv.level} className="flex w-[132px] shrink-0 flex-col sm:w-[168px]">
-                    <div className="flex h-[96px] items-end justify-center gap-3 sm:gap-5">
+                  <div key={lv.level} data-level={lv.level} className="flex w-[150px] shrink-0 flex-col sm:w-[176px]">
+                    <div className="flex h-[92px] items-end justify-center gap-3 sm:gap-5">
                       {(["free", "premium"] as Track[]).map((t) => (
                         <TrackNode
                           key={t}
@@ -420,22 +419,19 @@ function PassPage() {
                         />
                       ))}
                     </div>
-                    {/* Linha + número em hexágono */}
-                    <div className="relative mt-1.5 flex h-7 w-full items-center justify-center">
+                    <div className="relative mt-3 flex h-6 w-full items-center justify-center">
+                      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2" style={{ background: "rgba(243,240,251,.28)" }} />
                       <span
                         aria-hidden
-                        className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2"
-                        style={{ background: reached ? "#b9a8f0" : "rgba(243,240,251,.38)" }}
+                        className="absolute left-0 top-1/2 h-px -translate-y-1/2 transition-[width] duration-700"
+                        style={{ width: `${fill}%`, background: "#c4b5fd" }}
                       />
                       <Hex level={lv.level} reached={reached} current={current || isSel} />
                     </div>
                   </div>
                 );
               })}
-              <div className="flex shrink-0 items-end pb-[13px] pl-1" aria-hidden>
-                <span className="h-px w-5" style={{ background: "rgba(243,240,251,.38)" }} />
-                <span className="ml-1.5 h-px w-5" style={{ background: "rgba(243,240,251,.38)" }} />
-              </div>
+              <div className="w-6 shrink-0" aria-hidden />
             </div>
             {(["prev", "next"] as const).map((k) => {
               const hidden = k === "prev" ? edges.start : edges.end;
@@ -445,7 +441,7 @@ function PassPage() {
                   type="button"
                   aria-label={k === "prev" ? "Ver níveis anteriores" : "Ver próximos níveis"}
                   onClick={() => scrollTrack(k === "prev" ? -1 : 1)}
-                  className={`absolute top-[44px] grid h-12 w-9 place-items-center transition-opacity ${k === "prev" ? "left-0" : "right-0"} ${hidden ? "pointer-events-none opacity-25" : "opacity-100"}`}
+                  className={`absolute top-[40px] z-20 grid h-12 w-9 place-items-center transition-opacity ${k === "prev" ? "left-0" : "right-0"} ${hidden ? "pointer-events-none opacity-25" : "opacity-100"}`}
                   style={{ color: "#b9a8f0" }}
                 >
                   {k === "prev" ? <ChevronLeft className="h-8 w-8" strokeWidth={1.5} /> : <ChevronRight className="h-8 w-8" strokeWidth={1.5} />}
@@ -466,9 +462,13 @@ function PassPage() {
               <p className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] tabular-nums text-[#f3f0fb]">
                 <Gem className="h-3.5 w-3.5" style={{ color: SKY }} /> {info.into} / {info.need} XP
               </p>
-              <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/10 sm:w-40">
+              <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10 sm:w-44">
                 <div className="h-full rounded-full" style={{ width: `${pct}%`, background: `linear-gradient(90deg, ${SKY}, ${GOLD})` }} />
               </div>
+              <p className="mt-1 text-[10.5px] tabular-nums text-[#f3f0fb]/55">
+                {s.xp.toLocaleString("pt-BR")} XP no total
+                {phase === "active" && expectedLevel(now) > 0 ? ` · ritmo: nível ${expectedLevel(now)}` : ""}
+              </p>
               {boost && (
                 <p className="mt-1 inline-flex items-center gap-1 text-[10.5px]" style={{ color: SKY }}>
                   <Wind className="h-3 w-3" /> Vento a favor +50%
@@ -560,11 +560,6 @@ function PassPage() {
           </section>
         )}
 
-        <p className="mt-6 text-[12px] text-muted-foreground">
-          {s.xp.toLocaleString("pt-BR")} XP no total
-          {phase === "active" && expectedLevel(now) > 0 ? ` · ritmo da temporada: nível ${expectedLevel(now)}` : ""}
-          {` · depois do nível ${PASS_LEVELS}: +${BONUS_ARLYS} ✦ a cada ${BONUS_XP_STEP.toLocaleString("pt-BR")} XP (até ${BONUS_MAX}×)`}
-        </p>
 
         {/* Como ganhar XP */}
         <section className="mt-6 max-w-2xl rounded-2xl bg-white/[0.035] p-4" style={{ boxShadow: "inset 0 0 0 1px rgba(196,181,253,.18)" }}>
@@ -572,6 +567,9 @@ function PassPage() {
             <TrendingUp className="h-3.5 w-3.5" /> Como ganhar XP
           </h2>
           <XpTable />
+          <p className="mt-3 border-t border-white/[0.06] pt-3 text-[11.5px] text-muted-foreground">
+            Depois do nível {PASS_LEVELS}: +{BONUS_ARLYS} ✦ a cada {BONUS_XP_STEP.toLocaleString("pt-BR")} XP (até {BONUS_MAX}×).
+          </p>
         </section>
       </div>
 
@@ -679,57 +677,58 @@ function TrackNode({
   onSelect: () => void;
 }) {
   const locked = state === "locked" || state === "premium_locked";
-  const amount = reward.type === "arlys" ? `${reward.amount}` : reward.type === "lp" ? `${reward.amount} LP` : null;
-  const size = track === "premium" ? 46 : 38;
+  const ready = state === "ready";
+  const amount = reward.type === "arlys" || reward.type === "lp" ? reward.amount : null;
+  const stateLabel = state === "claimed" ? "resgatado" : ready ? "pronto para resgatar" : state === "premium_locked" ? "precisa do Premium" : "bloqueado";
   return (
     <button
       type="button"
       onClick={onSelect}
-      aria-label={`${rewardLabel(reward)} · ${track === "premium" ? "Premium" : "Grátis"}`}
+      aria-label={`${rewardLabel(reward)} · ${track === "premium" ? "Premium" : "Grátis"} · ${stateLabel}`}
       aria-pressed={selected}
-      className="group relative flex flex-col items-center"
+      className="group relative grid h-[64px] w-[64px] place-items-center transition-transform active:scale-95 sm:h-[70px] sm:w-[70px]"
     >
-      {selected ? (
+      {selected && (
         <span
-          className="relative mb-0.5 grid h-[66px] w-[66px] place-items-center"
-          style={{ background: "rgba(20,19,26,.85)", boxShadow: "inset 0 0 0 1.5px #b9a8f0, 0 0 22px rgba(196,181,253,.35)" }}
+          aria-hidden
+          className="absolute -top-[5px] left-1/2 z-10 h-2 w-2 -translate-x-1/2 rotate-45"
+          style={{ background: "#f3f0fb", boxShadow: "0 0 0 1.5px #14131a" }}
+        />
+      )}
+      <span
+        className="relative grid h-full w-full place-items-center overflow-hidden transition-transform group-hover:scale-105"
+        style={{
+          // Ícones sempre soltos (PNG transparente); só o escolhido ganha o contorno branco.
+          boxShadow: selected ? "inset 0 0 0 1.5px #f3f0fb" : undefined,
+          filter: ready ? "drop-shadow(0 0 12px rgba(196,181,253,.8))" : "drop-shadow(0 4px 8px rgba(0,0,0,.6))",
+        }}
+      >
+        <span
+          className="grid h-[84%] w-[84%] place-items-center"
+          style={{ opacity: locked ? 0.82 : 1 }}
         >
-          <span
-            aria-hidden
-            className="absolute -top-[5px] left-1/2 h-2 w-2 -translate-x-1/2 rotate-45"
-            style={{ background: "#f3f0fb", boxShadow: "0 0 0 1.5px #14131a" }}
-          />
-          <RewardIcon reward={reward} accent={GOLD} size="md" bare plain art={art} />
+          <RewardIcon reward={reward} accent={track === "premium" ? GOLD : SKY} size="md" bare plain art={art} fill />
         </span>
-      ) : (
+      </span>
+      {amount != null && (
         <span
-          className="relative grid place-items-center transition-transform group-hover:scale-110 group-active:scale-95"
-          style={{
-            width: size,
-            height: size,
-            filter: state === "ready" ? "drop-shadow(0 0 10px rgba(196,181,253,.75))" : "drop-shadow(0 4px 8px rgba(0,0,0,.6))",
-            opacity: locked ? 0.8 : 1,
-          }}
+          className="absolute -bottom-0.5 -right-1.5 text-[12px] font-semibold leading-none tabular-nums text-[#f3f0fb]"
+          style={{ textShadow: "0 1px 4px rgba(0,0,0,.9)" }}
         >
-          <RewardIcon reward={reward} accent={track === "premium" ? GOLD : SKY} size={track === "premium" ? "md" : "sm"} bare plain art={art} />
+          {amount}
         </span>
       )}
-      {state === "claimed" && (
-        <span className="absolute right-0 top-0 grid h-4 w-4 place-items-center rounded-full" style={{ background: "#b9a8f0" }}>
+      {state === "claimed" ? (
+        <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full" style={{ background: "#b9a8f0" }}>
           <Check className="h-3 w-3 text-[#14131a]" strokeWidth={3.5} />
         </span>
-      )}
-      <span className="mt-1 h-3 text-[11px] font-semibold leading-3 tabular-nums text-[#f3f0fb]">{amount}</span>
-      <span className="mt-0.5 flex h-3 items-center text-[9.5px] font-bold uppercase leading-3 text-[#f3f0fb]" style={{ letterSpacing: "0.06em" }}>
-        {track === "free" ? (
-          <span className="inline-flex items-center gap-1">
-            Grátis
-            {locked && <Lock className="h-2.5 w-2.5" style={{ color: MUTED }} />}
-          </span>
-        ) : locked ? (
-          <Lock className="h-3 w-3" style={{ color: MUTED }} />
-        ) : null}
-      </span>
+      ) : track === "premium" ? (
+        <Crown
+          aria-hidden
+          className="absolute -right-1 -top-1 h-3.5 w-3.5"
+          style={{ color: GOLD, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.9))" }}
+        />
+      ) : null}
     </button>
   );
 }
@@ -741,6 +740,7 @@ function RewardIcon({
   bare = false,
   plain = false,
   art: adminArt,
+  fill = false,
 }: {
   reward: Reward;
   accent: string;
@@ -750,10 +750,14 @@ function RewardIcon({
   plain?: boolean;
   /** Ícone enviado pelo Admin (tem prioridade). */
   art?: string;
+  /** Ocupa todo o espaço do pai (peças da trilha). */
+  fill?: boolean;
 }) {
   const px = size === "hero" ? 220 : size === "lg" ? 96 : size === "md" ? 46 : 38;
   const icon = size === "hero" ? "h-36 w-36" : size === "lg" ? "h-10 w-10" : size === "md" ? "h-8 w-8" : "h-6 w-6";
-  const frame: React.CSSProperties = plain
+  const frame: React.CSSProperties = fill
+    ? { width: "100%", height: "100%" }
+    : plain
     ? { width: px, height: px }
     : {
         width: px,
