@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1024" height="1024"><defs>
+<radialGradient id="g" cx=".38" cy=".25" r=".9"><stop offset="0" stop-color="#f3ecff"/><stop offset=".5" stop-color="#cdb6ff"/><stop offset="1" stop-color="#9a7cf0"/></radialGradient>
+<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc4e2"/><stop offset="1" stop-color="#ff86c0"/></linearGradient></defs><path d="M418 360 Q492 356 478 284 Q470 254 446 268" fill="none" stroke="#2a1746" stroke-width="50" stroke-linecap="round" stroke-linejoin="round"/><path d="M418 360 Q492 356 478 284 Q470 254 446 268" fill="none" stroke="#b89cff" stroke-width="24" stroke-linecap="round" stroke-linejoin="round"/>
+<g stroke="#2a1746" stroke-width="18" stroke-linejoin="round"><path d="M84 230 Q62 110 92 62 Q108 42 134 60 Q196 106 222 158 Z" fill="url(#g)"/><path d="M428 230 Q450 110 420 62 Q404 42 378 60 Q316 106 290 158 Z" fill="url(#g)"/></g>
+<path d="M108 178 Q98 122 112 90 Q150 118 176 154 Z M404 178 Q414 122 400 90 Q362 118 336 154 Z" fill="#ff9fcf"/>
+<path d="M256 132 C400 132 464 226 464 322 C464 426 384 466 256 466 C128 466 48 426 48 322 C48 226 112 132 256 132 Z" fill="url(#g)" stroke="#2a1746" stroke-width="18"/>
+<path d="M256 152 q-12 22 -4 44 M222 158 q-10 16 -6 32 M290 158 q10 16 6 32" fill="none" stroke="#8f6fe6" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M92 262 Q110 208 156 180" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" opacity=".9"/>
+<path d="M142 296 q28 -34 56 0 M314 296 q28 -34 56 0" fill="none" stroke="#2a1746" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="126" cy="350" rx="34" ry="20" fill="#ff9fcf"/><ellipse cx="386" cy="350" rx="34" ry="20" fill="#ff9fcf"/>
+<path d="M210 338 q4 30 24 30 q22 0 22 -26 q0 26 22 26 q20 0 24 -30" fill="none" stroke="#2a1746" stroke-width="14" stroke-linecap="round" stroke-linejoin="round"/><path d="M236 370 q20 34 40 0 Z" fill="#ff6f9f" stroke="#2a1746" stroke-width="11" stroke-linejoin="round"/>
+<path d="M164 458 q4 -34 34 -34 q30 0 32 34 M282 458 q4 -34 34 -34 q30 0 32 34" fill="#f3ecff" stroke="#2a1746" stroke-width="14"/></svg>
