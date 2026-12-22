@@ -79,6 +79,8 @@ import { CosmeticWardrobe, type SlotGroup } from "@/components/profile/CosmeticW
 import { Button } from "@/components/ui/button";
 import { ProfileActivityFeed } from "@/components/ProfileActivityFeed";
 import { FriendsList } from "@/components/profile/FriendsList";
+import { EmoteBubble } from "@/components/profile/EmoteBubble";
+import { emoteForSpot } from "@/lib/emote-spots";
 import { PerformancePage } from "@/routes/study.desempenho";
 
 
@@ -257,7 +259,7 @@ const SLOT_META: Record<
   },
   emote: {
     label: "Emote",
-    hint: "Reação da Airi no duelo. O equipado é o primeiro da sua lista.",
+    hint: "Reações da Airi. Equipe um diferente no perfil, na lista de amigos e no duelo.",
     icon: Smile,
   },
 };
@@ -287,8 +289,8 @@ const SLOT_GROUPS: SlotGroup[] = [
   {
     id: "perfil",
     label: "Perfil",
-    where: "Aparece no seu perfil, no ranking e nos duelos.",
-    slots: ["nameplate", "decoration", "effect", "overlay", "veil", "title", "player_card", "companion", "badge"],
+    where: "Aparece no seu perfil, no ranking, na lista de amigos e nos duelos.",
+    slots: ["nameplate", "decoration", "effect", "overlay", "veil", "title", "player_card", "companion", "emote", "badge"],
     previewable: true,
   },
   {
@@ -300,8 +302,8 @@ const SLOT_GROUPS: SlotGroup[] = [
   {
     id: "conquistas",
     label: "Conquistas",
-    where: "Aparece nos duelos ou quando você mantém a sequência.",
-    slots: ["victory_splash", "emote", "streak_flame"],
+    where: "Aparece nos duelos e quando você mantém a sequência.",
+    slots: ["victory_splash", "streak_flame"],
   },
 ];
 
@@ -640,6 +642,8 @@ function PerfilPage() {
     return SLOT_GROUPS.map((g) => ({
       ...g,
       slots: g.slots.filter((sl) =>
+        // Emote: todo mundo tem os grátis, então a aba aparece sempre.
+        sl === "emote" ||
         ownedBySlot[sl].length > 0 || (!RETIRED_SLOTS.has(sl) && (!obtainable || !items || live.has(sl))),
       ),
     })).filter((g) => g.slots.length > 0);
@@ -897,6 +901,7 @@ function PerfilPage() {
               avatarUrl={wallet.avatarUrl || undefined}
               aura={auraProfile}
             />
+            <EmoteBubble emoteKey={emoteForSpot(wallet, "profile")} avatar={96} />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}

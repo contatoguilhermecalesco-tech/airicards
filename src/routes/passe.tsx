@@ -215,12 +215,26 @@ function PassPage() {
     window.setTimeout(() => (drag.current = null), 0);
   }
 
+  // Efeito de brilho nos prêmios que acabaram de ser resgatados.
+  const [bursts, setBursts] = useState<Set<string>>(() => new Set());
+  const burstTimer = useRef<number | undefined>(undefined);
+  function flash(keys: string[]) {
+    if (!keys.length) return;
+    window.clearTimeout(burstTimer.current);
+    setBursts(new Set(keys));
+    burstTimer.current = window.setTimeout(() => setBursts(new Set()), 900);
+  }
+  useEffect(() => () => window.clearTimeout(burstTimer.current), []);
+
   async function onClaim(level: number, track: Track) {
     if (busy) return;
     setBusy(true);
     try {
       const got = await claimLevel(level, track);
-      if (got?.length) toast.success(`Nível ${level}: ${got.join(" · ")}`);
+      if (got?.length) {
+        flash([`${level}:${track}`]);
+        toast.success(`Nível ${level}: ${got.join(" · ")}`);
+      }
     } finally {
       setBusy(false);
     }
@@ -229,8 +243,12 @@ function PassPage() {
   async function onClaimAll() {
     if (busy) return;
     setBusy(true);
+    const ready = PASS_REWARDS.flatMap((lv) =>
+      (["free", "premium"] as Track[]).filter((t) => canClaim(s, lv.level, t)).map((t) => `${lv.level}:${t}`),
+    );
     try {
       const got = await claimAll();
+      if (got.length) flash(ready);
       if (got.length) toast.success(`Resgatado: ${got.length} prêmio(s)`, { description: got.slice(0, 6).join(" · ") });
     } finally {
       setBusy(false);
@@ -334,90 +352,83 @@ function PassPage() {
 
         <div className="flex flex-1 flex-col">
           {/* Barra de cima */}
-          <header className="flex items-center gap-2.5 px-3 pt-3 sm:px-10 sm:pt-5 lg:px-14">
-            <Link to="/" aria-label="Voltar" className="grid h-9 w-7 shrink-0 place-items-center" style={{ color: GOLD }}>
+          <header className="flex items-start gap-2 px-3 pt-3 sm:items-center sm:gap-3 sm:px-10 sm:pt-5 lg:px-14">
+            <Link
+              to="/"
+              aria-label="Voltar"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full transition hover:bg-white/[0.08]"
+              style={{ color: GOLD }}
+            >
               <ChevronLeft className="h-6 w-6" strokeWidth={1.5} />
             </Link>
-            <Crown className="h-5 w-5 shrink-0" style={{ color: "#b9a8f0" }} />
-            <p className="min-w-0 truncate text-[14px] font-semibold text-[#f3f0fb] sm:text-[16px]" style={{ fontFamily: SERIF }}>
-              <span className="uppercase" style={{ letterSpacing: "0.04em" }}>{PASS_NAME}</span>
-            </p>
-            <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] sm:ml-3" style={{ color: "#b9a8f0" }}>
-              <Clock className="h-3.5 w-3.5" /> {phaseLabel}
-            </span>
-            {phase === "active" && weekly.length > 0 && (
-              <button
-                type="button"
-                onClick={() => setMissionsOpen(true)}
-                aria-label="Missões da semana"
-                title="Missões da semana"
-                className="relative ml-auto grid h-7 w-7 shrink-0 place-items-center transition hover:scale-110 sm:ml-2"
-                style={{ color: "#b9a8f0" }}
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-1.5 sm:flex-row sm:items-center sm:gap-4 sm:pt-0">
+              <p className="flex min-w-0 items-center gap-2 text-[15px] font-semibold leading-tight text-[#f3f0fb] sm:text-[17px]" style={{ fontFamily: SERIF, textShadow: "0 1px 10px rgba(0,0,0,.8)" }}>
+                <Crown className="h-[18px] w-[18px] shrink-0" style={{ color: GOLD }} />
+                <span className="min-w-0 uppercase" style={{ letterSpacing: "0.05em" }}>{PASS_NAME}</span>
+              </p>
+              <span
+                className="inline-flex h-6 w-fit shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium backdrop-blur-sm"
+                style={{ borderColor: GOLD_DIM, background: "rgba(10,9,13,.55)", color: "#e4dcff" }}
               >
+                <Clock className="h-3.5 w-3.5" style={{ color: GOLD }} /> {phaseLabel}
+              </span>
+            </div>
+            {phase === "active" && weekly.length > 0 && (
+              <HeaderIcon label="Missões da semana" onClick={() => setMissionsOpen(true)}>
                 <Target className="h-[18px] w-[18px]" />
                 {weekly.some((m) => !m.done) && (
-                  <span className="absolute -right-0.5 -top-0.5 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-[#c4b5fd] px-0.5 text-[9px] font-bold text-[#1d1830]">
+                  <span className="absolute -right-0.5 -top-0.5 grid h-4 min-w-4 place-items-center rounded-full bg-[#c4b5fd] px-1 text-[9.5px] font-bold text-[#1d1830]">
                     {weekly.filter((m) => !m.done).length}
                   </span>
                 )}
-              </button>
+              </HeaderIcon>
             )}
-            <button
-              type="button"
-              onClick={() => setXpHelpOpen(true)}
-              aria-label="Como ganhar XP"
-              title="Como ganhar XP"
-              className="grid h-7 w-7 shrink-0 place-items-center transition hover:scale-110"
-              style={{ color: "#b9a8f0" }}
-            >
+            <HeaderIcon label="Como ganhar XP" onClick={() => setXpHelpOpen(true)}>
               <CircleHelp className="h-[18px] w-[18px]" />
-            </button>
+            </HeaderIcon>
           </header>
 
           {/* Destaque do prêmio escolhido */}
           <div
             className={`flex min-h-0 flex-1 items-end bg-gradient-to-t from-[#0a090d]/80 via-[#0a090d]/35 to-transparent px-5 pb-6 pt-10 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 sm:bg-none sm:px-12 sm:pb-8 lg:px-16 ${textRight ? "sm:justify-end" : ""}`}
           >
-            <div className="relative max-w-[380px]">
-              <p className="text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#b9a8f0", letterSpacing: "0.08em", fontFamily: SERIF, textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
+            <div key={`${sel.level}-${sel.track}`} className="pass-fade-up relative max-w-[420px]">
+              <p className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#d6ccff", letterSpacing: "0.1em", fontFamily: SERIF, textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
                 Nível {sel.level}
-                <span className="mx-2 opacity-60">|</span>
-                <span style={{ color: sel.track === "premium" ? "#b9a8f0" : SKY }}>{sel.track === "premium" ? "Premium" : "Grátis"}</span>
+                <span aria-hidden className="h-3 w-px bg-current opacity-50" />
+                <span className="inline-flex items-center gap-1" style={{ color: sel.track === "premium" ? GOLD : SKY }}>
+                  {sel.track === "premium" && <Crown className="h-3.5 w-3.5" />}
+                  {sel.track === "premium" ? "Premium" : "Grátis"}
+                </span>
               </p>
               <h2
-                className="mt-2 text-[26px] font-semibold uppercase leading-[1.25] text-[#f3f0fb] sm:text-[30px]"
-                style={{ fontFamily: SERIF, letterSpacing: "0.03em", textShadow: "0 2px 18px rgba(0,0,0,.6)" }}
+                className="mt-2 text-[26px] font-semibold uppercase leading-[1.2] text-[#f3f0fb] sm:text-[34px] [@media(max-height:700px)]:text-[22px]"
+                style={{ fontFamily: SERIF, letterSpacing: "0.03em", textShadow: "0 2px 18px rgba(0,0,0,.65)" }}
               >
                 {rewardLabel(main)}
                 {selRewards.length > 1 ? ` + ${selRewards.slice(1).map(rewardLabel).join(" + ")}` : ""}
               </h2>
-              <p className="mt-2 text-[12.5px] text-[#f3f0fb]/85" style={{ textShadow: "0 1px 8px rgba(0,0,0,.8)" }}>
+              <p className="mt-2 text-[13.5px] leading-snug text-[#f3f0fb]/90 sm:text-[14px]" style={{ textShadow: "0 1px 8px rgba(0,0,0,.85)" }}>
                 {kindLabel(main)}
               </p>
-              <p className="mt-1 text-[11.5px] text-[#f3f0fb]/70" style={{ textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
-                {selState === "claimed"
-                  ? "resgatado"
-                  : selState === "ready"
-                    ? "pronto para resgatar ✦"
-                    : selState === "premium_locked"
-                      ? "precisa do Passe Premium"
-                      : `alcance o nível ${sel.level}`}
-              </p>
-              {main.type === "cosmetic" && (
-                <button
-                  type="button"
-                  onClick={() => setPreviewOpen(true)}
-                  className="mt-4 inline-flex h-9 items-center gap-1.5 border px-4 text-[11.5px] font-semibold uppercase text-[#f3f0fb] transition hover:bg-white/[0.06] active:scale-95"
-                  style={{ borderColor: GOLD_DIM, background: "rgba(10,9,13,.45)", letterSpacing: "0.12em", fontFamily: SERIF }}
-                >
-                  <Eye className="h-3.5 w-3.5" style={{ color: GOLD }} /> Experimentar
-                </button>
-              )}
+              <div className="mt-3 flex flex-wrap items-center gap-2.5 [@media(max-height:700px)]:mt-2">
+                <StatusPill state={selState} level={sel.level} />
+                {main.type === "cosmetic" && (
+                  <button
+                    type="button"
+                    onClick={() => setPreviewOpen(true)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-[11.5px] font-semibold uppercase text-[#f3f0fb] backdrop-blur-sm transition hover:bg-white/[0.08] active:scale-95"
+                    style={{ borderColor: GOLD_DIM, background: "rgba(10,9,13,.5)", letterSpacing: "0.12em", fontFamily: SERIF }}
+                  >
+                    <Eye className="h-3.5 w-3.5" style={{ color: GOLD }} /> Experimentar
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
           {/* Trilha */}
-          <div className="relative">
+          <div className="relative" style={{ background: "linear-gradient(180deg, rgba(10,9,13,0) 0%, rgba(10,9,13,.7) 18%, rgba(10,9,13,.88) 100%)" }}>
             <div
               ref={trackRef}
               onPointerDown={onPointerDown}
@@ -430,43 +441,53 @@ function PassPage() {
                   e.stopPropagation();
                 }
               }}
-              className="flex cursor-grab select-none overflow-x-auto overscroll-x-contain px-9 pt-3 active:cursor-grabbing sm:px-12"
+              className="flex cursor-grab select-none overflow-x-auto overscroll-x-contain pr-10 pt-2 active:cursor-grabbing sm:pr-14"
               style={{ scrollbarWidth: "none" }}
             >
+              {/* Nomes das fileiras: ficam presos à esquerda enquanto a trilha corre */}
+              <div
+                aria-hidden
+                className="sticky left-0 z-10 flex w-[58px] shrink-0 flex-col sm:w-[104px] lg:w-[120px]"
+                style={{ background: "linear-gradient(90deg, #0a090d 0%, rgba(10,9,13,.92) 70%, rgba(10,9,13,0) 100%)" }}
+              >
+                <RowLabel track="premium" />
+                <div className={ROW_MID} />
+                <RowLabel track="free" />
+              </div>
               {PASS_REWARDS.map((lv) => {
                 const reached = info.level >= lv.level;
                 const current = info.level + 1 === lv.level;
                 const isSel = sel.level === lv.level;
                 // Linha de progresso: cheia até o nível alcançado e parcial no próximo.
                 const fill = reached ? 100 : current ? pct : 0;
+                const node = (t: Track) => (
+                  <TrackNode
+                    reward={lv[t][0]}
+                    art={PASS_ART.rewards[artKey(lv.level, t)]?.icon}
+                    track={t}
+                    state={cellState(s, lv.level, t, reached)}
+                    selected={isSel && sel.track === t}
+                    burst={bursts.has(`${lv.level}:${t}`)}
+                    premiumMissing={t === "premium" && !s.premium}
+                    onSelect={() => setSel({ level: lv.level, track: t })}
+                  />
+                );
                 return (
-                  <div key={lv.level} data-level={lv.level} className="flex w-[160px] shrink-0 flex-col sm:w-[208px]">
-                    <div className="grid h-[96px] grid-cols-2 items-end justify-items-center sm:h-[108px] [@media(max-height:700px)]:h-[78px]">
-                      {(["free", "premium"] as Track[]).map((t) => (
-                        <TrackNode
-                          key={t}
-                          reward={lv[t][0]}
-                          art={PASS_ART.rewards[artKey(lv.level, t)]?.icon}
-                          track={t}
-                          state={cellState(s, lv.level, t, reached)}
-                          selected={isSel && sel.track === t}
-                          onSelect={() => setSel({ level: lv.level, track: t })}
-                        />
-                      ))}
-                    </div>
-                    <div className="relative mt-3 flex h-6 w-full items-center justify-center">
-                      <span aria-hidden className="absolute inset-x-0 top-1/2 h-px -translate-y-1/2" style={{ background: "rgba(243,240,251,.28)" }} />
+                  <div key={lv.level} data-level={lv.level} className="flex w-[88px] shrink-0 flex-col sm:w-[118px]">
+                    <div className={`${ROW_CELL} bg-[#c4b5fd]/[0.07]`}>{node("premium")}</div>
+                    <div className={`relative flex w-full items-center justify-center ${ROW_MID}`}>
+                      <span aria-hidden className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2" style={{ background: "rgba(243,240,251,.16)" }} />
                       <span
                         aria-hidden
-                        className="absolute left-0 top-1/2 h-px -translate-y-1/2 transition-[width] duration-700"
-                        style={{ width: `${fill}%`, background: "#c4b5fd" }}
+                        className="absolute left-0 top-1/2 h-[2px] -translate-y-1/2 transition-[width] duration-700"
+                        style={{ width: `${fill}%`, background: "linear-gradient(90deg,#a78bfa,#c4b5fd)", boxShadow: fill ? "0 0 8px rgba(196,181,253,.7)" : undefined }}
                       />
-                      <Hex level={lv.level} reached={reached} current={current || isSel} />
+                      <Hex level={lv.level} reached={reached} current={current} selected={isSel} />
                     </div>
+                    <div className={`${ROW_CELL} bg-white/[0.025]`}>{node("free")}</div>
                   </div>
                 );
               })}
-              <div className="w-6 shrink-0" aria-hidden />
             </div>
             {(["prev", "next"] as const).map((k) => {
               const hidden = k === "prev" ? edges.start : edges.end;
@@ -476,10 +497,10 @@ function PassPage() {
                   type="button"
                   aria-label={k === "prev" ? "Ver níveis anteriores" : "Ver próximos níveis"}
                   onClick={() => scrollTrack(k === "prev" ? -1 : 1)}
-                  className={`absolute top-[46px] z-20 grid h-12 w-9 place-items-center sm:top-[54px] transition-opacity ${k === "prev" ? "left-0" : "right-0"} ${hidden ? "pointer-events-none opacity-25" : "opacity-100"}`}
-                  style={{ color: "#b9a8f0" }}
+                  className={`absolute top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border backdrop-blur-sm transition ${k === "prev" ? "left-2 sm:left-[110px] lg:left-[126px]" : "right-2"} ${hidden ? "pointer-events-none opacity-0" : "opacity-100 hover:scale-110"}`}
+                  style={{ color: GOLD, borderColor: GOLD_DIM, background: "rgba(10,9,13,.7)", marginTop: 4 }}
                 >
-                  {k === "prev" ? <ChevronLeft className="h-8 w-8" strokeWidth={1.5} /> : <ChevronRight className="h-8 w-8" strokeWidth={1.5} />}
+                  {k === "prev" ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
                 </button>
               );
             })}
@@ -488,7 +509,7 @@ function PassPage() {
           {/* Barra de baixo */}
           <footer className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 pb-5 pt-3 sm:flex-nowrap sm:px-12 lg:px-16 [@media(max-height:700px)]:gap-y-2 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-1">
             <span
-              className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-[17px] [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:w-11 font-semibold tabular-nums text-[#f3f0fb]"
+              className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-[19px] [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:w-11 font-semibold tabular-nums text-[#f3f0fb]"
               style={{ background: "rgba(8,7,12,.6)", fontFamily: SERIF }}
               role="img"
               aria-label={`Nível ${info.level}, ${pct}% do próximo`}
@@ -510,72 +531,86 @@ function PassPage() {
               </svg>
               {info.level}
             </span>
-            <div className="min-w-0 flex-1 sm:flex-none">
-              <button
-                type="button"
-                onClick={() => setXpHelpOpen(true)}
-                title="Como ganhar XP"
-                className="inline-flex items-center gap-1 whitespace-nowrap text-[12.5px] tabular-nums text-[#f3f0fb] hover:text-white"
-              >
-                <Gem className="h-3.5 w-3.5" style={{ color: SKY }} /> {info.into} / {info.need} XP
-                <CircleHelp className="h-3 w-3 opacity-50" />
-              </button>
-              <p className="mt-1 text-[10.5px] tabular-nums text-[#f3f0fb]/55 [@media(max-height:700px)]:hidden">
-                {s.xp.toLocaleString("pt-BR")} XP no total
-                {phase === "active" && expectedLevel(now) > 0 ? ` · ritmo: nível ${expectedLevel(now)}` : ""}
-              </p>
-              {bonusAvailable(s) > 0 && (
+            <div className="min-w-0 flex-1 sm:max-w-[360px]">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[13px] font-semibold uppercase text-[#f3f0fb]" style={{ fontFamily: SERIF, letterSpacing: "0.08em" }}>
+                  Nível {info.level}
+                  <span className="text-[#f3f0fb]/45"> / {PASS_LEVELS}</span>
+                </span>
                 <button
                   type="button"
-                  onClick={() => void claimBonus()}
-                  className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold"
-                  style={{ color: GOLD }}
+                  onClick={() => setXpHelpOpen(true)}
+                  title="Como ganhar XP"
+                  className="inline-flex items-center gap-1 whitespace-nowrap text-[12px] tabular-nums text-[#f3f0fb]/80 hover:text-white"
                 >
-                  <Gem className="h-3 w-3" /> Níveis bônus: +{bonusAvailable(s) * BONUS_ARLYS} ✦
+                  {info.into.toLocaleString("pt-BR")} / {info.need.toLocaleString("pt-BR")} XP
+                  <CircleHelp className="h-3 w-3 opacity-60" />
+                </button>
+              </div>
+              <div
+                className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-white/[0.09]"
+                role="progressbar"
+                aria-label="XP até o próximo nível"
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div
+                  className="h-full rounded-full transition-[width] duration-700"
+                  style={{ width: `${pct}%`, background: "linear-gradient(90deg,#a78bfa,#c4b5fd 70%,#ece8fa)", boxShadow: "0 0 10px rgba(196,181,253,.6)" }}
+                />
+              </div>
+              <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums text-[#f3f0fb]/55 [@media(max-height:700px)]:mt-1">
+                <span className="[@media(max-height:700px)]:hidden">
+                  {s.xp.toLocaleString("pt-BR")} XP no total
+                  {phase === "active" && expectedLevel(now) > 0 ? ` · ritmo: nível ${expectedLevel(now)}` : ""}
+                </span>
+                {bonusAvailable(s) > 0 && (
+                  <button type="button" onClick={() => void claimBonus()} className="inline-flex items-center gap-1 font-semibold" style={{ color: GOLD }}>
+                    <Gem className="h-3 w-3" /> Níveis bônus: +{bonusAvailable(s) * BONUS_ARLYS} ✦
+                  </button>
+                )}
+                {boost && (
+                  <span className="inline-flex items-center gap-1" style={{ color: SKY }}>
+                    <Wind className="h-3 w-3" /> Vento a favor +50%
+                  </span>
+                )}
+              </div>
+            </div>
+            <div className="flex w-full gap-2 sm:ml-auto sm:w-auto sm:shrink-0">
+              {(claimSelected || pending > 0) && (
+                <button
+                  type="button"
+                  onClick={() => (claimSelected ? void onClaim(sel.level, sel.track) : void onClaimAll())}
+                  disabled={busy}
+                  className="pass-fade-up relative inline-flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-full px-5 text-[12px] font-bold uppercase text-[#1d1830] transition hover:brightness-110 active:scale-95 disabled:opacity-60 sm:flex-none"
+                  style={{ background: "#f3f0fb", letterSpacing: "0.12em", fontFamily: SERIF, boxShadow: "0 0 22px rgba(236,232,250,.35)" }}
+                >
+                  <Gift className="h-4 w-4" /> {primaryLabel}
                 </button>
               )}
-              {boost && (
-                <p className="mt-1 inline-flex items-center gap-1 text-[10.5px]" style={{ color: SKY }}>
-                  <Wind className="h-3 w-3" /> Vento a favor +50%
-                </p>
-              )}
-            </div>
-            <div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:flex sm:w-auto sm:shrink-0">
-              <button
-                type="button"
-                onClick={() => (claimSelected ? void onClaim(sel.level, sel.track) : void onClaimAll())}
-                disabled={busy || (!claimSelected && pending === 0)}
-                className="h-10 border px-3 text-[11.5px] font-semibold uppercase transition active:scale-95 disabled:opacity-40 sm:px-5"
-                style={{
-                  borderColor: claimSelected || pending > 0 ? GOLD : "#3b3650",
-                  color: claimSelected || pending > 0 ? "#f3f0fb" : MUTED,
-                  background: "rgba(8,7,12,.55)",
-                  letterSpacing: "0.12em",
-                  fontFamily: SERIF,
-                }}
-              >
-                {primaryLabel}
-              </button>
               {!s.premium ? (
                 <button
                   type="button"
                   onClick={() => setConfirmBuy(true)}
                   disabled={busy || phase !== "active"}
-                  className="inline-flex h-10 items-center justify-center gap-1.5 whitespace-nowrap border px-3 text-[11.5px] font-semibold uppercase transition active:scale-95 disabled:opacity-50 sm:px-5"
+                  className={`relative inline-flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-5 text-[12px] font-bold uppercase text-[#1d1830] transition hover:brightness-110 active:scale-95 disabled:cursor-default disabled:opacity-75 disabled:hover:brightness-100 sm:flex-none ${phase === "active" ? "pass-shine" : ""}`}
                   style={{
-                    borderColor: GOLD,
-                    color: "#f3f0fb",
-                    background: "rgba(196,181,253,.12)",
+                    background: "linear-gradient(135deg,#ddd3ff 0%,#c4b5fd 45%,#a78bfa 100%)",
                     letterSpacing: "0.12em",
                     fontFamily: SERIF,
+                    boxShadow: "0 0 24px rgba(167,139,250,.45), inset 0 1px 0 rgba(255,255,255,.5)",
                   }}
                   title={phase === "before" ? "Disponível a partir de 1º de janeiro" : undefined}
                 >
-                  <Ticket className="h-3.5 w-3.5" style={{ color: GOLD }} />
+                  <Crown className="h-4 w-4" />
                   {phase === "before" ? "Premium · 1º/jan" : `Premium · ${PREMIUM_PRICE} ✦`}
                 </button>
               ) : (
-                <span className="inline-flex h-10 items-center gap-1.5 px-1 text-[11.5px] font-semibold uppercase" style={{ color: GOLD, letterSpacing: "0.12em", fontFamily: SERIF }}>
+                <span
+                  className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[11.5px] font-semibold uppercase"
+                  style={{ color: GOLD, borderColor: GOLD_DIM, background: "rgba(196,181,253,.08)", letterSpacing: "0.12em", fontFamily: SERIF }}
+                >
                   <Crown className="h-3.5 w-3.5" /> Premium ativo
                 </span>
               )}
@@ -652,7 +687,7 @@ function SplashArt({ src, frame }: { src: string; frame: ArtFrame }) {
   return (
     <div
       aria-hidden
-      className="absolute inset-x-0 top-0 -z-20 h-[62%] overflow-hidden [mask-image:linear-gradient(to_bottom,black_65%,transparent)] sm:inset-0 sm:h-full sm:[mask-image:none]"
+      className="pass-splash-in absolute inset-x-0 top-0 -z-20 h-[62%] overflow-hidden [mask-image:linear-gradient(to_bottom,black_65%,transparent)] sm:inset-0 sm:h-full sm:[mask-image:none]"
       style={vars}
     >
       <img
@@ -676,14 +711,81 @@ const BOKEH: [number, number, number, number][] = [
   [92, 20, 9, 0.5],
 ];
 
-function Hex({ level, reached, current }: { level: number; reached: boolean; current: boolean }) {
-  const clip = "polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%)";
-  const edge = current ? "#c4b5fd" : reached ? "#b9a8f0" : "rgba(243,240,251,.55)";
+// Alturas das fileiras da trilha (Premium em cima, nível no meio, Grátis embaixo).
+const ROW_CELL =
+  "flex h-[78px] w-full items-center justify-center sm:h-[94px] [@media(max-height:700px)]:h-[62px]";
+const ROW_MID = "h-8 shrink-0 [@media(max-height:700px)]:h-6";
+
+function RowLabel({ track }: { track: Track }) {
+  const premium = track === "premium";
   return (
-    <span className="relative grid h-[20px] w-[42px] place-items-center" style={{ clipPath: clip, background: edge }}>
+    <div
+      className={`flex h-[78px] flex-col items-center justify-center gap-1 sm:h-[94px] sm:flex-row sm:justify-start sm:gap-2 sm:pl-10 lg:pl-14 [@media(max-height:700px)]:h-[62px] ${premium ? "bg-[#c4b5fd]/[0.07]" : "bg-white/[0.025]"}`}
+    >
+      {premium ? (
+        <Crown className="h-4 w-4 shrink-0" style={{ color: GOLD }} />
+      ) : (
+        <Gift className="h-4 w-4 shrink-0" style={{ color: SKY }} />
+      )}
       <span
-        className="absolute inset-[1.5px] grid place-items-center text-[11px] font-semibold tabular-nums"
-        style={{ clipPath: clip, background: "#14131a", color: current ? "#f3f0fb" : "rgba(243,240,251,.8)" }}
+        className="text-[9px] font-semibold uppercase sm:text-[11px]"
+        style={{ color: premium ? GOLD : SKY, letterSpacing: "0.12em", fontFamily: SERIF }}
+      >
+        {premium ? "Premium" : "Grátis"}
+      </span>
+    </div>
+  );
+}
+
+function HeaderIcon({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full border backdrop-blur-sm transition hover:scale-105 hover:bg-white/[0.08]"
+      style={{ color: GOLD, borderColor: "rgba(196,181,253,.25)", background: "rgba(10,9,13,.45)" }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function StatusPill({ state, level }: { state: CellState; level: number }) {
+  const cfg =
+    state === "claimed"
+      ? { icon: <Check className="h-3.5 w-3.5" strokeWidth={3} />, text: "Resgatado", color: "#ece8fa", bg: "rgba(236,232,250,.12)" }
+      : state === "ready"
+        ? { icon: <Sparkles className="h-3.5 w-3.5" />, text: "Pronto para resgatar", color: "#1d1830", bg: GOLD }
+        : state === "premium_locked"
+          ? { icon: <Crown className="h-3.5 w-3.5" />, text: "Precisa do Passe Premium", color: GOLD, bg: "rgba(196,181,253,.14)" }
+          : { icon: <Lock className="h-3.5 w-3.5" />, text: `Alcance o nível ${level}`, color: "rgba(243,240,251,.85)", bg: "rgba(10,9,13,.55)" };
+  return (
+    <span
+      className="inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-semibold backdrop-blur-sm"
+      style={{ color: cfg.color, background: cfg.bg, boxShadow: state === "ready" ? "0 0 18px rgba(196,181,253,.55)" : "inset 0 0 0 1px rgba(255,255,255,.08)" }}
+    >
+      {cfg.icon} {cfg.text}
+    </span>
+  );
+}
+
+function Hex({ level, reached, current, selected }: { level: number; reached: boolean; current: boolean; selected: boolean }) {
+  const clip = "polygon(18% 0, 82% 0, 100% 50%, 82% 100%, 18% 100%, 0 50%)";
+  const edge = selected ? "#f3f0fb" : current || reached ? "#c4b5fd" : "rgba(243,240,251,.35)";
+  return (
+    <span
+      className="relative grid h-[22px] w-[44px] place-items-center transition-transform"
+      style={{ clipPath: clip, background: edge, transform: selected || current ? "scale(1.12)" : undefined }}
+    >
+      <span
+        className="absolute inset-[1.5px] grid place-items-center text-[11.5px] font-semibold tabular-nums"
+        style={{
+          clipPath: clip,
+          background: reached ? "#2a2342" : "#14131a",
+          color: selected || current || reached ? "#f3f0fb" : "rgba(243,240,251,.6)",
+        }}
       >
         {level}
       </span>
@@ -697,6 +799,8 @@ function TrackNode({
   track,
   state,
   selected,
+  burst,
+  premiumMissing,
   onSelect,
 }: {
   reward: Reward;
@@ -705,60 +809,73 @@ function TrackNode({
   track: Track;
   state: CellState;
   selected: boolean;
+  /** Acabou de ser resgatado: mostra o brilho. */
+  burst: boolean;
+  /** Item da fileira Premium e a pessoa ainda não tem o Premium. */
+  premiumMissing: boolean;
   onSelect: () => void;
 }) {
-  const locked = state === "locked" || state === "premium_locked";
   const ready = state === "ready";
+  const claimed = state === "claimed";
   const amount = reward.type === "arlys" || reward.type === "lp" ? reward.amount : null;
-  const stateLabel = state === "claimed" ? "resgatado" : ready ? "pronto para resgatar" : state === "premium_locked" ? "precisa do Premium" : "bloqueado";
+  const stateLabel = claimed ? "resgatado" : ready ? "pronto para resgatar" : state === "premium_locked" ? "precisa do Premium" : "bloqueado";
+  // Bloqueado: apagado e sem cor. Precisa do Premium: um pouco apagado. Resgatado: suave.
+  const iconStyle: React.CSSProperties =
+    state === "locked"
+      ? { opacity: 0.72, filter: "grayscale(.3)" }
+      : state === "premium_locked"
+        ? { opacity: 0.75 }
+        : claimed
+          ? { opacity: 0.55 }
+          : {};
   return (
     <button
       type="button"
       onClick={onSelect}
       aria-label={`${rewardLabel(reward)} · ${track === "premium" ? "Premium" : "Grátis"} · ${stateLabel}`}
       aria-pressed={selected}
-      className="group relative grid h-[68px] w-[68px] place-items-center transition-transform active:scale-95 sm:h-[84px] sm:w-[84px] [@media(max-height:700px)]:h-[58px] [@media(max-height:700px)]:w-[58px]"
+      className="group relative grid h-[64px] w-[64px] place-items-center rounded-xl transition-transform active:scale-95 sm:h-[80px] sm:w-[80px] [@media(max-height:700px)]:h-[52px] [@media(max-height:700px)]:w-[52px]"
+      style={{
+        boxShadow: selected ? "inset 0 0 0 1.5px #f3f0fb, 0 0 18px rgba(243,240,251,.18)" : undefined,
+        background: selected ? "rgba(243,240,251,.06)" : undefined,
+      }}
     >
-      {selected && (
-        <span
-          aria-hidden
-          className="absolute -top-[5px] left-1/2 z-10 h-2 w-2 -translate-x-1/2 rotate-45"
-          style={{ background: "#f3f0fb", boxShadow: "0 0 0 1.5px #14131a" }}
-        />
+      {burst && (
+        <span aria-hidden className="pass-burst pointer-events-none absolute inset-[-6px] rounded-full" style={{ boxShadow: "0 0 0 3px #c4b5fd, 0 0 30px 6px rgba(196,181,253,.8)" }} />
       )}
       <span
-        className="relative grid h-full w-full place-items-center overflow-hidden transition-transform group-hover:scale-105"
-        style={{
-          // Ícones sempre soltos (PNG transparente); só o escolhido ganha o contorno branco.
-          boxShadow: selected ? "inset 0 0 0 1.5px #f3f0fb" : undefined,
-          filter: ready ? "drop-shadow(0 0 12px rgba(196,181,253,.8))" : "drop-shadow(0 4px 8px rgba(0,0,0,.6))",
-        }}
+        className={`relative grid h-[84%] w-[84%] place-items-center transition-transform group-hover:scale-110 ${ready ? "pass-ready" : ""}`}
+        style={ready ? undefined : { filter: "drop-shadow(0 4px 8px rgba(0,0,0,.6))" }}
       >
-        <span
-          className="grid h-[84%] w-[84%] place-items-center"
-          style={{ opacity: locked ? 0.82 : 1 }}
-        >
+        <span className="grid h-full w-full place-items-center transition-[opacity,filter] duration-500" style={iconStyle}>
           <RewardIcon reward={reward} accent={track === "premium" ? GOLD : SKY} size="md" bare plain art={art} fill />
         </span>
       </span>
       {amount != null && (
         <span
-          className="absolute -bottom-0.5 -right-1.5 text-[12px] font-semibold leading-none tabular-nums text-[#f3f0fb]"
-          style={{ textShadow: "0 1px 4px rgba(0,0,0,.9)" }}
+          className="absolute -bottom-0.5 right-0 text-[12px] font-semibold leading-none tabular-nums text-[#f3f0fb]"
+          style={{ textShadow: "0 1px 4px rgba(0,0,0,.95)" }}
         >
           {amount}
         </span>
       )}
-      {state === "claimed" ? (
-        <span className="absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full" style={{ background: "#b9a8f0" }}>
+      {claimed ? (
+        <span key={burst ? "novo" : "ok"} className={`absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full ${burst ? "pass-pop" : ""}`} style={{ background: "#c4b5fd", boxShadow: "0 0 0 2px #0a090d" }}>
           <Check className="h-3 w-3 text-[#14131a]" strokeWidth={3.5} />
         </span>
-      ) : track === "premium" ? (
-        <Crown
-          aria-hidden
-          className="absolute -right-1 -top-1 h-3.5 w-3.5"
-          style={{ color: GOLD, filter: "drop-shadow(0 1px 2px rgba(0,0,0,.9))" }}
-        />
+      ) : ready ? (
+        <span className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full" style={{ background: "#f3f0fb", boxShadow: "0 0 0 2px #0a090d, 0 0 10px rgba(243,240,251,.7)" }}>
+          <Gift className="h-3 w-3 text-[#1d1830]" strokeWidth={2.5} />
+        </span>
+      ) : premiumMissing ? (
+        // Cadeado só onde falta o Premium; o resto bloqueado fica apenas mais apagado.
+        <span
+          className="absolute -right-1 -top-1 grid h-5 w-5 place-items-center rounded-full"
+          style={{ background: "#14131a", boxShadow: `0 0 0 1px ${GOLD_DIM}` }}
+          title="Precisa do Premium"
+        >
+          <Lock className="h-2.5 w-2.5" style={{ color: GOLD }} strokeWidth={2.5} />
+        </span>
       ) : null}
     </button>
   );

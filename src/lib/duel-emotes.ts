@@ -1,6 +1,7 @@
 // Emotes do duelo: carrega, envia e recebe ao vivo.
 // Sem a tabela (migração ainda não aplicada) `ready` fica falso e a tela do
 // duelo continua como antes, sem o botão.
+import { emoteForSpot } from "@/lib/emote-spots";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import gg from "@/assets/airi-emotes/airi-duel-gg.png";
@@ -28,7 +29,7 @@ export function emoteByKey(key: string | null | undefined): EmoteDef | null {
 export function useMyEmotes(): EmoteDef[] {
   useCosmeticRegistryVersion();
   const wallet = useWallet();
-  return orderEmoteKeys(wallet.cosmetics, wallet.equipped.emote)
+  return orderEmoteKeys(wallet.cosmetics, emoteForSpot(wallet, "duel"))
     .map(emoteByKey)
     .filter((e): e is EmoteDef => !!e);
 }

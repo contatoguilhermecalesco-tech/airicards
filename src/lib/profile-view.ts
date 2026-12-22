@@ -2,6 +2,7 @@
 // de outro perfil. As policies permitem SELECT para usuários autenticados.
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { cleanEmoteSpots } from "@/lib/emote-spots";
 import type { WalletState, CosmeticSlot, EquippedMap } from "@/lib/wallet-store";
 import type { RankState } from "@/lib/rank-store";
 import type { Streak } from "@/lib/flashcards-store";
@@ -23,6 +24,7 @@ function normalizeWallet(row: {
   inventory: {
     cosmetics?: string[];
     equipped?: EquippedMap;
+    emoteSpots?: unknown;
     powerups?: Record<string, number>;
     activePowerup?: string | null;
     bio?: string;
@@ -35,6 +37,7 @@ function normalizeWallet(row: {
     crystals: row.crystals ?? 0,
     cosmetics: Array.isArray(inv.cosmetics) ? inv.cosmetics : [],
     equipped: (inv.equipped && typeof inv.equipped === "object" ? inv.equipped : {}) as Partial<Record<CosmeticSlot, string>>,
+    emoteSpots: cleanEmoteSpots(inv.emoteSpots, Array.isArray(inv.cosmetics) ? inv.cosmetics : []),
     powerups: (inv.powerups && typeof inv.powerups === "object" ? inv.powerups : {}) as Record<string, number>,
     activePowerup: typeof inv.activePowerup === "string" ? inv.activePowerup : null,
     boosts: {},
@@ -61,6 +64,7 @@ export async function fetchProfileSnapshot(profileId: string): Promise<ProfileSn
     inventory?: {
       cosmetics?: string[];
       equipped?: EquippedMap;
+      emoteSpots?: unknown;
       powerups?: Record<string, number>;
       bio?: string;
       avatarUrl?: string;

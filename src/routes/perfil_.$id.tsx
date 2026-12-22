@@ -48,6 +48,8 @@ import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
+import { EmoteBubble } from "@/components/profile/EmoteBubble";
+import { emoteForSpot } from "@/lib/emote-spots";
 import { PROFILE_ACCENT, ProfileBadgeStrip, ProfileRows, type BadgeEntry } from "@/components/profile/ProfileBits";
 
 export const Route = createFileRoute("/perfil_/$id")({
@@ -96,6 +98,7 @@ function PerfilViewer() {
   const snapshot = realSnap && showcase ? { ...realSnap, ...showcase } : realSnap;
   const [items, setItems] = useState<ShopItem[] | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
+  const [emotePop, setEmotePop] = useState(0);
   // Redesenha quando chegam os cosméticos criados no Admin.
   useCosmeticRegistryVersion();
 
@@ -285,8 +288,9 @@ function PerfilViewer() {
           <div className="min-w-0">
           <div className="relative -mt-12 flex items-end justify-start">
             <div
-              className={`relative grid place-items-center ${showDecoration ? "cosmetic-avatar-float" : ""}`}
+              className={`relative grid place-items-center ${showDecoration ? "cosmetic-avatar-float" : ""} ${emoteForSpot(snapshot?.wallet, "profile") ? "cursor-pointer" : ""}`}
               style={{ width: 88, height: 88 }}
+              onClick={() => emoteForSpot(snapshot?.wallet, "profile") && setEmotePop((n) => n + 1)}
             >
               {decorationArt && (
                 <img
@@ -342,6 +346,7 @@ function PerfilViewer() {
               ) : nameplateArt ? (
                 <NameplateTopCrown art={nameplateArt} size={112} />
               ) : null}
+              <EmoteBubble emoteKey={emoteForSpot(snapshot?.wallet, "profile")} avatar={88} pop={emotePop} />
             </div>
 
             {companion && (

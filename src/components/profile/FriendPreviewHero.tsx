@@ -1,5 +1,6 @@
 // Topo da prévia de um amigo: capa, efeito, aura, adereço e título que ele
 // está usando, nas mesmas proporções do perfil (foto 88 · adereço 112).
+import { useState } from "react";
 import { AuraRing } from "@/components/AuraRing";
 import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
@@ -8,6 +9,7 @@ import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardCover } from "@/components/cosmetics/PlayerCardShowcase";
 import { AvatarCrown, getCrownArt } from "@/components/profile/AvatarCrown";
+import { EmoteBubble } from "@/components/profile/EmoteBubble";
 import { auraKeyFromEquipped, auraProfileByKey } from "@/lib/aura";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
@@ -26,11 +28,14 @@ export function FriendPreviewHero({
   friend,
   equipped,
   avatarUrl,
+  emoteKey,
   right,
 }: {
   friend: Profile;
   equipped: EquippedMap;
   avatarUrl?: string | null;
+  /** Emote que a pessoa escolheu para o perfil. */
+  emoteKey?: string | null;
   /** Conteúdo à direita do avatar (ex.: presença). */
   right?: React.ReactNode;
 }) {
@@ -43,6 +48,7 @@ export function FriendPreviewHero({
   const sakura = equipped.overlay === "overlay:chuva_sakura";
   const crimson = equipped.overlay === "overlay:rosas_crepusculo";
   const face = aura ? FRAME - 10 : FRAME;
+  const [emotePop, setEmotePop] = useState(0);
 
   return (
     <>
@@ -62,7 +68,11 @@ export function FriendPreviewHero({
       </div>
       <div className="relative px-5">
         <div className="-mt-9 flex items-end justify-between">
-          <div className="relative grid place-items-center" style={{ width: FRAME, height: FRAME }}>
+          <div
+            className={`relative grid place-items-center ${emoteKey ? "cursor-pointer" : ""}`}
+            style={{ width: FRAME, height: FRAME }}
+            onClick={() => emoteKey && setEmotePop((n) => n + 1)}
+          >
             {aura && (
               <span className="absolute inset-0">
                 <AuraRing size={FRAME} profile={aura}>
@@ -81,6 +91,7 @@ export function FriendPreviewHero({
               />
             </span>
             {crownArt && <AvatarCrown crown={crownArt} size={CROWN} />}
+            <EmoteBubble emoteKey={emoteKey} avatar={FRAME} pop={emotePop} />
           </div>
           {right}
         </div>

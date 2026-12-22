@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import type { ProfileId } from "@/lib/social-store";
+import { cleanEmoteSpots, ownsEmote, EMOTE_NONE, type EmoteSpot, type EmoteSpots } from "@/lib/emote-spots";
 import { BOOST_KEY, POWERUPS, canonicalPowerup, normalizePowerups, powerupDef } from "@/lib/powerups";
 
 export type Cosmetic = string; // key identifier (e.g. "deck_frame:aurora")
@@ -33,6 +34,8 @@ export type WalletState = {
   crystals: number;
   cosmetics: string[];
   equipped: EquippedMap;
+  /** Emote escolhido para cada lugar do app (perfil, lista de amigos, duelo). */
+  emoteSpots: EmoteSpots;
   powerups: Record<string, number>;
   activePowerup: string | null;
   /** Bônus com prazo (ex.: Dobrador de Arlys): fim em ms. */
@@ -88,6 +91,7 @@ const empty = (id = ""): WalletState => ({
   crystals: 0,
   cosmetics: [],
   equipped: {},
+  emoteSpots: {},
   powerups: {},
   activePowerup: null,
   boosts: {},
@@ -140,6 +144,7 @@ type WalletRow = {
   inventory: {
     cosmetics?: string[];
     equipped?: EquippedMap;
+    emoteSpots?: unknown;
     powerups?: Record<string, number>;
     activePowerup?: string | null;
     boosts?: Boosts;
@@ -189,6 +194,7 @@ function normalize(row: WalletRow, profileId: string): WalletState {
       inv.equipped && typeof inv.equipped === "object"
         ? repairEquipped(inv.equipped, cosmetics)
         : {},
+    emoteSpots: cleanEmoteSpots(inv.emoteSpots, cosmetics),
     powerups: normalizePowerups(inv.powerups),
     activePowerup:
       typeof inv.activePowerup === "string" ? canonicalPowerup(inv.activePowerup) ?? inv.activePowerup : null,
@@ -271,6 +277,7 @@ async function persistIfUnchanged(): Promise<PersistResult> {
       inventory: {
         cosmetics: state.cosmetics,
         equipped: state.equipped,
+        emoteSpots: state.emoteSpots,
         powerups: state.powerups,
         activePowerup: state.activePowerup,
         boosts: state.boosts,
@@ -525,6 +532,19 @@ export async function unequipSlot(slot: CosmeticSlot) {
     const next = { ...s.equipped };
     delete next[slot];
     s.equipped = next;
+  });
+}
+
+/** Escolhe o emote de um lugar. null volta a usar o emote equipado. */
+export async function setEmoteSpot(spot: EmoteSpot, key: string | null) {
+  await commit((s) => {
+    if (key && key !== EMOTE_NONE && !ownsEmote(s.cosmetics, key)) return false;
+    if (key === EMOTE_NONE && spot === "duel") return false;
+    if ((s.emoteSpots[spot] ?? null) === key) return false;
+    const next = { ...s.emoteSpots };
+    if (key) next[spot] = key;
+    else delete next[spot];
+    s.emoteSpots = next;
   });
 }
 

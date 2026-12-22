@@ -28,6 +28,8 @@ import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
 import { titleFromEquipped } from "@/lib/eclipse-cosmetics";
 import { useShowcaseStats } from "@/lib/app-settings";
 import { DIVISION_ROMAN, TIER_LABEL } from "@/lib/rank-store";
+import { EmoteBubble } from "@/components/profile/EmoteBubble";
+import { emoteForSpot } from "@/lib/emote-spots";
 
 export function FriendsList({ friends }: { friends: Profile[] }) {
   return (
@@ -77,6 +79,7 @@ function FriendRow({ friend }: { friend: Profile }) {
   const streakDays = snapshot?.streak?.current ?? 0;
   const showcase = useShowcaseStats(friend.id);
   const equipped = snapshot?.wallet.equipped ?? {};
+  const friendEmote = emoteForSpot(snapshot?.wallet, "friends");
   const accent = friendAccent(equipped);
   const tone = { "--act": accent ?? "#a78bfa" } as React.CSSProperties;
   const title = titleFromEquipped(equipped);
@@ -97,7 +100,7 @@ function FriendRow({ friend }: { friend: Profile }) {
         style={{ borderColor: accent ? `${accent}55` : "var(--border)", background: "#141318" }}
       >
         <FriendRowBackdrop equipped={equipped} />
-        <span className="relative">
+        <span className={`relative ${friendEmote ? "mr-3" : ""}`}>
           <FriendAvatarDressed
             friend={friend}
             equipped={equipped}
@@ -105,6 +108,7 @@ function FriendRow({ friend }: { friend: Profile }) {
             size={48}
             online={presence.online}
           />
+          <EmoteBubble emoteKey={friendEmote} avatar={48} interactive={false} />
         </span>
         <span className="relative min-w-0 flex-1">
           <span className="flex items-center gap-2">
@@ -130,6 +134,7 @@ function FriendRow({ friend }: { friend: Profile }) {
         <DialogContent className="w-[calc(100%-1.5rem)] max-w-sm gap-0 overflow-hidden border-border bg-profile-base p-0">
           <FriendPreviewHero
             friend={friend}
+            emoteKey={emoteForSpot(snapshot?.wallet, "profile")}
             equipped={equipped}
             avatarUrl={snapshot?.wallet.avatarUrl || undefined}
             right={

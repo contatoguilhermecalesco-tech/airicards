@@ -3,6 +3,7 @@
 // slot abre os itens logo abaixo (sem modal); tocar num item "prova" o item:
 // o perfil mostra a prévia na hora e uma barra confirma com "Equipar".
 // Itens que você ainda não viu ganham o selo "Novo" (guardado no aparelho).
+import { EmoteSpotsPanel } from "@/components/profile/EmoteSpotsPanel";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Eye, Search, ShoppingBag, Sparkles, X } from "lucide-react";
 import { Link } from "@tanstack/react-router";
@@ -341,7 +342,7 @@ export function CosmeticWardrobe({
           <div className="min-w-0 flex-1">
             <p className="text-[14px] font-semibold text-foreground">{meta.label}</p>
             <p className="mt-0.5 text-[12px] leading-snug text-muted-foreground">{meta.hint}</p>
-            <p className="mt-1.5 text-[11.5px] text-foreground/75">
+            {slot !== "emote" && <p className="mt-1.5 text-[11.5px] text-foreground/75">
               {equippedItem[slot] ? (
                 <>
                   <span className="text-emerald-300">Equipado:</span> {equippedItem[slot]!.name}
@@ -349,10 +350,10 @@ export function CosmeticWardrobe({
               ) : (
                 <span className="text-muted-foreground">Nada equipado</span>
               )}
-            </p>
+            </p>}
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1.5">
-            {equippedKey && (
+            {equippedKey && slot !== "emote" && (
               <button
                 type="button"
                 onClick={() => void onUnequip(slot)}
@@ -373,6 +374,10 @@ export function CosmeticWardrobe({
         {showPreview && <div className="border-b border-border p-3 lg:hidden">{preview}</div>}
 
         <div className="p-3 sm:p-4">
+          {slot === "emote" ? (
+            <EmoteSpotsPanel />
+          ) : (
+          <>
           {owned.length > 5 && (
             <div className="mb-3 flex items-center gap-2 rounded-xl border border-border bg-profile-base px-3 py-2">
               <Search className="h-4 w-4 text-muted-foreground" strokeWidth={2.5} />
@@ -460,6 +465,8 @@ export function CosmeticWardrobe({
                 );
               })}
             </ul>
+          )}
+          </>
           )}
         </div>
 
