@@ -81,3 +81,26 @@ A Airi é a mascote: menina chibi de cabelo roxo, presinha à mostra, olhos gran
 3. **Luar de Sakura (aura, partícula opcional):** `single glowing sakura petal with a soft blue moonlight glow, transparent background, centered, small particle asset`
 4. **Jardim ao Luar (mesa):** `wide night garden table top background, dark blue wooden table, sakura branches and floating petals around the edges, paper lanterns, big full moon glow, empty calm center area, 16:9 wallpaper, no text`
 5. **Sakura Noturna (cartão):** `vertical anime splash art, chibi girl with purple hair and a small fang in a dark blue yukata standing under a giant sakura tree at night, full moon, falling glowing petals, paper lanterns, character in the upper third, deep blue and violet palette, 2:5 portrait, no text`
+
+## Níveis 21 a 25 (publicados em 2026-12-22, arte provisória)
+
+Os níveis 11 a 20 já foram trocados pelos itens definitivos no Admin. Estes 5 continuam as linhas com os dois tipos que ainda faltavam (Avatar e Efeito na capa).
+
+| Nível | Grátis | Premium | Linha | Chave |
+|---|---|---|---|---|
+| 21 | 30 Arlys | Coroa de Chantilly (avatar/coroa) | Doce | `nameplate:s1_doce_coroa` |
+| 22 | 25 LP | Vagalumes ao Luar (efeito na capa) | Sakura | `overlay:s1_sakura_vagalumes` |
+| 23 | Pack | Algodão-Doce (aura, rosa e menta) | Doce | `decoration:s1_doce_aura` |
+| 24 | 50 Arlys | Lanterna de Papel (pingente) | Sakura | `charm:s1_sakura_lanterna` |
+| 25 | 200 Arlys | Confeitaria da Airi (cartão de jogador) | Doce | `player_card:s1_doce_cartao` |
+
+- O efeito Vagalumes já funciona sem arte: são partículas amarelas subindo devagar (tipo "brasas"). A arte é opcional, uma partícula PNG.
+- A aura Algodão-Doce também funciona sem arte (anel duplo rosa e menta).
+- Coroa: depois de trocar a arte, ajuste o encaixe na foto no Admin (prévia ao vivo).
+
+### Prompts
+1. **Coroa de Chantilly (avatar):** `cute crown made of whipped cream and pink frosting, strawberries and a cherry on top, colorful sprinkles, glossy, front view, transparent background, game avatar hat asset`
+2. **Vagalumes ao Luar (partícula opcional):** `single tiny glowing firefly light, soft yellow-green glow, transparent background, small particle asset`
+3. **Algodão-Doce (partícula opcional):** `small fluffy pink and mint cotton candy puff, soft glow, transparent background, small particle asset`
+4. **Lanterna de Papel (pingente):** `small round japanese paper lantern keychain charm, violet and sakura pink with a glowing warm light inside, sakura petal pattern, small metal ring on top, transparent background, game cosmetic asset`
+5. **Confeitaria da Airi (cartão):** `vertical anime splash art, chibi girl with purple hair and a small fang wearing a pink pastry chef outfit, holding a tray of cupcakes inside a pastel candy shop, macarons and sprinkles, character in the upper third, pink cream and mint palette, 2:5 portrait, no text`
