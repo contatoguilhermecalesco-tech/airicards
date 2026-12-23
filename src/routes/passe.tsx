@@ -1066,7 +1066,6 @@ function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCance
           {premiumPerks().map((t) => (
             <li key={t}>• {t}</li>
           ))}
-          <li>• Os prêmios dos níveis já alcançados ficam liberados na hora</li>
         </ul>
         <p className="mt-3 text-[12.5px] tabular-nums" style={{ color: enough ? undefined : "#fca5a5" }}>
           Seu saldo: {balance} ✦{enough ? "" : ` · faltam ${PREMIUM_PRICE - balance} ✦`}

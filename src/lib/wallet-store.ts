@@ -226,18 +226,56 @@ let loadPromise: Promise<void> | null = null;
  */
 let rowVersion: string | null = null;
 
+/**
+ * Ações já aplicadas na memória e ainda não confirmadas no banco. Sempre que a
+ * carteira é relida do banco, elas são reaplicadas por cima: sem isso, a
+ * releitura feita por uma ação apagava o item que outra acabara de entregar.
+ */
+type PendingOp = {
+  profileId: string;
+  apply: (s: WalletState) => boolean | void;
+  status: "pending" | "done" | "dropped";
+};
+let pendingOps: PendingOp[] = [];
+
+/** Leituras e gravações da carteira acontecem uma de cada vez, em ordem. */
+let queue: Promise<unknown> = Promise.resolve();
+function enqueue<T>(job: () => Promise<T>): Promise<T> {
+  const run = queue.then(job, job);
+  queue = run.catch(() => undefined);
+  return run;
+}
+
+/** Troca a carteira pela versão do banco e reaplica o que falta gravar. */
+function rebase(fresh: WalletState, version: string | null) {
+  state = fresh;
+  rowVersion = version;
+  pendingOps = pendingOps.filter((op) => {
+    if (op.profileId === fresh.profileId && op.apply(state) !== false) return true;
+    op.status = "dropped";
+    return false;
+  });
+}
+
+function settle(ops: PendingOp[]) {
+  for (const op of ops) op.status = "done";
+  pendingOps = pendingOps.filter((op) => op.status === "pending");
+}
+
 export async function loadWallet(profileId: string, force = false) {
   if (!force && currentProfileId === profileId && state.loaded) return;
   currentProfileId = profileId;
-  loadPromise = (async () => {
+  loadPromise = enqueue(async () => {
     const { data } = await supabase
       .from("wallets")
       .select("profile_id, crystals, inventory, updated_at")
       .eq("profile_id", profileId)
       .maybeSingle();
     if (data) {
-      state = normalize(data as unknown as WalletRow, profileId);
-      rowVersion = (data as { updated_at?: string | null }).updated_at ?? null;
+      rebase(
+        normalize(data as unknown as WalletRow, profileId),
+        (data as { updated_at?: string | null }).updated_at ?? null,
+      );
     } else {
       // First login: try to create wallet with welcome bonus.
       const { data: created, error: insertErr } = await supabase
@@ -257,19 +295,21 @@ export async function loadWallet(profileId: string, force = false) {
         if (insertErr) console.error("[airi] wallet insert failed", insertErr);
         state = empty(profileId);
       } else {
-        state = normalize(created as unknown as WalletRow, profileId);
-        rowVersion = (created as { updated_at?: string | null }).updated_at ?? null;
+        rebase(
+          normalize(created as unknown as WalletRow, profileId),
+          (created as { updated_at?: string | null }).updated_at ?? null,
+        );
       }
     }
     emit();
-  })();
+  });
   await loadPromise;
 }
 
 type PersistResult = "ok" | "conflict" | "error";
 
-async function persistIfUnchanged(): Promise<PersistResult> {
-  if (!currentProfileId) return "error";
+async function persistIfUnchanged(profileId: string): Promise<PersistResult> {
+  if (state.profileId !== profileId) return "error";
   let q = supabase
     .from("wallets")
     .update({
@@ -289,7 +329,7 @@ async function persistIfUnchanged(): Promise<PersistResult> {
         installedUpdate: state.installedUpdate,
       },
     })
-    .eq("profile_id", currentProfileId);
+    .eq("profile_id", profileId);
   if (rowVersion) q = q.eq("updated_at", rowVersion);
   const { data, error } = await q.select("updated_at");
   if (error) {
@@ -309,8 +349,10 @@ async function fetchFresh(profileId: string): Promise<boolean> {
     .eq("profile_id", profileId)
     .maybeSingle();
   if (error || !data) return false;
-  state = normalize(data as unknown as WalletRow, profileId);
-  rowVersion = (data as { updated_at?: string | null }).updated_at ?? null;
+  rebase(
+    normalize(data as unknown as WalletRow, profileId),
+    (data as { updated_at?: string | null }).updated_at ?? null,
+  );
   return true;
 }
 
@@ -319,6 +361,7 @@ type Ledgered = { amount: number; reason: string };
 /**
  * Aplica uma ação na carteira e grava sem apagar o que outro aparelho salvou:
  * se a linha mudou no banco, recarrega e reaplica `apply` na versão nova.
+ * A mudança aparece na hora; a gravação espera a vez na fila.
  * `apply` devolve false quando a ação não vale (ex.: saldo insuficiente).
  */
 async function commit(
@@ -327,18 +370,28 @@ async function commit(
 ): Promise<boolean> {
   const profileId = currentProfileId;
   if (!profileId) return false;
-  if (apply(state) === false) return false;
+  // Carteira ainda abrindo: espera, para não gravar por cima com uma vazia.
+  if (!state.loaded && loadPromise) await loadPromise;
+  if (currentProfileId !== profileId || apply(state) === false) return false;
+  const op: PendingOp = { profileId, apply, status: "pending" };
+  pendingOps.push(op);
   emit();
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    const res = await persistIfUnchanged();
-    if (res !== "conflict") break;
-    if (!(await fetchFresh(profileId))) break;
-    if (apply(state) === false) {
+  await enqueue(async () => {
+    for (let attempt = 0; attempt < 4 && op.status === "pending"; attempt += 1) {
+      // Uma gravação leva tudo o que já foi aplicado até aqui.
+      const sent = [...pendingOps];
+      const res = await persistIfUnchanged(profileId);
+      if (res !== "conflict") {
+        settle(sent);
+        return;
+      }
+      if (!(await fetchFresh(profileId))) break;
       emit();
-      return false;
     }
-    emit();
-  }
+    if (op.status === "pending") settle([op]);
+  });
+  // (a releitura pode ter recusado a ação, ex.: saldo gasto em outro aparelho)
+  if ((op.status as PendingOp["status"]) === "dropped") return false;
   if (ledger && ledger.amount !== 0) {
     // Extrato no banco (vale entre aparelhos). Falha silenciosa se a tabela
     // ainda não existir — a cópia na carteira continua valendo.
@@ -363,7 +416,10 @@ async function commit(
 if (typeof document !== "undefined") {
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && currentProfileId && state.loaded) {
-      void fetchFresh(currentProfileId).then((ok) => ok && emit());
+      const profileId = currentProfileId;
+      void enqueue(async () => {
+        if (currentProfileId === profileId && (await fetchFresh(profileId))) emit();
+      });
     }
   });
 }

@@ -345,8 +345,20 @@ export async function claimLevel(level: number, track: Track): Promise<string[] 
   }
 }
 
+let claimingAll = false;
+
 /** Resgata tudo o que estiver liberado (as duas trilhas e os níveis bônus). */
 export async function claimAll(): Promise<string[]> {
+  if (claimingAll) return []; // segundo toque enquanto o primeiro ainda entrega
+  claimingAll = true;
+  try {
+    return await claimEverything();
+  } finally {
+    claimingAll = false;
+  }
+}
+
+async function claimEverything(): Promise<string[]> {
   const got: string[] = [];
   const s = getPass();
   const level = levelFromXp(s.xp).level;
