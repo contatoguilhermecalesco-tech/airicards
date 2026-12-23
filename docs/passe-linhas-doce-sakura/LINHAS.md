@@ -49,7 +49,7 @@ Os níveis 11 a 15 aproveitam os itens provisórios que já estão publicados (m
 | 19 | Moldura de Biscoito (moldura) | Doce | `deck_frame:s1_doce_moldura` |
 | 20 | Sakura Noturna (cartão) | Sakura | `player_card:s1_sakura_cartao` |
 
-Grátis dos níveis 16 a 20: 30 Arlys, 25 LP, pack, 50 Arlys, 150 Arlys.
+Grátis dos níveis 16 a 20: 30 Arlys, 25 LP, Portal Temporal, 50 Arlys, 150 Arlys.
 
 Para trocar uma arte: no Admin, edite o item (Passe > Níveis > o nível, ou Itens da loja, onde eles estão inativos) e envie a imagem. A chave fica igual. A aura e a moldura estão sem arte por enquanto (usam só a cor da linha). O cartão do nível 20 também fica melhor com um ícone próprio na arte do passe, como o cartão do nível 1.
 
@@ -90,7 +90,7 @@ Os níveis 11 a 20 já foram trocados pelos itens definitivos no Admin. Estes 5 
 |---|---|---|---|---|
 | 21 | 30 Arlys | Coroa de Chantilly (avatar/coroa) | Doce | `nameplate:s1_doce_coroa` |
 | 22 | 25 LP | Vagalumes ao Luar (efeito na capa) | Sakura | `overlay:s1_sakura_vagalumes` |
-| 23 | Pack | Algodão-Doce (aura, rosa e menta) | Doce | `decoration:s1_doce_aura` |
+| 23 | Amuleto de Promoção | Algodão-Doce (aura, rosa e menta) | Doce | `decoration:s1_doce_aura` |
 | 24 | 50 Arlys | Lanterna de Papel (pingente) | Sakura | `charm:s1_sakura_lanterna` |
 | 25 | 200 Arlys | Confeitaria da Airi (cartão de jogador) | Doce | `player_card:s1_doce_cartao` |
 

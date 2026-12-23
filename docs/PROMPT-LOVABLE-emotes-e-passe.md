@@ -28,12 +28,12 @@ Contexto das últimas mudanças no airi, feitas fora do Lovable. Leia antes de m
 |---|---|---|---|
 | 11 | 40 Arlys | Pirulito Estrelado (pingente, Doce) | `charm:s1_item_11` |
 | 12 | 30 LP | Airi ao Luar (emote, Sakura) | `emote:s1_emote_12` |
-| 13 | Pack | Flor da Meia-Noite (título, Sakura) | `title:s1_item_13` |
+| 13 | Arlys Duplo | Flor da Meia-Noite (título, Sakura) | `title:s1_item_13` |
 | 14 | 50 Arlys | Selo Granulado (selo de inimigo, Doce) | `enemy_seal:s1_item_14` |
 | 15 | 100 Arlys | Airi Glacê (emote, Doce) | `emote:s1_emote_15` |
 | 16 | 30 Arlys | Luar de Sakura (aura, Sakura) | `decoration:s1_sakura_aura` |
 | 17 | 25 LP | Confeitaria Pastel (mesa, Doce) | `table:s1_doce_mesa` |
-| 18 | Pack | Jardim ao Luar (mesa, Sakura) | `table:s1_sakura_mesa` |
+| 18 | Portal Temporal | Jardim ao Luar (mesa, Sakura) | `table:s1_sakura_mesa` |
 | 19 | 50 Arlys | Moldura de Biscoito (moldura de deck, Doce) | `deck_frame:s1_doce_moldura` |
 | 20 | 150 Arlys | Sakura Noturna (cartão de jogador, Sakura) | `player_card:s1_sakura_cartao` |
 

@@ -1,0 +1,9 @@
+{
+  "nota": "Antes da troca dos pacotes por poderes (23/12/2026). Trilha grátis. As imagens continuam no storage (bucket shop-featured).",
+  "niveis": { "4": [{ "type": "pack" }], "9": [{ "type": "pack" }], "13": [{ "type": "pack" }], "18": [{ "type": "pack" }], "23": [{ "type": "pack" }] },
+  "arteNiveis4e9": {
+    "icon": "pass/2027-S1/virada-pacote-icone-1797743926255.png",
+    "splash": "pass/2027-S1/virada-pacote-fundo-1797743968273.jpg",
+    "splashFrame": { "dx": 0, "dy": 50, "dz": 1, "mx": 8, "my": 90, "mz": 1.35, "side": "right" }
+  }
+}

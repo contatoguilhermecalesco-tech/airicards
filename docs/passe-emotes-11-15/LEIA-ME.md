@@ -6,7 +6,7 @@ Publicado em 2026-12-22. São 2 emotes e 3 itens provisórios ("em breve"), que 
 |-------|-----|-----------|---------|
 | 11    | 600 | 40 Arlys  | Provisório: `charm:s1_item_11`, "Pingente (em breve)" |
 | 12    | 600 | 30 LP     | `emote:s1_emote_12`, "Emote novo 1" |
-| 13    | 600 | Pack      | Provisório: `title:s1_item_13`, "Título (em breve)", texto EM BREVE |
+| 13    | 600 | Arlys Duplo | Provisório: `title:s1_item_13`, "Título (em breve)", texto EM BREVE |
 | 14    | 600 | 50 Arlys  | Provisório: `enemy_seal:s1_item_14`, "Selo (em breve)" |
 | 15    | 600 | 100 Arlys | `emote:s1_emote_15`, "Emote novo 2" |
 

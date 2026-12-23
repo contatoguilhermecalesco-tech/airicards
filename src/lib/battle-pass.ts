@@ -181,7 +181,8 @@ export type PowerupId =
   | "second_chance"
   | "mission_swap"
   | "hint_arcana"
-  | "promo_amulet";
+  | "promo_amulet"
+  | "time_warp";
 
 /** Slot do cosmético (os da loja + "emote"). */
 export type PassCosmeticSlot = string;
@@ -280,6 +281,7 @@ export const POWERUP_LABEL: Record<PowerupId, string> = {
   mission_swap: "Troca de Missão",
   hint_arcana: "Dica Arcana",
   promo_amulet: "Amuleto de Promoção",
+  time_warp: "Portal Temporal",
 };
 
 export function rewardLabel(r: Reward): string {
