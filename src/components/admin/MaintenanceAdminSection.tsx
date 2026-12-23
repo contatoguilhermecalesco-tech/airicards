@@ -111,7 +111,7 @@ export function MaintenanceAdminSection() {
   async function save(key: AreaKey, enabled: boolean, d: Draft) {
     const saved = await saveSetting({
       data: {
-        areaKey: key as never,
+        areaKey: key,
         enabled,
         message: d.message.trim() || DEFAULT_MESSAGE,
         expectedReturnAt: localInputToIso(d.expectedReturn),
@@ -148,7 +148,7 @@ export function MaintenanceAdminSection() {
         try {
           await saveSetting({
             data: {
-              areaKey: r.area_key as never,
+              areaKey: r.area_key,
               enabled: false,
               message: r.message || DEFAULT_MESSAGE,
               expectedReturnAt: r.expected_return_at,

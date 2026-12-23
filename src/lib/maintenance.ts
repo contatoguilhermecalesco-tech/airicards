@@ -26,7 +26,12 @@ export type MaintenanceArea = {
 /** "all" = app inteiro (menos o Admin). */
 export const APP_WIDE_KEY = "all";
 
+/**
+ * Lista única de áreas: o Admin, o servidor e a tela de bloqueio usam esta.
+ * Aba nova no app = uma linha aqui (o teste maintenance.test.js cobra).
+ */
 export const MAINTENANCE_AREAS: MaintenanceArea[] = [
+  { key: "pass", label: "Passe da Temporada", description: "Níveis, prêmios, missões semanais e Passe Premium.", prefixes: ["/passe"] },
   { key: "social", label: "Social", description: "Feed, curtidas, comentários e atividades dos amigos.", prefixes: ["/social"] },
   { key: "review", label: "Revisão", description: "Sessões de revisão e repetição de cartas.", prefixes: ["/review"] },
   { key: "library", label: "Biblioteca", description: "Decks, cartas e organização da biblioteca.", prefixes: ["/library", "/deck", "/d", "/b"] },
@@ -47,10 +52,15 @@ export const MAINTENANCE_AREAS: MaintenanceArea[] = [
   { key: "notifications", label: "Notificações", description: "Central de notificações.", prefixes: ["/notificacoes"] },
   { key: "profile", label: "Perfil", description: "Perfil público e personalização.", prefixes: ["/perfil"] },
   { key: "settings", label: "Configurações", description: "Preferências e configurações da conta.", prefixes: ["/settings"] },
+  { key: "about", label: "Sobre o airi", description: "Versão do app e informações.", prefixes: ["/sobre"] },
 ];
 
 /** Rotas que nunca bloqueiam (o Admin precisa sempre conseguir desligar a manutenção). */
 const NEVER_BLOCK = ["/admin"];
+
+export function isAreaKey(key: string): boolean {
+  return key === APP_WIDE_KEY || MAINTENANCE_AREAS.some((a) => a.key === key);
+}
 
 export function areaLabel(key: string): string {
   if (key === APP_WIDE_KEY) return "App inteiro";

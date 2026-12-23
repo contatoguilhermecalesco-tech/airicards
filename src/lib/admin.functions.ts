@@ -6,6 +6,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { logAdminLedger } from "@/lib/admin-ledger";
+import { isAreaKey } from "@/lib/maintenance";
 
 async function assertAdmin(supabaseClient: unknown) {
   const client = supabaseClient as {
@@ -560,15 +561,8 @@ export const adminFetchAreaMaintenanceFn = createServerFn({ method: "GET" })
     return (data ?? []) as AppAreaMaintenanceRow[];
   });
 
-const MAINTENANCE_AREA_KEYS = [
-  "all",
-  "social","review","library","study","duels","challenges","rank","achievements",
-  "shop","inventory","enemies","news","profile","forge","settings",
-  "streak","exam","wallet","marketplace","notifications",
-] as const;
-
 const areaMaintenanceSchema = z.object({
-  areaKey: z.enum(MAINTENANCE_AREA_KEYS),
+  areaKey: z.string().refine(isAreaKey, "Área de manutenção desconhecida."),
   enabled: z.boolean(),
   message: z.string().trim().min(1).max(500),
   expectedReturnAt: z.string().datetime().nullable(),
@@ -621,7 +615,7 @@ export const adminSetAreaMaintenanceFn = createServerFn({ method: "POST" })
         throw new Error("A tabela de manutenção não existe no Supabase. Execute a migration 20261031020000_app_area_maintenance.sql no SQL Editor.");
       }
       if (error.code === "23514") {
-        throw new Error("Esta área ainda não existe no banco. Aplique a migration 20261212120000_manutencao_v2.sql.");
+        throw new Error("Esta área ainda não existe no banco. Aplique a migration 20261223120000_manutencao_areas_novas.sql.");
       }
       if (error.code === "42501") {
         throw new Error("O Supabase bloqueou a gravação por permissão. Verifique a chave SUPABASE_SERVICE_ROLE_KEY no ambiente do servidor.");
