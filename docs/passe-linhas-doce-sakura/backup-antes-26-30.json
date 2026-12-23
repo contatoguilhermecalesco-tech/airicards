@@ -1,0 +1,5 @@
+{
+  "nota": "Antes dos níveis 26 a 30 (23/12/2026) o passe tinha 25 níveis. Para desfazer: em battle_pass e battle_pass_draft, manter só os 25 primeiros níveis e apagar as artes 26:* a 30:*. Os níveis 1 a 25 não foram alterados.",
+  "niveisAntes": 25,
+  "itensCriados": ["cosmetic.title.s1_doce_encanto", "cosmetic.enemy_seal.s1_sakura_selo", "cosmetic.overlay.s1_doce_balinhas", "cosmetic.deck_frame.s1_sakura_moldura", "cosmetic.nameplate.s1_sakura_tiara"]
+}

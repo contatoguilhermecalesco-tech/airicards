@@ -107,3 +107,29 @@ Os níveis 11 a 20 já foram trocados pelos itens definitivos no Admin. Estes 5 
 
 ### Artes definitivas dos níveis 22 e 24 (2026-12-23)
 Desenhadas por `vagalumes-e-lanterna.mjs`: `item-*.png` (arte do item), `*-icone.png` (ícone na trilha) e `*-fundo.png` (fundo do passe).
+
+## Níveis 26 a 30 (publicados em 2026-12-23, com arte definitiva)
+
+Completam os tipos que faltavam em cada linha.
+
+| Nível | Grátis | Premium | Linha | Chave |
+|---|---|---|---|---|
+| 26 | 30 Arlys | Doce Encanto (título) | Doce | `title:s1_doce_encanto` |
+| 27 | 25 LP | Selo do Luar (selo de inimigo) | Sakura | `enemy_seal:s1_sakura_selo` |
+| 28 | LP Duplo | Chuva de Balinhas (partículas do perfil) | Doce | `overlay:s1_doce_balinhas` |
+| 29 | 50 Arlys | Moldura do Luar (moldura de deck) | Sakura | `deck_frame:s1_sakura_moldura` |
+| 30 | 200 Arlys | Tiara da Lua (avatar) | Sakura | `nameplate:s1_sakura_tiara` |
+
+Artes desenhadas por `niveis-26-30.mjs`. Para desfazer: `backup-antes-26-30.json`.
+
+## XP por nível (2026-12-23)
+
+Total de 11.000 XP (antes eram 600 em todos, 18.000 no total). Pela simulação, quem estuda 4 dias leves por semana e faz 1 missão semanal completa no dia 62 de 90.
+
+| Níveis | XP por nível |
+|---|---|
+| 1 a 5 | 250 |
+| 6 a 10 | 300 |
+| 11 a 20 | 375 |
+| 21 a 25 | 425 |
+| 26 a 30 | 475 |
