@@ -104,3 +104,6 @@ Os níveis 11 a 20 já foram trocados pelos itens definitivos no Admin. Estes 5 
 3. **Algodão-Doce (partícula opcional):** `small fluffy pink and mint cotton candy puff, soft glow, transparent background, small particle asset`
 4. **Lanterna de Papel (pingente):** `small round japanese paper lantern keychain charm, violet and sakura pink with a glowing warm light inside, sakura petal pattern, small metal ring on top, transparent background, game cosmetic asset`
 5. **Confeitaria da Airi (cartão):** `vertical anime splash art, chibi girl with purple hair and a small fang wearing a pink pastry chef outfit, holding a tray of cupcakes inside a pastel candy shop, macarons and sprinkles, character in the upper third, pink cream and mint palette, 2:5 portrait, no text`
+
+### Artes definitivas dos níveis 22 e 24 (2026-12-23)
+Desenhadas por `vagalumes-e-lanterna.mjs`: `item-*.png` (arte do item), `*-icone.png` (ícone na trilha) e `*-fundo.png` (fundo do passe).
