@@ -1,5 +1,5 @@
 // Regras puras para o Admin definir manualmente o elo de um perfil.
-import type { Division, RankState, Tier } from "@/lib/rank-store";
+import type { Division, RankEvent, RankState, Tier } from "@/lib/rank-store";
 import { seasonFor } from "@/lib/season-engine";
 
 export const ADMIN_TIERS: Tier[] = [
@@ -58,10 +58,44 @@ export function buildAdminRank(
   };
 }
 
-/** Escolhe o estado canônico entre dois dispositivos: ajuste do admin mais recente vence; senão, maior LP ganho. */
+/** Todo LP que já entrou ou saiu. Só cresce, então o maior é o rank mais completo. */
+const activity = (r: RankState) => (r.totalEarned ?? 0) + (r.totalLost ?? 0);
+
+/**
+ * Escolhe o estado canônico entre dois dispositivos: ajuste do admin mais recente
+ * vence; senão, o que tem mais movimento de LP (ganho E perdido). Olhar só o LP
+ * ganho fazia um aparelho antigo desfazer as perdas registradas em outro.
+ */
 export function pickCanonicalRank(a: RankState, b: RankState): RankState {
   const ao = a.adminOverrideAt ?? 0;
   const bo = b.adminOverrideAt ?? 0;
   if (ao !== bo) return bo > ao ? b : a;
-  return (b.totalEarned ?? 0) > (a.totalEarned ?? 0) ? b : a;
+  const diff = activity(b) - activity(a);
+  if (diff !== 0) return diff > 0 ? b : a;
+  return (b.history?.[0]?.at ?? 0) > (a.history?.[0]?.at ?? 0) ? b : a;
+}
+
+/** Tamanho máximo do histórico guardado (os mais antigos saem). */
+export const RANK_HISTORY_MAX = 60;
+
+/** Eventos que valem uma vez por dia, mesmo se dois aparelhos os aplicarem. */
+const ONCE_A_DAY = /^(punish\.|streak\.)/;
+
+function eventKey(e: RankEvent): string {
+  if (!ONCE_A_DAY.test(e.reason)) return `${e.at}|${e.reason}|${e.delta}`;
+  const d = new Date(e.at);
+  return `${e.reason.split(":")[0]}|${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+
+/** Eventos de `other` que `base` não tem e que ainda valem (temporada e ajuste do admin atuais). */
+export function missingEvents(base: RankState, other: RankState, now = new Date()): RankEvent[] {
+  const mine = base.history ?? [];
+  // Com o histórico cheio, eventos mais velhos que o último já saíram da lista:
+  // não dá para saber se faltam, então ficam de fora para não contar em dobro.
+  const oldest = mine.length >= RANK_HISTORY_MAX ? mine[mine.length - 1].at : 0;
+  const since = Math.max(seasonFor(now).start.getTime(), base.adminOverrideAt ?? 0, oldest);
+  const known = new Set(mine.map(eventKey));
+  return (other.history ?? [])
+    .filter((e) => e.delta !== 0 && e.at > since && !known.has(eventKey(e)))
+    .sort((x, y) => x.at - y.at);
 }

@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { getCurrentProfile, subscribeProfile, PROFILES } from "@/lib/profile";
 import { supabase } from "@/integrations/supabase/client";
-import { pickCanonicalRank } from "@/lib/rank-override";
+import { missingEvents, pickCanonicalRank, RANK_HISTORY_MAX } from "@/lib/rank-override";
 import { consumePowerup, getWallet } from "@/lib/wallet-store";
 import { toast } from "sonner";
 import { seasonFor, isPreSeasonId, softReset, seasonReward, placementDelta, createSeasonTransition, PLACEMENT_EVENTS, type SeasonRecord, type SeasonTransition } from "@/lib/season-engine";
@@ -250,11 +250,48 @@ function isValidRank(r: unknown): r is RankState {
   return typeof rr.tier === "string" && "lp" in rr;
 }
 
-function pickCanonical(a: RankState, b: RankState): RankState {
-  return pickCanonicalRank(a, b);
+/**
+ * Junta o rank deste aparelho com o do banco: parte do mais completo e soma os
+ * eventos que só o outro tem. Assim nem ganho nem perda some entre aparelhos.
+ */
+export function mergeRanks(local: RankState, remote: RankState, now = new Date()): RankState {
+  const a = applySeason(local, now);
+  const b = applySeason(remote, now);
+  const base = pickCanonicalRank(a, b);
+  const other = base === a ? b : a;
+  let merged = base;
+  for (const e of missingEvents(base, other, now)) {
+    const calibrating = (merged.placementsLeft ?? 0) > 0 && e.delta > 0;
+    const counted: RankState = {
+      ...merged,
+      placementsLeft: calibrating ? (merged.placementsLeft ?? 1) - 1 : merged.placementsLeft,
+      history: [e, ...merged.history].sort((x, y) => y.at - x.at).slice(0, RANK_HISTORY_MAX),
+      totalEarned: merged.totalEarned + Math.max(0, e.delta),
+      totalLost: merged.totalLost + Math.max(0, -e.delta),
+    };
+    merged = updatePeak(applyLp(counted, e.delta, () => false).next);
+  }
+  return normalizeRewards(merged, other);
 }
 
-async function pullFromCloud(profileId: string) {
+/** Compara o conteúdo sem depender da ordem dos campos (o banco reordena). */
+function sameRank(a: RankState, b: RankState): boolean {
+  const stable = (v: unknown): unknown =>
+    Array.isArray(v)
+      ? v.map(stable)
+      : v && typeof v === "object"
+        ? Object.fromEntries(
+            Object.entries(v)
+              .filter(([, x]) => x !== undefined)
+              .sort(([x], [y]) => (x < y ? -1 : 1))
+              .map(([k, x]) => [k, stable(x)]),
+          )
+        : v;
+  return JSON.stringify(stable(a)) === JSON.stringify(stable(b));
+}
+
+/** Rank gravado no banco: null = ainda não existe; undefined = a leitura falhou. */
+async function readCloudRank(profileId: string): Promise<RankState | null | undefined> {
   const { data, error } = await supabase
     .from("profile_data")
     .select("rank")
@@ -262,12 +299,15 @@ async function pullFromCloud(profileId: string) {
     .maybeSingle();
   if (error) {
     console.error("[airi/rank] pull failed", error);
-    return;
+    return undefined;
   }
-  if (activeProfile !== profileId) return;
-  const remote = (data && isValidRank((data as { rank?: unknown }).rank))
-    ? { ...INITIAL_RANK, ...((data as { rank: RankState }).rank) }
-    : null;
+  const rank = (data as { rank?: unknown } | null)?.rank;
+  return isValidRank(rank) ? { ...INITIAL_RANK, ...rank } : null;
+}
+
+async function pullFromCloud(profileId: string) {
+  const remote = await readCloudRank(profileId);
+  if (remote === undefined || activeProfile !== profileId) return;
   const local = state;
   if (!remote) {
     // Primeira sincronização: sobe o estado local para a nuvem.
@@ -276,15 +316,44 @@ async function pullFromCloud(profileId: string) {
     }
     return;
   }
-  const canonical = pickCanonical(local, remote);
-  const merged = normalizeRewards(applySeason(canonical), canonical === local ? remote : local);
+  const merged = mergeRanks(local, remote);
   state = merged;
   save(profileId, merged);
   remoteRanks.set(profileId, merged);
   emit();
   emitRemote();
-  // Se o local venceu, empurra para a nuvem para unificar.
-  if (merged !== remote) scheduleCloudSave();
+  // Só grava se este aparelho tinha algo que o banco não tem.
+  if (!sameRank(merged, remote)) scheduleCloudSave();
+}
+
+let cloudQueue: Promise<unknown> = Promise.resolve();
+
+/** Grava o rank juntando antes com o do banco, que outro aparelho pode ter mudado. */
+async function pushToCloud(profileId: string, snapshot: RankState) {
+  const remote = await readCloudRank(profileId);
+  if (remote === undefined) return; // sem rede: fica no aparelho e vai na próxima
+  const isActive = activeProfile === profileId;
+  const local = isActive ? state : snapshot;
+  const merged = remote ? mergeRanks(local, remote) : local;
+  if (isActive && !sameRank(merged, state)) {
+    state = merged;
+    save(profileId, merged);
+    remoteRanks.set(profileId, merged);
+    emit();
+    emitRemote();
+  }
+  if (remote && sameRank(merged, remote)) return;
+  const { error } = await supabase
+    .from("profile_data")
+    .upsert(
+      {
+        profile_id: profileId,
+        rank: merged as never,
+        updated_at: new Date().toISOString(),
+      } as never,
+      { onConflict: "profile_id" },
+    );
+  if (error) console.error("[airi/rank] save failed", error);
 }
 
 function scheduleCloudSave() {
@@ -292,18 +361,9 @@ function scheduleCloudSave() {
   const profileId = activeProfile;
   const snapshot = state;
   if (cloudSaveTimer) clearTimeout(cloudSaveTimer);
-  cloudSaveTimer = setTimeout(async () => {
-    const { error } = await supabase
-      .from("profile_data")
-      .upsert(
-        {
-          profile_id: profileId,
-          rank: snapshot as never,
-          updated_at: new Date().toISOString(),
-        } as never,
-        { onConflict: "profile_id" },
-      );
-    if (error) console.error("[airi/rank] save failed", error);
+  cloudSaveTimer = setTimeout(() => {
+    const push = () => pushToCloud(profileId, snapshot);
+    cloudQueue = cloudQueue.then(push, push);
   }, 400);
 }
 
@@ -450,27 +510,12 @@ function updatePeak(next: RankState): RankState {
   return next;
 }
 
-/** Concede/retira LP e recalcula tier/divisão. Retorna evento resultante. */
-export function awardLp(delta: number, reason: string, multiplier = 1): {
-  state: RankState;
-  promoted: boolean;
-  demoted: boolean;
-  promoStarted: boolean;
-  promoWon: boolean;
-  promoLost: boolean;
-} {
-  const calibrating = (state.placementsLeft ?? 0) > 0;
-  const raw = Math.round(delta * multiplier);
-  const finalDelta = calibrating ? placementDelta(raw) : raw;
-  const before = state;
-  let next: RankState = {
-    ...state,
-    placementsLeft: calibrating && raw > 0 ? (state.placementsLeft ?? 1) - 1 : state.placementsLeft,
-    history: [{ at: Date.now(), delta: finalDelta, reason }, ...state.history].slice(0, 60),
-    totalEarned: finalDelta > 0 ? state.totalEarned + finalDelta : state.totalEarned,
-    totalLost: finalDelta < 0 ? state.totalLost + Math.abs(finalDelta) : state.totalLost,
-  };
-
+/**
+ * Regra pura: aplica o LP em tier, divisão e série de promoção (não grava nada).
+ * `finalDelta` já vem com o Dobrador de LP e a calibração do início da temporada.
+ */
+function applyLp(start: RankState, finalDelta: number, useAmulet: () => boolean) {
+  let next = start;
   let promoted = false;
   let demoted = false;
   let promoStarted = false;
@@ -491,7 +536,7 @@ export function awardLp(delta: number, reason: string, multiplier = 1): {
   } else if (next.promo) {
     // Está em série de promoção
     const promo = next.promo;
-    if (delta > 0) {
+    if (finalDelta > 0) {
       const p = { ...promo, wins: promo.wins + 1 };
       if (p.wins >= p.target) {
         const jump = nextDivisionAfterPromo(next.tier, next.division);
@@ -507,9 +552,9 @@ export function awardLp(delta: number, reason: string, multiplier = 1): {
       } else {
         next = { ...next, promo: p };
       }
-    } else if (delta < 0) {
+    } else if (finalDelta < 0) {
       const p = { ...promo, losses: promo.losses + 1 };
-      if (p.losses >= p.maxLosses && spendAmulet()) {
+      if (p.losses >= p.maxLosses && useAmulet()) {
         // Amuleto da Promoção: a derrota decisiva não conta — a série continua.
         promoSaved = true;
       } else if (p.losses >= p.maxLosses) {
@@ -522,7 +567,7 @@ export function awardLp(delta: number, reason: string, multiplier = 1): {
     }
   } else {
     // Fora da promo, dentro de iron..diamond
-    let newLp = next.lp + delta;
+    const newLp = next.lp + finalDelta;
     if (newLp >= LP_PER_DIVISION) {
       // dispara série de promoção — LP fica congelado em 100
       next = {
@@ -545,6 +590,34 @@ export function awardLp(delta: number, reason: string, multiplier = 1): {
       next = { ...next, lp: newLp };
     }
   }
+
+  return { next, promoted, demoted, promoStarted, promoWon, promoLost, promoSaved };
+}
+
+/** Concede/retira LP e recalcula tier/divisão. Retorna evento resultante. */
+export function awardLp(delta: number, reason: string, multiplier = 1): {
+  state: RankState;
+  promoted: boolean;
+  demoted: boolean;
+  promoStarted: boolean;
+  promoWon: boolean;
+  promoLost: boolean;
+} {
+  const calibrating = (state.placementsLeft ?? 0) > 0;
+  const raw = Math.round(delta * multiplier);
+  const finalDelta = calibrating ? placementDelta(raw) : raw;
+  const before = state;
+  let next: RankState = {
+    ...state,
+    placementsLeft: calibrating && raw > 0 ? (state.placementsLeft ?? 1) - 1 : state.placementsLeft,
+    history: [{ at: Date.now(), delta: finalDelta, reason }, ...state.history].slice(0, RANK_HISTORY_MAX),
+    totalEarned: finalDelta > 0 ? state.totalEarned + finalDelta : state.totalEarned,
+    totalLost: finalDelta < 0 ? state.totalLost + Math.abs(finalDelta) : state.totalLost,
+  };
+
+  const step = applyLp(next, finalDelta, spendAmulet);
+  const { promoted, demoted, promoStarted, promoWon, promoLost, promoSaved } = step;
+  next = step.next;
 
   next = updatePeak(next);
   state = next;
@@ -743,7 +816,8 @@ export async function refreshAllRanks() {
 }
 
 export function resetRank() {
-  state = INITIAL_RANK;
+  // Marca o reset como ajuste manual: senão o rank antigo do banco voltaria.
+  state = { ...INITIAL_RANK, adminOverrideAt: Date.now() };
   persist();
   emit();
 }
