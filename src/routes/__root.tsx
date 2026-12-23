@@ -41,6 +41,7 @@ import { SyncIndicator } from "../components/SyncIndicator";
 import { Toaster } from "@/components/ui/sonner";
 import { ConfirmActionHost } from "@/components/ConfirmAction";
 import { UpdateInstaller } from "@/components/UpdateInstaller";
+import { PassSeasonRollover } from "@/components/battlepass/PassSeasonRollover";
 import { useForgeEnabled } from "@/lib/app-settings";
 import "@/lib/presence";
 
@@ -1021,6 +1022,7 @@ function RootComponent() {
             <ShopGiftClaimer />
             <PokeOverlay />
           </Suspense>
+          <PassSeasonRollover />
           <UpdateInstaller />
         </div>
       </ProfileGate>

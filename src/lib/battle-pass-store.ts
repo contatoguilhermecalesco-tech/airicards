@@ -11,7 +11,7 @@ import { listShopItems } from "@/lib/shop";
 import { packHasDeck, ownsPack, grantPackDeck } from "@/lib/pack-grant";
 import { rarityForPrice } from "@/lib/shop-pricing";
 import { walletKeyOf } from "@/lib/gift-art";
-import { passConfigReady } from "@/lib/battle-pass-config";
+import { passConfigOf, passConfigReady, passNow } from "@/lib/battle-pass-config";
 import {
   PASS_NAME,
   PASS_SEASON_ID,
@@ -26,6 +26,7 @@ import {
   passWeek,
   rewardsFor,
   rewardLabel,
+  unclaimedOf,
   walletKeyOfReward,
   weeklyMissionsFor,
   type PassPhase,
@@ -37,6 +38,8 @@ import {
 } from "@/lib/battle-pass";
 
 const META_KEY = "battlePass";
+/** Temporada que acabou, até os prêmios esquecidos serem entregues. */
+const PREV_KEY = "battlePassPrev";
 
 export type PassLogEntry = { at: number; source: XpSource; xp: number };
 
@@ -109,21 +112,7 @@ export function normalizePass(raw: unknown): PassState {
 
 /* ------------------------------- relógio -------------------------------- */
 
-/**
- * Data usada pelo passe. No ambiente de teste (só no dev) dá para simular a
- * temporada: localStorage 'airi.dev.passNow' = '2027-01-15'.
- */
-export function passNow(): Date {
-  if (import.meta.env.DEV && typeof window !== "undefined") {
-    const fake = localStorage.getItem("airi.dev.passNow");
-    if (fake) {
-      const [y, m, d] = fake.split("-").map(Number);
-      const now = new Date();
-      if (y && m && d) return new Date(y, m - 1, d, now.getHours(), now.getMinutes());
-    }
-  }
-  return new Date();
-}
+export { passNow };
 
 export function currentPassPhase(): PassPhase {
   return passPhase(passNow());
@@ -136,7 +125,8 @@ export function getPass(): PassState {
 }
 
 function save(s: PassState) {
-  setMeta<PassState>(META_KEY, s);
+  // updatedAt decide, entre dois aparelhos, qual temporada é a mais nova.
+  setMeta(META_KEY, { ...s, updatedAt: Date.now() });
 }
 
 export function usePass(): PassState {
@@ -156,7 +146,8 @@ function ensureWeekly(s: PassState, profileId: string, now: Date): PassState {
 }
 
 function canWrite(): boolean {
-  return isStoreHydrated() && passConfigReady() && !!getCurrentProfile() && currentPassPhase() === "active";
+  if (!isStoreHydrated() || !passConfigReady() || !getCurrentProfile() || currentPassPhase() !== "active") return false;
+  return archivePreviousSeason();
 }
 
 /* --------------------------------- XP ----------------------------------- */
@@ -388,6 +379,7 @@ export async function claimBonus(): Promise<string[]> {
 /** Compra o Passe Premium com Arlys. */
 export async function buyPremium(): Promise<"ok" | "owned" | "no_funds" | "closed"> {
   if (!isStoreHydrated() || !passConfigReady() || currentPassPhase() === "ended") return "closed";
+  if (!archivePreviousSeason()) return "closed";
   if (getPass().premium) return "owned";
   const ok = await spend(PREMIUM_PRICE, `Passe Premium · ${PASS_NAME}`);
   if (!ok) return "no_funds";
@@ -404,4 +396,70 @@ export function pendingClaims(s: PassState): number {
     if (s.premium && !s.claimedPremium.includes(l)) n++;
   }
   return n + bonusAvailable(s);
+}
+
+/* ------------------------- Virada de temporada -------------------------- */
+
+type PrevState = Partial<PassState> & { season: string; settled?: boolean };
+
+/**
+ * O progresso guardado é de outra temporada? Separa antes de começar a nova, para
+ * os prêmios não resgatados não se perderem. Devolve false se o guardado for de uma
+ * temporada mais nova (aparelho com o relógio atrasado): aí não se grava nada.
+ */
+function archivePreviousSeason(): boolean {
+  const raw = getMeta<PrevState>(META_KEY);
+  if (!raw?.season || raw.season === PASS_SEASON_ID) return true;
+  const old = passConfigOf(raw.season);
+  const live = passConfigOf(PASS_SEASON_ID);
+  if (old && live && old.start > live.start) return false;
+  setMeta(PREV_KEY, { ...raw, settled: false, updatedAt: Date.now() });
+  save(empty());
+  return true;
+}
+
+let settling = false;
+
+/** Entrega sozinho o que a pessoa liberou no passe que acabou e não resgatou. */
+export async function settlePreviousSeason(): Promise<string[]> {
+  if (settling || claiming || claimingAll || !isStoreHydrated() || !passConfigReady()) return [];
+  const me = getCurrentProfile()?.id;
+  const wallet = getWallet();
+  if (!me || !wallet.loaded || wallet.profileId !== me) return [];
+  if (!archivePreviousSeason()) return [];
+  const first = getMeta<PrevState>(PREV_KEY);
+  if (!first || first.settled) return [];
+  const cfg = passConfigOf(first.season);
+  if (!cfg) return [];
+  settling = true;
+  const got: string[] = [];
+  // Lê de novo a cada passo: outro aparelho pode ter entregado no meio do caminho.
+  const prev = () => getMeta<PrevState>(PREV_KEY) ?? first;
+  const mark = (change: Partial<PrevState>) => setMeta(PREV_KEY, { ...prev(), ...change, updatedAt: Date.now() });
+  try {
+    for (const { level, track, rewards } of unclaimedOf(cfg, first).items) {
+      if (getCurrentProfile()?.id !== me) return got;
+      const field = track === "free" ? "claimedFree" : "claimedPremium";
+      const done = prev()[field] ?? [];
+      if (done.includes(level)) continue;
+      mark({ [field]: [...done, level] });
+      const reason = `${cfg.name} · nível ${level}${track === "premium" ? " (Premium)" : ""}`;
+      for (const r of rewards) got.push(await grantReward(r, reason));
+    }
+    const bonus = unclaimedOf(cfg, prev()).bonusSteps;
+    if (bonus > 0 && getCurrentProfile()?.id === me) {
+      mark({ bonusPaid: (prev().bonusPaid ?? 0) + bonus });
+      await earn(bonus * cfg.bonus.arlys, `${cfg.name} · ${bonus} nível(is) bônus`);
+      got.push(`${bonus * cfg.bonus.arlys} ✦`);
+    }
+    if (getCurrentProfile()?.id === me) mark({ settled: true });
+    if (got.length) {
+      toast.success(`${cfg.name} acabou`, {
+        description: `Entregamos ${got.length === 1 ? "1 prêmio que você não tinha resgatado" : `${got.length} prêmios que você não tinha resgatado`}.`,
+      });
+    }
+    return got;
+  } finally {
+    settling = false;
+  }
 }

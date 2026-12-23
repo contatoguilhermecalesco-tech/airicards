@@ -1,6 +1,8 @@
 // Admin → Passe da Temporada: criar e editar o passe inteiro de dentro do app.
 // O rascunho fica em app_settings.battle_pass_draft (só o Admin vê) e o
 // "Publicar" grava em app_settings.battle_pass (vale para todos na hora).
+// "Programar" grava em battle_pass_next: entra sozinho no dia de início, e o
+// passe que saiu fica em battle_pass_prev para entregar os prêmios esquecidos.
 import { useMemo, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -15,6 +17,7 @@ import {
   currentPassConfig,
   defaultPassConfig,
   parsePassConfig,
+  resolveLivePass,
   rewardLabel,
   type PassConfig,
   type Reward,
@@ -22,6 +25,7 @@ import {
   type XpSource,
   type PowerupId,
 } from "@/lib/battle-pass";
+import { passNow } from "@/lib/battle-pass-config";
 import { POWERUPS, POWERUP_ORDER } from "@/lib/powerups";
 import { listDynamicCosmetics, refreshCosmeticRegistry, useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
 import { uploadPassArt } from "@/lib/shop-upload";
@@ -49,15 +53,20 @@ export function BattlePassAdminSection() {
   const settings = useAppSettings();
   const published = useMemo(() => parsePassConfig(settings.battle_pass), [settings.battle_pass]);
   const savedDraft = useMemo(() => parsePassConfig(settings.battle_pass_draft), [settings.battle_pass_draft]);
-  const live = published ?? defaultPassConfig();
+  const next = useMemo(() => parsePassConfig(settings.battle_pass_next), [settings.battle_pass_next]);
+  const live = resolveLivePass(published, next, passNow()) ?? defaultPassConfig();
+  /** O próximo, se ainda não entrou. */
+  const scheduled = next && next.start > live.start ? next : null;
 
   const [draft, setDraft] = useState<PassConfig>(() => clone(savedDraft ?? published ?? currentPassConfig()));
   const [tab, setTab] = useState<Tab>("geral");
-  const [busy, setBusy] = useState<null | "save" | "publish">(null);
+  const [busy, setBusy] = useState<null | "save" | "publish" | "cancel">(null);
 
-  const dirtyVsSaved = !same(draft, savedDraft ?? live);
   const differsFromLive = !same(draft, live);
+  const isScheduled = !!scheduled && same(draft, scheduled);
+  const dirtyVsSaved = differsFromLive && !isScheduled && !same(draft, savedDraft ?? live);
   const newSeason = draft.seasonId !== live.seasonId;
+  const futureSeason = newSeason && draft.start > live.start && draft.start > todayYmd();
 
   const update = (fn: (d: PassConfig) => void) =>
     setDraft((prev) => {
@@ -91,6 +100,71 @@ export function BattlePassAdminSection() {
     }
   }
 
+  /** Grava o passe valendo e guarda o anterior, para ninguém perder prêmio não resgatado. */
+  async function writeLive(cfg: PassConfig) {
+    const old = published ?? defaultPassConfig();
+    if (old.seasonId !== cfg.seasonId) await setSetting("battle_pass_prev", old);
+    await setSetting("battle_pass", cfg);
+  }
+
+  async function schedule() {
+    const err = validate();
+    if (err) return toast.error(err);
+    if (draft.start <= live.end) {
+      return toast.error(`O passe atual vai até ${fmt(live.end)}. O próximo precisa começar depois disso.`);
+    }
+    const ok = await confirmAction({
+      title: scheduled ? "Trocar o passe programado?" : "Programar o próximo passe?",
+      subject: draft.name,
+      description: `Entra sozinho em ${fmt(draft.start)} e vai até ${fmt(draft.end)}. Até lá, o passe atual continua igual. Na virada, o progresso começa do zero, e quem esqueceu prêmios do passe atual recebe tudo.`,
+      confirmLabel: "Programar",
+      kind: "warn",
+    });
+    if (!ok) return;
+    setBusy("publish");
+    try {
+      // O atual também pode ter entrado por programação: vira o publicado antes de dar lugar ao novo.
+      if (published?.seasonId !== live.seasonId) await writeLive(live);
+      await setSetting("battle_pass_next", draft);
+      await setSetting("battle_pass_draft", draft);
+      toast.success("Passe programado", { description: `Entra sozinho em ${fmt(draft.start)}.` });
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível programar.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function cancelSchedule() {
+    const ok = await confirmAction({
+      title: "Cancelar a programação?",
+      subject: scheduled?.name,
+      description: "Ele não entra mais sozinho. O conteúdo fica salvo como rascunho.",
+      confirmLabel: "Cancelar programação",
+      kind: "warn",
+    });
+    if (!ok || !scheduled) return;
+    setBusy("cancel");
+    try {
+      if (!dirtyVsSaved) {
+        await setSetting("battle_pass_draft", scheduled);
+        setDraft(clone(scheduled));
+      }
+      await setSetting("battle_pass_next", {});
+      toast.success("Programação cancelada");
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível cancelar.");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function edit(cfg: PassConfig) {
+    if (dirtyVsSaved && !(await confirmAction({ title: "Descartar as mudanças não salvas?", description: `Você vai passar a editar ${cfg.name}.`, confirmLabel: "Descartar", kind: "warn" }))) return;
+    setDraft(clone(cfg));
+    setTab("geral");
+  }
+
   async function publish() {
     const err = validate();
     if (err) return toast.error(err);
@@ -106,7 +180,9 @@ export function BattlePassAdminSection() {
     if (!ok) return;
     setBusy("publish");
     try {
-      await setSetting("battle_pass", draft);
+      await writeLive(draft);
+      // O programado que já entrou (ou que acabou de ser publicado) não precisa mais ficar na fila.
+      if (next && !(next.start > draft.start && next.seasonId !== draft.seasonId)) await setSetting("battle_pass_next", {});
       await setSetting("battle_pass_draft", draft);
       toast.success("Passe publicado");
     } catch (e) {
@@ -120,7 +196,7 @@ export function BattlePassAdminSection() {
     const ok = await confirmAction({
       title: "Começar um passe novo?",
       description:
-        "Cria um rascunho de temporada nova, copiando os níveis do passe atual para você editar. Nada muda para os jogadores até publicar.",
+        "Cria um rascunho da próxima temporada, copiando os níveis do passe atual para você editar. Quando estiver pronto, toque em Programar: ele entra sozinho no dia.",
       confirmLabel: "Começar",
     });
     if (!ok) return;
@@ -153,7 +229,7 @@ export function BattlePassAdminSection() {
     if (!ok) return;
     setDraft(clone(live));
     try {
-      await setSetting("battle_pass_draft", null);
+      await setSetting("battle_pass_draft", {}); // a coluna não aceita nulo
     } catch {
       /* segue: o rascunho local já foi descartado */
     }
@@ -177,8 +253,13 @@ export function BattlePassAdminSection() {
             {draft.name} ({draft.seasonId})
           </span>
           {newSeason ? " · temporada nova" : ""}
-          {differsFromLive ? " · com mudanças ainda não publicadas" : " · igual ao publicado"}
+          {isScheduled ? " · programado" : differsFromLive ? " · com mudanças ainda não publicadas" : " · igual ao publicado"}
         </p>
+        {scheduled && (
+          <p className="mt-2 rounded-lg bg-sky-400/10 px-3 py-2 text-sky-200">
+            Próximo programado: <span className="font-semibold">{scheduled.name}</span> · entra sozinho em {fmt(scheduled.start)}
+          </p>
+        )}
         <div className="mt-2.5 flex flex-wrap gap-2">
           <button type="button" className={smallBtn} onClick={() => void startNew()}>
             <Plus className="h-3.5 w-3.5" /> Começar passe novo
@@ -186,6 +267,21 @@ export function BattlePassAdminSection() {
           {differsFromLive && (
             <button type="button" className={smallBtn} onClick={() => void discard()}>
               <X className="h-3.5 w-3.5" /> Descartar rascunho
+            </button>
+          )}
+          {scheduled && !isScheduled && (
+            <button type="button" className={smallBtn} onClick={() => void edit(scheduled)}>
+              Editar o programado
+            </button>
+          )}
+          {newSeason && (
+            <button type="button" className={smallBtn} onClick={() => void edit(live)}>
+              Editar o atual
+            </button>
+          )}
+          {scheduled && (
+            <button type="button" className={smallBtn} disabled={!!busy} onClick={() => void cancelSchedule()}>
+              <X className="h-3.5 w-3.5" /> Cancelar programação
             </button>
           )}
           <Link to="/passe" className={smallBtn}>
@@ -228,16 +324,22 @@ export function BattlePassAdminSection() {
         </button>
         <button
           type="button"
-          disabled={!!busy || !differsFromLive}
-          onClick={() => void publish()}
+          disabled={!!busy || !differsFromLive || isScheduled}
+          onClick={() => void (futureSeason ? schedule() : publish())}
           className="inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[12px] font-semibold text-[#1a1406] disabled:opacity-50"
           style={{ background: "#c4b5fd" }}
         >
-          {busy === "publish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Publicar
+          {busy === "publish" && <Loader2 className="h-3.5 w-3.5 animate-spin" />}{" "}
+          {isScheduled ? "Programado" : futureSeason ? `Programar para ${fmt(draft.start).slice(0, 5)}` : "Publicar"}
         </button>
       </div>
     </div>
   );
+}
+
+function todayYmd() {
+  const d = passNow();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function fmt(ymd: string) {

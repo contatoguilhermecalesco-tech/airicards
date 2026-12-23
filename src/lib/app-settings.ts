@@ -24,6 +24,10 @@ export type AppSettings = {
   battle_pass: unknown;
   /** Rascunho do passe em edição no Admin (não aparece para os jogadores). */
   battle_pass_draft: unknown;
+  /** Próximo passe, programado: entra sozinho na data de início dele. */
+  battle_pass_next: unknown;
+  /** Passe anterior: guarda os prêmios para entregar a quem não resgatou. */
+  battle_pass_prev: unknown;
 };
 
 export type UpdateScreenControl = {
@@ -85,6 +89,8 @@ const DEFAULTS: AppSettings = {
   update_screen: { enabled: true, version: "", nonce: 0 },
   battle_pass: null,
   battle_pass_draft: null,
+  battle_pass_next: null,
+  battle_pass_prev: null,
 };
 
 let state: AppSettings = { ...DEFAULTS };
@@ -112,7 +118,7 @@ async function fetchAll() {
       next.shop_mascot = parseShopMascot(row.value);
     } else if (row.key === "profile_showcase") {
       next.profile_showcase = parseShowcase(row.value);
-    } else if (row.key === "battle_pass" || row.key === "battle_pass_draft") {
+    } else if (row.key === "battle_pass" || row.key === "battle_pass_draft" || row.key === "battle_pass_next" || row.key === "battle_pass_prev") {
       next[row.key] = row.value ?? null;
     } else if (row.key === "update_screen") {
       next.update_screen = parseUpdateScreen(row.value);

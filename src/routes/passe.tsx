@@ -289,6 +289,7 @@ function PassPage() {
   // PC: o nome do prêmio fica do lado oposto ao desenho (definido no Admin).
   const textRight = splashFrame.side === "right";
   const weeksLeft = Math.max(1, Math.ceil(daysBetween(now, PASS_END) / 7));
+  const startLabel = PASS_START.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
   const phaseLabel =
     phase === "before"
       ? `Começa em ${daysBetween(now, PASS_START)} dias`
@@ -601,10 +602,10 @@ function PassPage() {
                     fontFamily: SERIF,
                     boxShadow: "0 0 24px rgba(167,139,250,.45), inset 0 1px 0 rgba(255,255,255,.5)",
                   }}
-                  title={phase === "before" ? "Disponível a partir de 1º de janeiro" : undefined}
+                  title={phase === "before" ? `Disponível a partir de ${startLabel}` : undefined}
                 >
                   <Crown className="h-4 w-4" />
-                  {phase === "before" ? "Premium · 1º/jan" : `Premium · ${PREMIUM_PRICE} ✦`}
+                  {phase === "before" ? `Premium · ${startLabel}` : `Premium · ${PREMIUM_PRICE} ✦`}
                 </button>
               ) : (
                 <span

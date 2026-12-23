@@ -535,6 +535,36 @@ export function parsePassConfig(raw: unknown): PassConfig | null {
   };
 }
 
+/**
+ * Qual passe vale em `now`: o publicado ou, a partir do dia de início dele, o programado.
+ */
+export function resolveLivePass(published: PassConfig | null, next: PassConfig | null, now: Date): PassConfig | null {
+  if (!next || next.seasonId === published?.seasonId) return published;
+  if (published && next.start <= published.start) return published;
+  return ymd(now) >= next.start ? next : published;
+}
+
+export type Unclaimed = { items: { level: number; track: Track; rewards: Reward[] }[]; bonusSteps: number };
+
+/** Prêmios que a pessoa liberou num passe e não resgatou. */
+export function unclaimedOf(
+  cfg: PassConfig,
+  s: { xp?: number; premium?: boolean; claimedFree?: number[]; claimedPremium?: number[]; bonusPaid?: number },
+): Unclaimed {
+  let rest = Math.max(0, Math.floor(Number(s.xp) || 0));
+  const items: Unclaimed["items"] = [];
+  let level = 0;
+  for (const lv of cfg.levels) {
+    if (rest < lv.xp) break;
+    rest -= lv.xp;
+    level += 1;
+    if (lv.free.length && !s.claimedFree?.includes(level)) items.push({ level, track: "free", rewards: lv.free });
+    if (s.premium && lv.premium.length && !s.claimedPremium?.includes(level)) items.push({ level, track: "premium", rewards: lv.premium });
+  }
+  const steps = level === cfg.levels.length ? Math.min(cfg.bonus.max, Math.floor(rest / cfg.bonus.step)) : 0;
+  return { items, bonusSteps: Math.max(0, steps - (Number(s.bonusPaid) || 0)) };
+}
+
 /** Troca o passe que está valendo (todos os valores "vivos" acima). */
 export function applyPassConfig(cfg: PassConfig): void {
   PASS_SEASON_ID = cfg.seasonId;

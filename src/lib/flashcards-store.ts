@@ -1,6 +1,7 @@
 // Spaced repetition store synced to Lovable Cloud per profile.
 // Every mutation writes to Cloud (debounced) and Realtime pushes updates
 // back to other devices, so PC/celular ficam sempre em sincronia por perfil.
+import { mergePassMeta } from "@/lib/battle-pass-merge";
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { getCurrentProfile } from "@/lib/profile";
@@ -76,9 +77,15 @@ function mergeSyncMeta(
   localMeta: Record<string, unknown> | undefined,
 ): Record<string, unknown> | undefined {
   if (!remoteMeta && !localMeta) return undefined;
+  const pass: Record<string, unknown> = {};
+  for (const key of ["battlePass", "battlePassPrev"]) {
+    const merged = mergePassMeta(remoteMeta?.[key], localMeta?.[key]);
+    if (merged !== undefined) pass[key] = merged;
+  }
   return {
     ...(remoteMeta ?? {}),
     ...(localMeta ?? {}),
+    ...pass,
     [DELETED_CARDS_META_KEY]: {
       ...readDeletionMap(remoteMeta, DELETED_CARDS_META_KEY),
       ...readDeletionMap(localMeta, DELETED_CARDS_META_KEY),
