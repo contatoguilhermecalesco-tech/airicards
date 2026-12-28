@@ -121,6 +121,9 @@ async function load() {
   emit();
 }
 
+/** Relê na hora (o Admin acabou de mudar). */
+export const reloadMaintenance = load;
+
 function start() {
   if (started || typeof window === "undefined") return;
   started = true;

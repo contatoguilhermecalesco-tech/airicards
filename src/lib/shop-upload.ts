@@ -250,3 +250,34 @@ export async function uploadPassArt(seasonId: string, name: string, file: File, 
   if (error || !data?.signedUrl) throw error ?? new Error("Falha ao gerar a URL da imagem.");
   return data.signedUrl;
 }
+
+/* --------------------------------- Início -------------------------------- */
+
+/** Largura que basta em telas de alta densidade: cartaz ~200px, destaque ~1240px. */
+const HOME_WIDTH = { tile: 640, hero: 1600 } as const;
+
+/** Arte do Início em `shop-featured/home/`, reduzida e em WebP para a tela abrir rápido. */
+export async function uploadHomeArt(name: string, file: File, kind: keyof typeof HOME_WIDTH): Promise<string> {
+  if (!isAcceptedImage(file)) throw new Error("Use uma imagem JPG, PNG ou WebP.");
+  const img = await loadImage(file);
+  const scale = Math.min(1, HOME_WIDTH[kind] / img.naturalWidth);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+  canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Não foi possível ler a imagem.");
+  ctx.fillStyle = "#0c0b10";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const encode = (type: string) => new Promise<Blob | null>((r) => canvas.toBlob(r, type, 0.85));
+  let blob = await encode("image/webp");
+  // Safari não grava WebP e devolve PNG (pesado): cai para JPEG.
+  if (blob?.type !== "image/webp") blob = await encode("image/jpeg");
+  if (!blob) throw new Error("Não foi possível preparar a imagem.");
+  const key = `home/${name.replace(/[^a-zA-Z0-9._-]/g, "_")}-${Date.now()}.${blob.type === "image/webp" ? "webp" : "jpg"}`;
+  const { error: upErr } = await supabase.storage.from(BUCKET).upload(key, blob, { upsert: false, contentType: blob.type });
+  if (upErr) throw upErr;
+  const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(key, SIGN_EXPIRY_SECONDS);
+  if (error || !data?.signedUrl) throw error ?? new Error("Falha ao gerar a URL da imagem.");
+  return data.signedUrl;
+}

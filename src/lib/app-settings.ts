@@ -28,6 +28,8 @@ export type AppSettings = {
   battle_pass_next: unknown;
   /** Passe anterior: guarda os prêmios para entregar a quem não resgatou. */
   battle_pass_prev: unknown;
+  /** Início: artes, ordem e o que aparece (Admin → Início). JSON validado em home-config.ts. */
+  home: unknown;
 };
 
 export type UpdateScreenControl = {
@@ -91,6 +93,7 @@ const DEFAULTS: AppSettings = {
   battle_pass_draft: null,
   battle_pass_next: null,
   battle_pass_prev: null,
+  home: null,
 };
 
 let state: AppSettings = { ...DEFAULTS };
@@ -118,7 +121,7 @@ async function fetchAll() {
       next.shop_mascot = parseShopMascot(row.value);
     } else if (row.key === "profile_showcase") {
       next.profile_showcase = parseShowcase(row.value);
-    } else if (row.key === "battle_pass" || row.key === "battle_pass_draft" || row.key === "battle_pass_next" || row.key === "battle_pass_prev") {
+    } else if (row.key === "battle_pass" || row.key === "battle_pass_draft" || row.key === "battle_pass_next" || row.key === "battle_pass_prev" || row.key === "home") {
       next[row.key] = row.value ?? null;
     } else if (row.key === "update_screen") {
       next.update_screen = parseUpdateScreen(row.value);

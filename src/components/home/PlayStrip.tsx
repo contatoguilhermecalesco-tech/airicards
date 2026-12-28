@@ -1,82 +1,83 @@
 // Início → "Jogar agora": tudo o que dá para jogar hoje, cada um com a sua situação.
+// Ordem, artes, nomes e o que aparece vêm do Admin → Início (home-config.ts).
 import type { ReactNode } from "react";
 
 import { AiriLightningCard } from "@/components/AiriLightningChallenge";
 import { GameTile, type GameTileProps } from "@/components/home/GameTile";
+import { tileLook, type TileLook } from "@/components/home/home-art";
 import type { AgendaItem } from "@/components/home/TodayAgenda";
 import { useFeatureEnabled } from "@/lib/app-settings";
-import { PASS_ART, PASS_LEVELS, PASS_START, levelFromXp } from "@/lib/battle-pass";
+import { PASS_LEVELS, PASS_START, levelFromXp } from "@/lib/battle-pass";
 import { usePassConfigVersion } from "@/lib/battle-pass-config";
 import { currentPassPhase, passNow, pendingClaims, usePass } from "@/lib/battle-pass-store";
+import type { HomeConfig, HomeTileKey } from "@/lib/home-config";
 import { useAreaInMaintenance } from "@/lib/maintenance";
-import duelArt from "@/assets/home/duelo.webp";
-import passArt from "@/assets/home/passe.webp";
-import missionsArt from "@/assets/home/missoes.webp";
-import examArt from "@/assets/home/prova.webp";
 
-export function PlayStrip({ agenda }: { agenda: AgendaItem[] }) {
+export function PlayStrip({ agenda, config }: { agenda: AgendaItem[]; config: HomeConfig }) {
+  usePassConfigVersion(); // o fundo da temporada pode ser a arte do Passe
   const duelsOn = useFeatureEnabled("duels");
   const item = (key: AgendaItem["key"]) => agenda.find((i) => i.key === key);
   const duel = item("duel");
   const missions = item("missions");
   const exam = item("exam");
 
+  const render: Record<HomeTileKey, (look: TileLook) => ReactNode> = {
+    lightning: (look) => <AiriLightningCard key="lightning" tile={look} />,
+    pass: (look) => (
+      <Tile key="pass" area="pass" to="/passe" look={look}>
+        <PassTile look={look} />
+      </Tile>
+    ),
+    missions: (look) => (
+      <Tile key="missions" area="challenges" to="/desafios" look={look}>
+        <GameTile
+          to="/desafios"
+          {...look}
+          status={missions?.done ? "Tudo feito hoje" : missions?.label.startsWith("Baú") ? "Baú para abrir" : (missions?.detail ?? "Ver as de hoje")}
+          ready={missions?.label.startsWith("Baú")}
+          done={missions?.done}
+        />
+      </Tile>
+    ),
+    duel: (look) =>
+      duelsOn && (
+        <Tile key="duel" area="duels" to="/duel" look={look}>
+          <GameTile to="/duel" {...look} status={duel?.label ?? "Desafie um amigo"} ready={duel ? !duel.done : false} />
+        </Tile>
+      ),
+    exam: (look) => (
+      <Tile key="exam" area="exam" to="/exam" look={look}>
+        <GameTile
+          to="/exam"
+          {...look}
+          status={exam ? (exam.cta === "Continuar prova" ? exam.detail : `Aberta · ${exam.detail}`) : "Feita neste mês"}
+          ready={Boolean(exam)}
+          done={!exam}
+        />
+      </Tile>
+    ),
+  };
+
+  const shown = config.order.filter((k) => !config.tiles[k]?.hidden && (k !== "duel" || duelsOn));
+  if (shown.length === 0) return null;
+
   return (
     <section aria-labelledby="home-play-title">
       <h2 id="home-play-title" className="text-[15px] font-semibold">Jogar agora</h2>
-      <ul className="-mx-5 mt-3 flex gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:auto-cols-fr lg:grid-flow-col lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
-        <AiriLightningCard tile />
-        <Tile area="pass">
-          <PassTile />
-        </Tile>
-        <Tile area="challenges">
-          <GameTile
-            to="/desafios"
-            art={missionsArt}
-            title="Missões diárias"
-            status={missions?.done ? "Tudo feito hoje" : missions?.label.startsWith("Baú") ? "Baú para abrir" : (missions?.detail ?? "Ver as de hoje")}
-            ready={missions?.label.startsWith("Baú")}
-            done={missions?.done}
-          />
-        </Tile>
-        {duelsOn && (
-          <Tile area="duels">
-            <GameTile to="/duel" art={duelArt} title="Duelo" status={duel?.label ?? "Desafie um amigo"} ready={duel ? !duel.done : false} />
-          </Tile>
-        )}
-        <Tile area="exam">
-          <GameTile
-            to="/exam"
-            art={examArt}
-            title="Prova do mês"
-            status={exam ? (exam.cta === "Continuar prova" ? exam.detail : `Aberta · ${exam.detail}`) : "Feita neste mês"}
-            ready={Boolean(exam)}
-            done={!exam}
-          />
-        </Tile>
+      <ul className="-mx-5 mt-3 flex gap-3 overflow-x-auto px-5 pb-1 [scrollbar-width:none] lg:mx-0 lg:grid lg:auto-cols-[minmax(0,220px)] lg:grid-flow-col lg:overflow-visible lg:px-0 [&::-webkit-scrollbar]:hidden">
+        {shown.map((k) => render[k](tileLook(config, k)))}
       </ul>
     </section>
   );
 }
 
 /** Em manutenção o cartaz continua lá, com o aviso no lugar da situação. */
-function Tile({ area, children }: { area: string; children: React.ReactElement<Partial<GameTileProps>> }) {
+function Tile({ area, to, look, children }: { area: string; to: GameTileProps["to"]; look: TileLook; children: ReactNode }) {
   const closed = useAreaInMaintenance(area);
-  return <li className="contents">{closed ? <ClosedTile area={area} /> : (children as ReactNode)}</li>;
+  return <li className="contents">{closed ? <GameTile to={to} {...look} note={undefined} status="Em manutenção" off /> : children}</li>;
 }
 
-const CLOSED: Record<string, Pick<GameTileProps, "art" | "title" | "to">> = {
-  pass: { art: passArt, title: "Passe", to: "/passe" },
-  challenges: { art: missionsArt, title: "Missões diárias", to: "/desafios" },
-  duels: { art: duelArt, title: "Duelo", to: "/duel" },
-  exam: { art: examArt, title: "Prova do mês", to: "/exam" },
-};
-function ClosedTile({ area }: { area: string }) {
-  return <GameTile {...CLOSED[area]} status="Em manutenção" off />;
-}
-
-function PassTile() {
-  usePassConfigVersion();
+function PassTile({ look }: { look: TileLook }) {
   const pass = usePass();
   const phase = currentPassPhase();
   const claims = pendingClaims(pass);
@@ -90,15 +91,5 @@ function PassTile() {
         : phase === "ended"
           ? "Temporada encerrada"
           : `Nível ${level} de ${PASS_LEVELS}`;
-  const bg = PASS_ART.background;
-  return (
-    <GameTile
-      to="/passe"
-      art={bg ?? passArt}
-      focus={bg ? `${PASS_ART.backgroundFrame?.mx ?? 50}% ${PASS_ART.backgroundFrame?.my ?? 50}%` : undefined}
-      title="Passe"
-      status={status}
-      ready={claims > 0 && phase !== "before"}
-    />
-  );
+  return <GameTile to="/passe" {...look} status={status} ready={claims > 0 && phase !== "before"} />;
 }

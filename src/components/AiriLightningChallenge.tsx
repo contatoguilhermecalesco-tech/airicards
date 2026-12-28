@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GameTile } from "@/components/home/GameTile";
-import tileArt from "@/assets/home/relampago.webp";
+import type { TileLook } from "@/components/home/home-art";
 import { Timer, Zap, X, Hourglass, Lock } from "lucide-react";
 import { useStore } from "@/lib/flashcards-store";
 import { earn } from "@/lib/wallet-store";
@@ -19,8 +19,8 @@ import failImg from "@/assets/airi-emotes/airi-lightning-fail.png";
 
 type Phase = "intro" | "countdown" | "play" | LightningResult;
 
-/** `tile`: cartaz da faixa "Jogar agora" do Início. */
-export function AiriLightningCard({ tile = false }: { tile?: boolean }) {
+/** `tile`: aparência do cartaz da faixa "Jogar agora" do Início. */
+export function AiriLightningCard({ tile }: { tile?: TileLook }) {
   const profile = useCurrentProfile();
   const cards = useStore((s) => s.cards);
   const [playedToday, setPlayedToday] = useState<string | null>("loading");
@@ -46,13 +46,12 @@ export function AiriLightningCard({ tile = false }: { tile?: boolean }) {
     return (
       <li className="contents">
         {played && !open ? (
-          <LightningCooldown tile onReset={() => setPlayedToday(null)} />
+          <LightningCooldown tile={tile} onReset={() => setPlayedToday(null)} />
         ) : access === "closed" && !open ? (
-          <GameTile art={tileArt} title="Desafio relâmpago" status="Fechado por agora" off />
+          <GameTile {...tile} note={undefined} status="Fechado por agora" off />
         ) : (
           <GameTile
-            art={tileArt}
-            title="Desafio relâmpago"
+            {...tile}
             status={`${LIGHTNING_SECONDS}s · até +${GRADE_TABLE.S.arlys} ✦`}
             onClick={() => setOpen(true)}
             ready
@@ -103,7 +102,7 @@ function fmt(ms: number) {
   return `${p(Math.floor(t / 3600))}h ${p(Math.floor((t % 3600) / 60))}m ${p(t % 60)}s`;
 }
 
-function LightningCooldown({ onReset, tile = false }: { onReset: () => void; tile?: boolean }) {
+function LightningCooldown({ onReset, tile }: { onReset: () => void; tile?: TileLook }) {
   const [ms, setMs] = useState(() => msUntilNextChallenge());
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -113,7 +112,7 @@ function LightningCooldown({ onReset, tile = false }: { onReset: () => void; til
     }, 1000);
     return () => window.clearInterval(t);
   }, [onReset]);
-  if (tile) return <GameTile art={tileArt} title="Desafio relâmpago" status={<span className="tabular-nums">Volta em {fmt(ms)}</span>} done />;
+  if (tile) return <GameTile {...tile} note={undefined} status={<span className="tabular-nums">Volta em {fmt(ms)}</span>} done />;
   return (
     <div className="mt-5 flex w-full items-center gap-4 rounded-[22px] border border-border/60 bg-card/50 p-4 backdrop-blur-xl">
       <img src={startImg} alt="" className="h-16 w-16 shrink-0 object-contain opacity-60 grayscale-[40%]" />
