@@ -4,7 +4,7 @@
 import { CaseSensitive, Frame } from "lucide-react";
 import { ProfileLookDemo } from "@/components/cosmetics/ProfileLookDemo";
 import { NAME_EFFECTS, NAME_FONTS, NAME_PRESETS, StyledName } from "@/components/cosmetics/NameStyle";
-import { DEFAULT_PROFILE_FRAME } from "@/components/cosmetics/ProfileFrame";
+import { DEFAULT_PROFILE_FRAME, FRAME_MODELS, FRAME_PRESETS, ProfileFrameArt, profileFrameDef } from "@/components/cosmetics/ProfileFrame";
 import type { NameEffect, NameFont } from "@/lib/cosmetic-registry";
 import { COSMETIC_PRICES } from "@/lib/shop-pricing";
 import { useEffect, useRef, useState } from "react";
@@ -240,6 +240,11 @@ export function CosmeticCreatorModal({
 
   const [pfScale, setPfScale] = useState(c0.profileFrame?.scale ?? DEFAULT_PROFILE_FRAME.scale);
   const [pfLift, setPfLift] = useState(c0.profileFrame?.lift ?? DEFAULT_PROFILE_FRAME.lift);
+  const [pfModel, setPfModel] = useState(c0.profileFrame?.model ?? DEFAULT_PROFILE_FRAME.model);
+  const [pfVine, setPfVine] = useState(c0.profileFrame?.vine ?? DEFAULT_PROFILE_FRAME.vine);
+  const [pfGlow, setPfGlow] = useState(c0.profileFrame?.glow ?? DEFAULT_PROFILE_FRAME.glow);
+  const [pfPulse, setPfPulse] = useState(c0.profileFrame?.pulse ?? DEFAULT_PROFILE_FRAME.pulse);
+  const [pfSparkles, setPfSparkles] = useState(c0.profileFrame?.sparkles ?? DEFAULT_PROFILE_FRAME.sparkles);
   const [nameFont, setNameFont] = useState<NameFont>(c0.nameStyle?.font ?? "gotica");
   const [nameEffect, setNameEffect] = useState<NameEffect>(c0.nameStyle?.effect ?? "neon");
   const [nameTo, setNameTo] = useState(c0.nameStyle?.to ?? "#ffffff");
@@ -255,8 +260,21 @@ export function CosmeticCreatorModal({
     setNameTo(p.style.to);
     setNameGlow(p.style.glow ?? 0);
     setNameMotion(p.style.motion ?? false);
-    // Aproveita o nome do estilo se você ainda não escreveu um.
-    if (!editing && (!name.trim() || NAME_PRESETS.some((x) => x.label === name))) setName(p.label);
+    suggestName(p.label);
+  }
+  function applyFramePreset(p: (typeof FRAME_PRESETS)[number]) {
+    setAccent(p.accent);
+    setPfModel(p.style.model);
+    setPfVine(p.style.vine);
+    setPfGlow(p.style.glow);
+    setPfPulse(p.style.pulse);
+    setPfSparkles(p.style.sparkles);
+    suggestName(p.label);
+  }
+  /** Aproveita o nome do estilo pronto se você ainda não escreveu um. */
+  function suggestName(label: string) {
+    const isPreset = [...NAME_PRESETS, ...FRAME_PRESETS].some((x) => x.label === name);
+    if (!editing && (!name.trim() || isPreset)) setName(label);
   }
 
   const [saving, setSaving] = useState(false);
@@ -392,7 +410,18 @@ export function CosmeticCreatorModal({
           deckFrame: { slice: frameSlice, width: frameWidth, outset: frameOutset },
         };
       case "profile_frame":
-        return { ...base, profileFrame: { scale: pfScale, lift: pfLift } };
+        return {
+          ...base,
+          profileFrame: {
+            scale: pfScale,
+            lift: pfLift,
+            model: pfModel,
+            vine: pfVine,
+            glow: pfGlow,
+            pulse: pfPulse,
+            sparkles: pfSparkles,
+          },
+        };
       case "name_style":
         return { ...base, nameStyle: {
             font: nameFont,
@@ -625,6 +654,28 @@ export function CosmeticCreatorModal({
                   </div>
                 </div>
               )}
+              {slot === "profile_frame" && !art && (
+                <div>
+                  <p className="text-[12px] text-foreground/60">
+                    Comece por um modelo pronto e mude o que quiser, ou envie a sua arte em PNG.
+                  </p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {FRAME_PRESETS.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => applyFramePreset(p)}
+                        className="flex flex-col items-center rounded-xl border border-white/10 bg-[#17161b] px-3 pb-2 pt-4 transition hover:border-white/30"
+                      >
+                        <span className="relative block h-[58px] w-[82%] rounded-md bg-white/[0.06]">
+                          <ProfileFrameArt frame={profileFrameDef(null, { accent: p.accent, profileFrame: p.style })} still />
+                        </span>
+                        <span className="mt-2 text-[12px] font-semibold text-white/85">{p.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-[1fr_1fr]">
                 <Preview
                   slot={slot}
@@ -656,7 +707,7 @@ export function CosmeticCreatorModal({
                           : slot === "enemy_seal"
                             ? "Opcional: brasão em PNG transparente"
                           : slot === "profile_frame"
-                            ? "Opcional: PNG transparente deitado (ex.: 1296×600), centro vazio (sem arte = ramos com flores na cor)"
+                            ? "Opcional: PNG transparente deitado (ex.: 1296×600), centro vazio (sem arte = o modelo escolhido)"
                           : slot === "decoration"
                             ? "Opcional: PNG transparente (ex.: coraçãozinho) que gira junto com a aura"
                             : slot === "deck_frame"
@@ -1066,6 +1117,18 @@ export function CosmeticCreatorModal({
 
                   {slot === "profile_frame" && (
                     <>
+                      {!art && (
+                        <>
+                          <ColorField label="Cor dos ramos" value={pfVine} onChange={setPfVine} />
+                          <div>
+                            <span className={LBL}>Modelo</span>
+                            <ChipRow options={FRAME_MODELS} value={pfModel} onChange={setPfModel} />
+                          </div>
+                        </>
+                      )}
+                      <Slider label="Brilho" value={pfGlow} min={0} max={2} step={0.1} onChange={setPfGlow} format={(v) => (v === 0 ? "sem" : `${Math.round(v * 100)}%`)} />
+                      <Toggle label="Brilho pulsando" checked={pfPulse && pfGlow > 0} disabled={pfGlow === 0} onChange={setPfPulse} />
+                      <Toggle label="Estrelinhas" checked={pfSparkles} onChange={setPfSparkles} />
                       <Slider label="Largura" value={pfScale} min={0.9} max={1.25} step={0.01} onChange={setPfScale} format={(v) => `${Math.round(v * 100)}%`} />
                       <Slider label="Altura fora do cartão" value={pfLift} min={0} max={20} step={0.5} onChange={setPfLift} format={(v) => `${v}%`} />
                     </>
@@ -1091,10 +1154,7 @@ export function CosmeticCreatorModal({
                         <Slider label="Brilho" value={nameGlow} min={0} max={2} step={0.1} onChange={setNameGlow} format={(v) => (v === 0 ? "sem" : `${Math.round(v * 100)}%`)} />
                       )}
                       {nameFx.motion && (
-                        <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3">
-                          <span className={LBL}>Animado</span>
-                          <input type="checkbox" checked={nameMotion} onChange={(e) => setNameMotion(e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
-                        </label>
+                        <Toggle label="Animado" checked={nameMotion} onChange={setNameMotion} />
                       )}
                       <label className="block">
                         <span className={LBL}>Testar com outro nome</span>
@@ -1145,6 +1205,21 @@ export function CosmeticCreatorModal({
         </div>
       </div>
     </div>
+  );
+}
+
+function Toggle({ label, checked, disabled, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }) {
+  return (
+    <label className={`flex min-h-10 items-center justify-between gap-3 ${disabled ? "opacity-40" : "cursor-pointer"}`}>
+      <span className={LBL}>{label}</span>
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+        className="h-5 w-5 accent-[var(--primary)]"
+      />
+    </label>
   );
 }
 
@@ -1370,16 +1445,7 @@ export function Preview({
     return (
       <div className={box}>
         <ProfileLookDemo
-          frame={
-            slot === "profile_frame"
-              ? {
-                  art,
-                  accent,
-                  scale: config.profileFrame?.scale ?? DEFAULT_PROFILE_FRAME.scale,
-                  lift: config.profileFrame?.lift ?? DEFAULT_PROFILE_FRAME.lift,
-                }
-              : null
-          }
+          frame={slot === "profile_frame" ? profileFrameDef(art, config) : null}
           nameStyle={n ?? null}
           sampleName={sampleName}
         />

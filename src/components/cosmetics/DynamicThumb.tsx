@@ -34,7 +34,7 @@ export function DynamicThumb({ walletKey }: { walletKey: string | null | undefin
     return (
       <span aria-hidden className="absolute inset-0 grid place-items-center">
         <span className="relative block h-[52%] w-[74%] rounded-[8%] bg-white/[0.08]">
-          <ProfileFrameArt frame={profileFrame} />
+          <ProfileFrameArt frame={profileFrame} still />
         </span>
       </span>
     );

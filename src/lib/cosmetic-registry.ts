@@ -55,6 +55,23 @@ export type NameFont =
   | "manuscrita"
   | "caligrafia";
 export type NameEffect = "solid" | "gradient" | "shine" | "neon" | "outline" | "relief" | "glitch";
+/** Molduras de perfil desenhadas pelo app (sem PNG). */
+export type FrameModel = "flores" | "rosas" | "morangos" | "lacos" | "estrelas" | "lua";
+export type ProfileFrameConfig = {
+  /** Largura em relação ao cartão (1 = igual). */
+  scale?: number;
+  /** Quanto sobe para fora do cartão, em % da largura. */
+  lift?: number;
+  model?: FrameModel;
+  /** Cor dos ramos, da fita ou da corrente (modelos sem PNG). */
+  vine?: string;
+  /** Força do brilho (0–2). */
+  glow?: number;
+  /** Brilho pulsando. */
+  pulse?: boolean;
+  /** Estrelinhas piscando. */
+  sparkles?: boolean;
+};
 export type NameStyleConfig = {
   font: NameFont;
   effect: NameEffect;
@@ -120,8 +137,8 @@ export type DynamicCosmeticConfig = {
   charm?: { size?: number; cord?: number; side?: "right" | "left"; bounce?: number };
   /** Cartão de Jogador: recortes da arte vertical (em %). */
   playerCard?: { focusX?: number; focusY?: number; tallX?: number; tallY?: number };
-  /** Moldura do perfil: largura em relação ao cartão e quanto sobe (% da largura). */
-  profileFrame?: { scale?: number; lift?: number };
+  /** Moldura do perfil: encaixe, modelo, brilho e estrelinhas. */
+  profileFrame?: ProfileFrameConfig;
   /** Estilo do nome: letra, efeito, cores, brilho e movimento. */
   nameStyle?: NameStyleConfig;
 };

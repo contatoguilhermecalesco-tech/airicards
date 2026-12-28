@@ -1,32 +1,82 @@
 // Moldura do perfil (slot `profile_frame`): enfeite apoiado no topo do cartão
 // do perfil, passando um pouco para fora. Com arte do Admin usa o PNG; sem
-// arte, desenha ramos com flores na cor do item.
-import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
+// arte, usa um dos modelos desenhados pelo app.
+import { FrameDrawing } from "@/components/cosmetics/ProfileFrameModels";
+import { getDynamicCosmetic, type DynamicCosmeticConfig, type FrameModel, type ProfileFrameConfig } from "@/lib/cosmetic-registry";
 
-export type ProfileFrameDef = {
-  art: string | null;
-  accent: string;
-  /** Largura em relação ao cartão (1 = igual). */
-  scale: number;
-  /** Quanto sobe para fora do cartão, em % da largura. */
-  lift: number;
+export type ProfileFrameDef = Required<ProfileFrameConfig> & { art: string | null; accent: string };
+
+export const DEFAULT_PROFILE_FRAME: Required<ProfileFrameConfig> = {
+  scale: 1.08,
+  lift: 6,
+  model: "flores",
+  vine: "#f6f1ff",
+  glow: 1,
+  pulse: false,
+  sparkles: false,
 };
 
-export const DEFAULT_PROFILE_FRAME = { scale: 1.08, lift: 6 };
+export const FRAME_MODELS: { id: FrameModel; label: string }[] = [
+  { id: "flores", label: "Flores" },
+  { id: "rosas", label: "Rosas" },
+  { id: "morangos", label: "Morangos" },
+  { id: "lacos", label: "Laços" },
+  { id: "estrelas", label: "Estrelas" },
+  { id: "lua", label: "Lua" },
+];
+
+/** Pontos de partida no criador. */
+export const FRAME_PRESETS: { label: string; accent: string; style: Pick<ProfileFrameDef, "model" | "vine" | "glow" | "pulse" | "sparkles"> }[] = [
+  { label: "Rosas de Luar", accent: "#b9a8f5", style: { model: "rosas", vine: "#fff6e6", glow: 1.2, pulse: true, sparkles: true } },
+  { label: "Rosas Rubras", accent: "#e11d48", style: { model: "rosas", vine: "#f7cdd5", glow: 0.9, pulse: false, sparkles: true } },
+  { label: "Cerejeira", accent: "#ff8fb8", style: { model: "flores", vine: "#fff1f5", glow: 0.9, pulse: false, sparkles: true } },
+  { label: "Moranguinho", accent: "#f43f5e", style: { model: "morangos", vine: "#d9f2d5", glow: 0.7, pulse: false, sparkles: true } },
+  { label: "Laço de Fita", accent: "#ff7eb6", style: { model: "lacos", vine: "#ffe3ef", glow: 0.8, pulse: false, sparkles: false } },
+  { label: "Lavanda", accent: "#a78bfa", style: { model: "lacos", vine: "#ede9fe", glow: 1, pulse: true, sparkles: true } },
+  { label: "Céu Estrelado", accent: "#ffd45e", style: { model: "estrelas", vine: "#fff3cf", glow: 1.1, pulse: true, sparkles: true } },
+  { label: "Noite de Lua", accent: "#8fb8ff", style: { model: "lua", vine: "#dbe7ff", glow: 1.3, pulse: true, sparkles: true } },
+];
+
+export function profileFrameDef(art: string | null, config: DynamicCosmeticConfig): ProfileFrameDef {
+  return { ...DEFAULT_PROFILE_FRAME, ...config.profileFrame, art, accent: config.accent ?? "#c4b5fd" };
+}
 
 export function profileFrameByKey(walletKey: string | null | undefined): ProfileFrameDef | null {
   const dyn = getDynamicCosmetic(walletKey);
   if (!dyn || dyn.slot !== "profile_frame") return null;
-  return {
-    art: dyn.artUrl,
-    accent: dyn.config.accent ?? "#c4b5fd",
-    scale: dyn.config.profileFrame?.scale ?? DEFAULT_PROFILE_FRAME.scale,
-    lift: dyn.config.profileFrame?.lift ?? DEFAULT_PROFILE_FRAME.lift,
-  };
+  return profileFrameDef(dyn.artUrl, dyn.config);
 }
 
+/** x% / y% da moldura, tamanho em % da largura, atraso em segundos. */
+const SPARKLES = [
+  [5, 6, 4, 0],
+  [21, 34, 2.6, 1.3],
+  [35, -3, 3, 2.1],
+  [59, 30, 2.4, 0.7],
+  [70, -2, 3.6, 1.7],
+  [83, 32, 2.6, 2.6],
+  [96, 8, 4, 0.9],
+  [1, 58, 2.8, 2.3],
+  [98, 62, 2.8, 1.5],
+];
+
 /** Coloque dentro de um pai `relative` sem overflow-hidden, com a largura do cartão. */
-export function ProfileFrameArt({ frame, className = "" }: { frame: ProfileFrameDef; className?: string }) {
+export function ProfileFrameArt({
+  frame,
+  className = "",
+  still = false,
+}: {
+  frame: ProfileFrameDef;
+  className?: string;
+  /** Miniaturas: sem animação. */
+  still?: boolean;
+}) {
+  const art = frame.art ? (
+    <img src={frame.art} alt="" draggable={false} className="block h-auto w-full max-w-none" />
+  ) : (
+    <FrameDrawing model={frame.model} color={frame.accent} vine={frame.vine} />
+  );
+  const halo = frame.glow > 0 ? `drop-shadow(0 0 ${(still ? 2 : 5) * frame.glow}px ${frame.accent}99)` : undefined;
   return (
     // margin-top em % é relativo à largura: a moldura acompanha qualquer tamanho.
     <span
@@ -34,74 +84,35 @@ export function ProfileFrameArt({ frame, className = "" }: { frame: ProfileFrame
       className={`pointer-events-none absolute left-1/2 top-0 block -translate-x-1/2 ${className}`}
       style={{ width: `${frame.scale * 100}%` }}
     >
-      <span className="block" style={{ marginTop: `-${frame.lift}%`, filter: `drop-shadow(0 0 7px ${frame.accent}66)` }}>
-        {frame.art ? (
-          <img src={frame.art} alt="" draggable={false} className="block h-auto w-full max-w-none" />
-        ) : (
-          <FlowerVines color={frame.accent} />
+      <span className="relative block" style={{ marginTop: `-${frame.lift}%` }}>
+        {/* O pulso é uma cópia borrada atrás: só a opacidade anima, sem redesenhar a arte. */}
+        {frame.pulse && !still && frame.glow > 0 && (
+          <span className="frame-pulse absolute inset-0 block" style={{ filter: `blur(${7 * frame.glow}px) brightness(1.3)` }}>
+            {art}
+          </span>
+        )}
+        <span className="relative block" style={{ filter: halo }}>
+          {art}
+        </span>
+        {frame.sparkles && !still && (
+          <span className="absolute inset-0 block">
+            {SPARKLES.map(([x, y, size, delay]) => (
+              <svg
+                key={`${x},${y}`}
+                viewBox="-10 -10 20 20"
+                className="frame-sparkle absolute overflow-visible"
+                style={{ left: `${x - size / 2}%`, top: `${y}%`, width: `${size}%`, animationDelay: `-${delay}s` }}
+              >
+                <path
+                  d="M0 -10C1 -2 2 -1 10 0C2 1 1 2 0 10C-1 2 -2 1 -10 0C-2 -1 -1 -2 0 -10Z"
+                  fill="#fff"
+                  style={{ filter: `drop-shadow(0 0 3px ${frame.accent})` }}
+                />
+              </svg>
+            ))}
+          </span>
         )}
       </span>
     </span>
-  );
-}
-
-const LINE = "#241a33";
-
-function Flower({ x, y, r, color }: { x: number; y: number; r: number; color: string }) {
-  return (
-    <g transform={`translate(${x} ${y})`}>
-      {[0, 72, 144, 216, 288].map((a) => (
-        <circle key={a} cx={0} cy={-r * 0.62} r={r * 0.5} transform={`rotate(${a})`} fill="#fff" stroke={LINE} strokeWidth={1.6} />
-      ))}
-      {[0, 72, 144, 216, 288].map((a) => (
-        <circle key={a} cx={0} cy={-r * 0.56} r={r * 0.3} transform={`rotate(${a})`} fill={color} opacity={0.55} />
-      ))}
-      <circle r={r * 0.3} fill={color} stroke={LINE} strokeWidth={1.4} />
-    </g>
-  );
-}
-
-function Leaf({ x, y, a, color }: { x: number; y: number; a: number; color: string }) {
-  return (
-    <path
-      d="M0 0 C5 -7 15 -7 19 0 C15 7 5 7 0 0Z"
-      transform={`translate(${x} ${y}) rotate(${a})`}
-      fill={color}
-      stroke={LINE}
-      strokeWidth={1.5}
-    />
-  );
-}
-
-function FlowerVines({ color }: { color: string }) {
-  const vines = [
-    "M216 26 C178 6 140 44 98 26 C58 10 24 26 18 68 C13 108 30 136 18 184",
-    "M216 40 C180 56 146 18 106 42 C66 64 40 44 32 88 C26 120 10 138 24 172",
-  ];
-  const half = (
-    <g>
-      {vines.map((d) => (
-        <path key={d} d={d} fill="none" stroke={LINE} strokeWidth={7} strokeLinecap="round" />
-      ))}
-      {vines.map((d) => (
-        <path key={d} d={d} fill="none" stroke="#f6f1ff" strokeWidth={3.6} strokeLinecap="round" />
-      ))}
-      <Leaf x={178} y={20} a={-38} color={color} />
-      <Leaf x={134} y={40} a={150} color={color} />
-      <Leaf x={66} y={24} a={-150} color={color} />
-      <Leaf x={24} y={116} a={20} color={color} />
-      <Leaf x={20} y={150} a={150} color={color} />
-      <Flower x={154} y={31} r={11} color={color} />
-      <Flower x={92} y={31} r={18} color={color} />
-      <Flower x={24} y={70} r={14} color={color} />
-      <Flower x={20} y={184} r={8} color={color} />
-    </g>
-  );
-  return (
-    <svg viewBox="0 0 432 200" className="block h-auto w-full overflow-visible">
-      {half}
-      <g transform="translate(432 0) scale(-1 1)">{half}</g>
-      <Flower x={216} y={30} r={22} color={color} />
-    </svg>
   );
 }

@@ -236,7 +236,8 @@ export function ProfileCard({
   return (
     <section
       className="relative rounded-xl max-lg:rounded-t-none"
-      style={{ background: `linear-gradient(180deg, ${top} 0, ${top} 200px, ${tint ? `color-mix(in oklab, ${tint} 7%, ${PANEL})` : PANEL} 100%)` }}
+      // Respiro para a moldura não cobrir o que está acima do cartão.
+      style={{ marginTop: frame ? `${frame.lift}%` : undefined, background: `linear-gradient(180deg, ${top} 0, ${top} 200px, ${tint ? `color-mix(in oklab, ${tint} 7%, ${PANEL})` : PANEL} 100%)` }}
     >
       {/* No celular a capa e a moldura vão de ponta a ponta da tela */}
       <div className="relative max-lg:mx-[calc(-1*clamp(0.75rem,4vw,1.5rem))]">
