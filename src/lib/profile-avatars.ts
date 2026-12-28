@@ -9,6 +9,8 @@ type Cache = Record<string, string | null>;
 const cache: Cache = {};
 /** Cartão de Jogador equipado por perfil (chave da carteira). */
 const cardCache: Cache = {};
+/** Estilo do nome equipado por perfil. */
+const nameCache: Cache = {};
 const inflight = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
 
@@ -84,8 +86,10 @@ async function fetchOnce(profileId: string) {
     }
     const inv = (inventory ?? {}) as {
       avatarUrl?: string;
-      equipped?: { player_card?: string };
+      equipped?: { player_card?: string; name_style?: string };
     };
+    nameCache[profileId] =
+      typeof inv.equipped?.name_style === "string" ? inv.equipped.name_style : null;
     cardCache[profileId] =
       typeof inv.equipped?.player_card === "string" ? inv.equipped.player_card : null;
     cache[profileId] = typeof inv.avatarUrl === "string" && inv.avatarUrl ? inv.avatarUrl : null;
@@ -126,6 +130,11 @@ if (typeof window !== "undefined") {
         cardCache[w.profileId] = card;
         emit();
       }
+      const nameStyle = w.equipped.name_style ?? null;
+      if (nameCache[w.profileId] !== nameStyle) {
+        nameCache[w.profileId] = nameStyle;
+        emit();
+      }
     }
   });
 
@@ -160,6 +169,17 @@ export function useProfileAvatar(profileId: string | undefined): string | null {
     primeAvatar(profileId);
   }
   return url;
+}
+
+/** Estilo do nome equipado por um perfil. */
+export function useProfileNameStyle(profileId: string | undefined): string | null {
+  const key = useSyncExternalStore(
+    subscribe,
+    () => (profileId ? nameCache[profileId] ?? null : null),
+    () => null,
+  );
+  if (profileId && !(profileId in cache)) primeAvatar(profileId);
+  return key;
 }
 
 /** Cartão de Jogador equipado por um perfil (o atual vem da carteira local). */

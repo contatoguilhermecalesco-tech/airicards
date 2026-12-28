@@ -1,5 +1,9 @@
 // Bundle detail modal — Valorant/LoL-style. Lists everything inside a bundle,
 // shows individual total, savings and lets the user buy the whole set at once.
+import { StyledName, nameStyleByKey } from "@/components/cosmetics/NameStyle";
+import { ProfileFrameArt, profileFrameByKey } from "@/components/cosmetics/ProfileFrame";
+import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
+import { titleFromEquipped } from "@/lib/eclipse-cosmetics";
 import type { ShopPromo } from "@/lib/shop-promo";
 import { PromoBadge, PromoStrike } from "@/components/shop/PromoBadge";
 import { useEffect, useState } from "react";
@@ -544,7 +548,7 @@ function kindLabel(k: string): string {
 
 /* ---------------------- Live profile preview ---------------------- */
 
-type SlotName = "nameplate" | "decoration" | "effect" | "overlay" | "veil" | "companion" | "badge";
+type SlotName = "nameplate" | "decoration" | "effect" | "overlay" | "veil" | "companion" | "badge" | "title" | "name_style" | "profile_frame";
 
 function slotOf(item: ShopItem): SlotName | null {
   const raw = String((item.payload as { slot?: string })?.slot ?? "").toLowerCase();
@@ -555,6 +559,7 @@ function slotOf(item: ShopItem): SlotName | null {
   if (raw === "veil" || raw === "veu") return "veil";
   if (raw === "companion" || raw === "pet") return "companion";
   if (raw === "badge" || raw === "emblem") return "badge";
+  if (raw === "title" || raw === "name_style" || raw === "profile_frame") return raw;
   // Fallback by id
   const id = item.id.toLowerCase();
   if (id.includes(".aura.")) return "decoration";
@@ -602,6 +607,10 @@ function BundlePreview({
   const frameArt = artOf("nameplate");
   const crown = getCrownArt(`nameplate:${String(bySlot.get("nameplate")?.payload.key ?? "")}`);
   const snow = isChristmasSnow(`overlay:${String(bySlot.get("overlay")?.payload.key ?? "")}`);
+  const keyOfSlot = (s: SlotName) => (bySlot.has(s) ? `${s}:${String(bySlot.get(s)?.payload.key ?? "")}` : null);
+  const profileFrame = profileFrameByKey(keyOfSlot("profile_frame"));
+  const nameStyle = nameStyleByKey(keyOfSlot("name_style"));
+  const title = titleFromEquipped({ title: keyOfSlot("title") ?? undefined });
   const veilArt = artOf("veil");
   const companionArt = artOf("companion");
   const hasSakuraKeyword =
@@ -620,9 +629,10 @@ function BundlePreview({
           {bySlot.size} de {contents.length} ativos
         </p>
       </div>
-      <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-black/40">
+      <div className={`relative rounded-2xl border border-white/10 bg-black/40 ${profileFrame ? "mx-3 mt-8" : ""}`}>
+        {profileFrame && <ProfileFrameArt frame={profileFrame} className="z-[1]" />}
         {/* Banner / capa */}
-        <div className="relative h-32 w-full overflow-hidden sm:h-36">
+        <div className="relative h-32 w-full overflow-hidden rounded-t-2xl sm:h-36">
           {effectArt ? (
             <img src={effectArt} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />
           ) : (
@@ -645,7 +655,7 @@ function BundlePreview({
         </div>
 
         {/* Card body — centered avatar + name stacked */}
-        <div className="relative flex flex-col items-center px-4 pb-5 pt-0 text-center">
+        <div className="relative z-[2] flex flex-col items-center px-4 pb-5 pt-0 text-center">
           <div className="relative -mt-12 h-[80px] w-[80px] shrink-0">
             {/* Aura glow (behind everything) */}
             {auraArt && (
@@ -699,11 +709,18 @@ function BundlePreview({
               />
             )}
           </div>
-          <p className="mt-10 text-sm font-bold text-white">{viewer.name}</p>
+          <p className={`mt-10 font-bold text-white ${nameStyle ? "text-[22px] leading-tight" : "text-sm"}`}>
+            <StyledName name={viewer.name} look={nameStyle} />
+          </p>
           <p className="text-[11px] text-white/60">
             <span className="text-white/80">{viewer.id}</span>
             <span className="text-white/40">.airi.com.br</span>
           </p>
+          {title && (
+            <div className="mt-1.5">
+              <CosmeticTitle theme={title} />
+            </div>
+          )}
           <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-violet-200/80">
             {bySlot.size} de {contents.length} slots equipados
           </p>

@@ -1,3 +1,4 @@
+import { ProfileName } from "@/components/profile/ProfileName";
 import { seasonFor, seasonLabel } from "@/lib/season-engine";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
@@ -209,7 +210,7 @@ function ProfilesLeaderboard() {
       return <div key={entry.profileId} className={`relative grid grid-cols-[24px_minmax(0,1fr)_auto] items-center gap-2 overflow-hidden border-b border-white/[0.06] py-2 pl-1.5${entry.isActive ? "bg-white/[0.035]" : ""}`}>
         <ProfilePlayerCardBg profileId={entry.profileId} />
         <span className={`relative text-[10px] font-bold tabular-nums ${index === 0 ? "text-[#d7b879]" : "text-white/30"}`}>{entry.rank ? index + 1 : "—"}</span>
-        <div className="relative flex min-w-0 items-center gap-2"><ProfileAvatar profileId={entry.profileId} initial={entry.name.charAt(0)} gradient={entry.gradient} size={24} fontScale={0.45} ring="rgba(255,255,255,0.1)" /><span className="truncate text-[10px] font-semibold text-white/80">{entry.name}{entry.isActive ? <span className="ml-1 text-[8px] text-[#d7b879]">VOCÊ</span> : null}</span></div>
+        <div className="relative flex min-w-0 items-center gap-2"><ProfileAvatar profileId={entry.profileId} initial={entry.name.charAt(0)} gradient={entry.gradient} size={24} fontScale={0.45} ring="rgba(255,255,255,0.1)" /><span className="truncate text-[10px] font-semibold text-white/80"><ProfileName profileId={entry.profileId} name={entry.name} compact />{entry.isActive ? <span className="ml-1 text-[8px] text-[#d7b879]">VOCÊ</span> : null}</span></div>
         {entry.rank ? <span className="relative flex items-center gap-1.5 pr-1.5 text-[9px] font-semibold" style={{ color: TIER_COLORS[tier].text }}><RankEmblem tier={tier} division={entry.rank.division} size={25} /><span className="whitespace-nowrap">{tierLabel(entry.rank)} · {entry.rank.lp} LP</span></span> : <span className="relative pr-1.5 text-[9px] text-white/25">Sem rank</span>}
       </div>;
     })}

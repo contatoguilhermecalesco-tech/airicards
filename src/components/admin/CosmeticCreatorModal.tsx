@@ -3,7 +3,7 @@
 // O app desenha o item pelo slot (ver lib/cosmetic-registry.ts).
 import { CaseSensitive, Frame } from "lucide-react";
 import { ProfileLookDemo } from "@/components/cosmetics/ProfileLookDemo";
-import { NAME_EFFECTS, NAME_FONTS } from "@/components/cosmetics/NameStyle";
+import { NAME_EFFECTS, NAME_FONTS, NAME_PRESETS, StyledName } from "@/components/cosmetics/NameStyle";
 import { DEFAULT_PROFILE_FRAME } from "@/components/cosmetics/ProfileFrame";
 import type { NameEffect, NameFont } from "@/lib/cosmetic-registry";
 import { COSMETIC_PRICES } from "@/lib/shop-pricing";
@@ -79,8 +79,8 @@ const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[
   { id: "charm", label: "Pingente", hint: "Chaveiro pendurado na carta", Icon: Gem },
   { id: "player_card", label: "Cartão", hint: "Cartão de jogador: perfil, ranking e duelo", Icon: IdCard },
   { id: "emote", label: "Emote", hint: "Reação da Airi enviada no duelo", Icon: Smile },
-  { id: "profile_frame", label: "Perfil", hint: "Moldura no topo do cartão do perfil", Icon: Frame },
-  { id: "name_style", label: "Nome", hint: "Letra, cores e brilho do nome", Icon: CaseSensitive },
+  { id: "profile_frame", label: "Moldura de perfil", hint: "Enfeite no topo do cartão do perfil", Icon: Frame },
+  { id: "name_style", label: "Estilo do nome", hint: "Letra, cores e brilho do nome", Icon: CaseSensitive },
 ];
 
 const AURA_KINDS: { id: AuraKind; label: string }[] = [
@@ -240,9 +240,24 @@ export function CosmeticCreatorModal({
 
   const [pfScale, setPfScale] = useState(c0.profileFrame?.scale ?? DEFAULT_PROFILE_FRAME.scale);
   const [pfLift, setPfLift] = useState(c0.profileFrame?.lift ?? DEFAULT_PROFILE_FRAME.lift);
-  const [nameFont, setNameFont] = useState<NameFont>(c0.nameStyle?.font ?? "fofa");
-  const [nameEffect, setNameEffect] = useState<NameEffect>(c0.nameStyle?.effect ?? "gradient");
+  const [nameFont, setNameFont] = useState<NameFont>(c0.nameStyle?.font ?? "gotica");
+  const [nameEffect, setNameEffect] = useState<NameEffect>(c0.nameStyle?.effect ?? "neon");
   const [nameTo, setNameTo] = useState(c0.nameStyle?.to ?? "#ffffff");
+  const [nameGlow, setNameGlow] = useState(c0.nameStyle?.glow ?? (c0.nameStyle ? 0 : 1));
+  const [nameMotion, setNameMotion] = useState(c0.nameStyle?.motion ?? false);
+  /** Só para a prévia: testar nomes curtos e longos. */
+  const [sampleName, setSampleName] = useState("");
+  const nameFx = NAME_EFFECTS.find((e) => e.id === nameEffect) ?? NAME_EFFECTS[0];
+  function applyNamePreset(p: (typeof NAME_PRESETS)[number]) {
+    setNameFont(p.style.font);
+    setNameEffect(p.style.effect);
+    setAccent(p.style.from);
+    setNameTo(p.style.to);
+    setNameGlow(p.style.glow ?? 0);
+    setNameMotion(p.style.motion ?? false);
+    // Aproveita o nome do estilo se você ainda não escreveu um.
+    if (!editing && (!name.trim() || NAME_PRESETS.some((x) => x.label === name))) setName(p.label);
+  }
 
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -379,7 +394,15 @@ export function CosmeticCreatorModal({
       case "profile_frame":
         return { ...base, profileFrame: { scale: pfScale, lift: pfLift } };
       case "name_style":
-        return { ...base, nameStyle: { font: nameFont, effect: nameEffect, from: accent, to: nameTo } };
+        return { ...base, nameStyle: {
+            font: nameFont,
+            effect: nameEffect,
+            from: accent,
+            to: nameTo,
+            glow: nameFx.glow ? nameGlow : 0,
+            motion: nameFx.motion ? nameMotion : false,
+          },
+        };
       case "sound":
         return { ...base, sound: { preset: soundPreset, volume: soundVolume, pitch: soundPitch } };
       case "charm":
@@ -582,7 +605,26 @@ export function CosmeticCreatorModal({
 
             {/* Passo 3 — Arte & calibração */}
             <section className="space-y-3">
-              <p className={LBL}>3 · Arte e ajustes</p>
+              <p className={LBL}>{slot === "name_style" ? "3 · Estilo" : "3 · Arte e ajustes"}</p>
+              {slot === "name_style" && (
+                <div>
+                  <p className="text-[12px] text-foreground/60">Comece por um estilo pronto e mude o que quiser.</p>
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    {NAME_PRESETS.map((p) => (
+                      <button
+                        key={p.label}
+                        type="button"
+                        onClick={() => applyNamePreset(p)}
+                        className="grid min-h-[52px] place-items-center rounded-xl border border-white/10 bg-[#17161b] px-2 text-center text-[17px] font-bold leading-tight text-white transition hover:border-white/30"
+                      >
+                        <span>
+                          <StyledName name={p.label} look={p.style} />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
               <div className="grid gap-4 sm:grid-cols-[1fr_1fr]">
                 <Preview
                   slot={slot}
@@ -590,6 +632,7 @@ export function CosmeticCreatorModal({
                   config={config}
                   name={name || "Cosmético"}
                   mode={mode}
+                  sampleName={sampleName}
                   hatEdit={
                     slot === "nameplate" && mode === "hat" && baseFit
                       ? {
@@ -635,7 +678,7 @@ export function CosmeticCreatorModal({
                   )}
 
                   <ColorField
-                    label={slot === "decoration" ? "Cor principal" : "Cor"}
+                    label={slot === "decoration" ? "Cor principal" : slot === "name_style" ? nameFx.labels[0] : "Cor"}
                     value={accent}
                     onChange={setAccent}
                   />
@@ -1030,15 +1073,33 @@ export function CosmeticCreatorModal({
 
                   {slot === "name_style" && (
                     <>
-                      <ColorField label="Segunda cor" value={nameTo} onChange={setNameTo} />
-                      <div>
-                        <span className={LBL}>Letra</span>
-                        <ChipRow options={NAME_FONTS} value={nameFont} onChange={setNameFont} />
-                      </div>
+                      {nameFx.labels[1] && <ColorField label={nameFx.labels[1]} value={nameTo} onChange={setNameTo} />}
                       <div>
                         <span className={LBL}>Efeito</span>
                         <ChipRow options={NAME_EFFECTS} value={nameEffect} onChange={setNameEffect} />
                       </div>
+                      <div>
+                        <span className={LBL}>Letra</span>
+                        <ChipRow
+                          options={NAME_FONTS}
+                          value={nameFont}
+                          onChange={setNameFont}
+                          render={(f) => <StyledName name={f.label} look={{ font: f.id, effect: "solid", from: "currentColor", to: "currentColor" }} />}
+                        />
+                      </div>
+                      {nameFx.glow && (
+                        <Slider label="Brilho" value={nameGlow} min={0} max={2} step={0.1} onChange={setNameGlow} format={(v) => (v === 0 ? "sem" : `${Math.round(v * 100)}%`)} />
+                      )}
+                      {nameFx.motion && (
+                        <label className="flex min-h-10 cursor-pointer items-center justify-between gap-3">
+                          <span className={LBL}>Animado</span>
+                          <input type="checkbox" checked={nameMotion} onChange={(e) => setNameMotion(e.target.checked)} className="h-5 w-5 accent-[var(--primary)]" />
+                        </label>
+                      )}
+                      <label className="block">
+                        <span className={LBL}>Testar com outro nome</span>
+                        <input value={sampleName} maxLength={24} onChange={(e) => setSampleName(e.target.value)} placeholder="Só muda a prévia" className={INPUT} />
+                      </label>
                     </>
                   )}
 
@@ -1087,7 +1148,17 @@ export function CosmeticCreatorModal({
   );
 }
 
-function ChipRow<T extends string>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+function ChipRow<T extends string>({
+  options,
+  value,
+  onChange,
+  render,
+}: {
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (v: T) => void;
+  render?: (o: { id: T; label: string }) => React.ReactNode;
+}) {
   return (
     <div className="mt-1 flex flex-wrap gap-1.5">
       {options.map((o) => (
@@ -1100,7 +1171,7 @@ function ChipRow<T extends string>({ options, value, onChange }: { options: { id
             value === o.id ? "border-primary/60 bg-primary/15 text-foreground" : "border-white/10 bg-black/30 text-foreground/70 hover:text-foreground"
           }`}
         >
-          {o.label}
+          {render ? render(o) : o.label}
         </button>
       ))}
     </div>
@@ -1153,7 +1224,10 @@ export function Preview({
   name,
   mode,
   hatEdit,
+  sampleName,
 }: {
+  /** Estilo do nome: nome de teste da prévia. */
+  sampleName?: string;
   slot: DynamicSlot;
   art: string | null;
   config: DynamicCosmeticConfig;
@@ -1307,6 +1381,7 @@ export function Preview({
               : null
           }
           nameStyle={n ?? null}
+          sampleName={sampleName}
         />
       </div>
     );

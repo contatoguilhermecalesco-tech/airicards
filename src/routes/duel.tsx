@@ -1,3 +1,4 @@
+import { ProfileName } from "@/components/profile/ProfileName";
 import { FeatureGate } from "@/components/FeatureGate";
 import { usePassDuelCredit } from "@/components/battlepass/usePassDuelCredit";
 import { createFileRoute, Link } from "@tanstack/react-router";
@@ -648,7 +649,9 @@ function SpectatorCard({ duel }: { duel: Duel }) {
         {[a, b].map((p, i) => (
           <div key={p.id} className={`flex flex-1 flex-col items-center gap-1.5 ${i === 1 ? "order-3" : ""}`}>
             <ProfileAvatar profileId={p.id} initial={p.initial} gradient={p.gradient} size={44} />
-            <p className="text-[13px] font-semibold">{p.name}</p>
+            <p className="text-[13px] font-semibold">
+              <ProfileName profileId={p.id} name={p.name} />
+            </p>
             <p className="text-[12px] tabular-nums text-muted-foreground">
               {done ? pts(p.id) : duel.finishedBy.includes(p.id) ? "já jogou 🔒" : "ainda não jogou"}
             </p>

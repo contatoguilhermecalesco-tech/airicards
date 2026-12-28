@@ -265,7 +265,7 @@ const SLOT_META: Record<
   },
   name_style: {
     label: "Estilo do nome",
-    hint: "Letra, cores e brilho do seu nome no perfil e na lista de amigos.",
+    hint: "Letra, cores e brilho do seu nome no perfil, na lista de amigos, no ranking e no duelo.",
     icon: CaseSensitive,
   },
 };

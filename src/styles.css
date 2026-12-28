@@ -1097,6 +1097,36 @@
   100% { transform: scale(1.04) rotate(-4deg); opacity: 0; }
 }
 
+/* Estilo do nome */
+.name-clip {
+  display: inline-block;
+  max-width: 100%;
+  /* Folga para as pontas das letras não serem cortadas pelo recorte. */
+  padding: 0.12em 0.1em;
+  margin: -0.12em -0.1em;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@keyframes name-flow {
+  from { background-position: 0% 0; }
+  to { background-position: -200% 0; }
+}
+@keyframes name-neon-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.72; }
+}
+@keyframes name-glitch {
+  0%, 86%, 100% { text-shadow: -0.06em 0 0 var(--na), 0.06em 0 0 var(--nb); }
+  88% { text-shadow: 0.1em 0.03em 0 var(--na), -0.1em -0.03em 0 var(--nb); }
+  92% { text-shadow: -0.12em -0.02em 0 var(--na), 0.09em 0.03em 0 var(--nb); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .name-flow { animation: name-flow 5s linear infinite; }
+  .name-neon-pulse { animation: name-neon-pulse 2.6s ease-in-out infinite; }
+  .name-glitch { animation: name-glitch 3.2s steps(1) infinite; }
+}
+
 @keyframes titleShift {
   0% { background-position: 0% 50%; }
   100% { background-position: 220% 50%; }

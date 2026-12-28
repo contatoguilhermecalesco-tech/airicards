@@ -131,7 +131,7 @@ const SLOT_WHERE: Record<string, string> = {
   player_card: "Vitrine no seu perfil e faixa atrás do seu nome no ranking e no duelo.",
   emote: "Mande para o adversário durante o duelo. Aparece na hora na tela dele.",
   profile_frame: "Enfeite no topo do cartão do seu perfil.",
-  name_style: "Muda a letra, as cores e o brilho do seu nome no perfil e na lista de amigos.",
+  name_style: "Muda a letra, as cores e o brilho do seu nome no perfil, na lista de amigos, no ranking e no duelo.",
 };
 
 export function ItemPreviewModal({

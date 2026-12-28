@@ -41,8 +41,30 @@ export const DYNAMIC_SLOTS = [
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 
 export type OverlayKind = "snow" | "petals" | "paper" | "embers" | "fog" | "bounce";
-export type NameFont = "app" | "fofa" | "gotica" | "pixel" | "manuscrita";
-export type NameEffect = "gradient" | "neon" | "outline";
+export type NameFont =
+  | "app"
+  | "fofa"
+  | "bombom"
+  | "gotica"
+  | "medieval"
+  | "corsaria"
+  | "pixel"
+  | "futurista"
+  | "quadrinhos"
+  | "terror"
+  | "manuscrita"
+  | "caligrafia";
+export type NameEffect = "solid" | "gradient" | "shine" | "neon" | "outline" | "relief" | "glitch";
+export type NameStyleConfig = {
+  font: NameFont;
+  effect: NameEffect;
+  from: string;
+  to: string;
+  /** Força do brilho (0–2). */
+  glow?: number;
+  /** Efeito animado. */
+  motion?: boolean;
+};
 export type AuraSpeed = "slow" | "normal" | "fast";
 
 export type DynamicCosmeticConfig = {
@@ -100,8 +122,8 @@ export type DynamicCosmeticConfig = {
   playerCard?: { focusX?: number; focusY?: number; tallX?: number; tallY?: number };
   /** Moldura do perfil: largura em relação ao cartão e quanto sobe (% da largura). */
   profileFrame?: { scale?: number; lift?: number };
-  /** Estilo do nome: letra, efeito e as duas cores. */
-  nameStyle?: { font: NameFont; effect: NameEffect; from: string; to: string };
+  /** Estilo do nome: letra, efeito, cores, brilho e movimento. */
+  nameStyle?: NameStyleConfig;
 };
 
 export type DynamicCosmetic = {

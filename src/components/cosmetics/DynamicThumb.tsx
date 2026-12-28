@@ -41,8 +41,8 @@ export function DynamicThumb({ walletKey }: { walletKey: string | null | undefin
   const nameStyle = nameStyleByKey(walletKey);
   if (nameStyle)
     return (
-      <span aria-hidden className="absolute inset-0 grid place-items-center text-[22px] font-bold leading-none">
-        <span>
+      <span aria-hidden className="absolute inset-0 grid place-items-center font-bold leading-none text-white [container-type:inline-size]">
+        <span style={{ fontSize: "min(32cqw, 34px)" }}>
           <StyledName name="Airi" look={nameStyle} />
         </span>
       </span>
