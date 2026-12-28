@@ -107,6 +107,8 @@ export type DynamicCosmetic = {
   description: string;
   artUrl: string | null;
   config: DynamicCosmeticConfig;
+  /** Raridade escolhida no Admin (common, rare, epic, legendary, mythic). */
+  rarity?: string;
   /** Croma: id do item original (variação de cor). */
   chromaOf?: string;
   chromaName?: string;
@@ -152,6 +154,7 @@ export function toDynamicCosmetic(row: {
     description: row.description ?? "",
     artUrl: art,
     config,
+    ...(typeof p.rarity === "string" ? { rarity: p.rarity } : {}),
     ...chromaInfo(p),
   };
 }

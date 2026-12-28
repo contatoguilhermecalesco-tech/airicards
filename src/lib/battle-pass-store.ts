@@ -145,6 +145,11 @@ function ensureWeekly(s: PassState, profileId: string, now: Date): PassState {
   return weekly === s.weekly ? s : { ...s, weekly };
 }
 
+/** Missões até a semana atual, só para mostrar (não grava; elas são salvas no primeiro XP). */
+export function weeklyView(s: PassState, profileId: string, now: Date): WeeklyMission[] {
+  return passPhase(now) === "active" ? ensureWeekly(s, profileId, now).weekly : s.weekly;
+}
+
 function canWrite(): boolean {
   if (!isStoreHydrated() || !passConfigReady() || !getCurrentProfile() || currentPassPhase() !== "active") return false;
   return archivePreviousSeason();
@@ -338,8 +343,11 @@ export async function claimLevel(level: number, track: Track): Promise<string[] 
 
 let claimingAll = false;
 
+/** O que saiu de cada nível no "Resgatar tudo" (level 0 = níveis bônus). */
+export type ClaimedLevel = { level: number; track: Track; got: string[] };
+
 /** Resgata tudo o que estiver liberado (as duas trilhas e os níveis bônus). */
-export async function claimAll(): Promise<string[]> {
+export async function claimAll(): Promise<ClaimedLevel[]> {
   if (claimingAll) return []; // segundo toque enquanto o primeiro ainda entrega
   claimingAll = true;
   try {
@@ -349,17 +357,20 @@ export async function claimAll(): Promise<string[]> {
   }
 }
 
-async function claimEverything(): Promise<string[]> {
-  const got: string[] = [];
+async function claimEverything(): Promise<ClaimedLevel[]> {
+  const out: ClaimedLevel[] = [];
   const s = getPass();
   const level = levelFromXp(s.xp).level;
   for (let l = 1; l <= level; l++) {
     for (const t of ["free", "premium"] as Track[]) {
-      if (canClaim(getPass(), l, t)) got.push(...((await claimLevel(l, t)) ?? []));
+      if (!canClaim(getPass(), l, t)) continue;
+      const got = await claimLevel(l, t);
+      if (got?.length) out.push({ level: l, track: t, got });
     }
   }
-  got.push(...(await claimBonus()));
-  return got;
+  const bonus = await claimBonus();
+  if (bonus.length) out.push({ level: 0, track: "free", got: bonus });
+  return out;
 }
 
 export function bonusAvailable(s: PassState): number {

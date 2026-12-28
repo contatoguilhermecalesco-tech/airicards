@@ -64,9 +64,11 @@ import {
   claimBonus,
   claimLevel,
   isClaimed,
+  type ClaimedLevel,
   passNow,
   pendingClaims,
   usePass,
+  weeklyView,
 } from "@/lib/battle-pass-store";
 import { useWallet } from "@/lib/wallet-store";
 import { getDynamicCosmetic, useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
@@ -74,6 +76,8 @@ import { useCurrentProfile } from "@/lib/profile";
 import { usePassDuelCredit } from "@/components/battlepass/usePassDuelCredit";
 import { usePassConfigVersion } from "@/lib/battle-pass-config";
 import { PassItemPreview } from "@/components/battlepass/PassItemPreview";
+import { ClaimReveal, type RevealItem } from "@/components/battlepass/ClaimReveal";
+import { RARITY_META, type Rarity } from "@/components/shop/shop-visuals";
 
 export const Route = createFileRoute("/passe")({
   component: PassPage,
@@ -132,6 +136,33 @@ function cellState(s: ReturnType<typeof usePass>, level: number, track: Track, r
   if (isClaimed(s, level, track)) return "claimed";
   if (track === "premium" && !s.premium) return reached ? "premium_locked" : "locked";
   return canClaim(s, level, track) ? "ready" : "locked";
+}
+
+/** Monta os cartões da tela de resgate a partir do que foi entregue. */
+function revealItems(claimed: ClaimedLevel[]): RevealItem[] {
+  return claimed.flatMap(({ level, track, got }) => {
+    if (level === 0) {
+      // O bônus não tem arte própria: usa a gema de Arlys que já está na trilha.
+      const gem = PASS_REWARDS.find((lv) => lv.free[0]?.type === "arlys" && PASS_ART.rewards[artKey(lv.level, "free")]?.icon);
+      const gemArt = gem && PASS_ART.rewards[artKey(gem.level, "free")]?.icon;
+      return got.map((name, i) => ({ id: `bonus:${i}`, name, kind: "Arlys", eyebrow: "Níveis bônus", icon: <RewardIcon reward={{ type: "arlys", amount: 0 }} accent={GOLD} bare plain fill art={gemArt} /> }));
+    }
+    const art = PASS_ART.rewards[artKey(level, track)];
+    return rewardsFor(level, track).map((r, i) => {
+      const walletKey = r.type === "cosmetic" ? walletKeyOfReward(r) : undefined;
+      const rarity = walletKey ? getDynamicCosmetic(walletKey)?.rarity : undefined;
+      return {
+        id: `${level}:${track}:${i}`,
+        name: got[i] ?? rewardLabel(r),
+        kind: kindLabel(r),
+        eyebrow: `Nível ${level} | ${track === "premium" ? "Premium" : "Grátis"}`,
+        icon: <RewardIcon reward={r} accent={track === "premium" ? GOLD : SKY} bare plain fill art={i === 0 ? art?.icon : undefined} />,
+        splash: art?.splash,
+        walletKey,
+        rarity: walletKey ? (rarity && rarity in RARITY_META ? (rarity as Rarity) : "epic") : undefined,
+      };
+    });
+  });
 }
 
 function PassPage() {
@@ -226,15 +257,21 @@ function PassPage() {
   }
   useEffect(() => () => window.clearTimeout(burstTimer.current), []);
 
+  // Tela de resgate (o brilho na trilha toca quando ela fecha).
+  const [reveal, setReveal] = useState<ClaimedLevel[] | null>(null);
+  function closeReveal() {
+    if (reveal) flash(reveal.map((c) => `${c.level}:${c.track}`));
+    setReveal(null);
+  }
+
   async function onClaim(level: number, track: Track) {
     if (busy) return;
     setBusy(true);
     try {
       const got = await claimLevel(level, track);
-      if (got?.length) {
-        flash([`${level}:${track}`]);
-        toast.success(`Nível ${level}: ${got.join(" · ")}`);
-      }
+      if (got?.length) setReveal([{ level, track, got }]);
+    } catch {
+      toast.error("Não deu para resgatar agora. Confira a internet e tente de novo.");
     } finally {
       setBusy(false);
     }
@@ -243,13 +280,22 @@ function PassPage() {
   async function onClaimAll() {
     if (busy) return;
     setBusy(true);
-    const ready = PASS_REWARDS.flatMap((lv) =>
-      (["free", "premium"] as Track[]).filter((t) => canClaim(s, lv.level, t)).map((t) => `${lv.level}:${t}`),
-    );
     try {
-      const got = await claimAll();
-      if (got.length) flash(ready);
-      if (got.length) toast.success(`Resgatado: ${got.length} prêmio(s)`, { description: got.slice(0, 6).join(" · ") });
+      const claimed = await claimAll();
+      if (claimed.length) setReveal(claimed);
+    } catch {
+      toast.error("Não deu para resgatar tudo agora. Confira a internet e tente de novo.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function onClaimBonus() {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const got = await claimBonus();
+      if (got.length) setReveal([{ level: 0, track: "free", got }]);
     } finally {
       setBusy(false);
     }
@@ -271,7 +317,7 @@ function PassPage() {
   if (!me) return null;
   const pct = Math.min(100, Math.round((info.into / Math.max(1, info.need)) * 100));
   const week = passWeek(now);
-  const weekly = s.weekly.filter((m) => !m.done || m.week === week);
+  const weekly = weeklyView(s, me.id, now).filter((m) => !m.done || m.week === week);
 
   const selRewards = rewardsFor(sel.level, sel.track);
   const main = selRewards[0];
@@ -448,8 +494,8 @@ function PassPage() {
               {/* Nomes das fileiras: ficam presos à esquerda enquanto a trilha corre */}
               <div
                 aria-hidden
-                className="sticky left-0 z-10 flex w-[58px] shrink-0 flex-col sm:w-[104px] lg:w-[120px]"
-                style={{ background: "linear-gradient(90deg, #0a090d 0%, rgba(10,9,13,.92) 70%, rgba(10,9,13,0) 100%)" }}
+                className="sticky left-0 z-10 flex w-[58px] shrink-0 flex-col sm:w-[140px] lg:w-[160px]"
+                style={{ background: "linear-gradient(90deg, #0a090d 0%, rgba(10,9,13,.96) 86%, rgba(10,9,13,0) 100%)" }}
               >
                 <RowLabel track="premium" />
                 <div className={ROW_MID} />
@@ -498,7 +544,7 @@ function PassPage() {
                   type="button"
                   aria-label={k === "prev" ? "Ver níveis anteriores" : "Ver próximos níveis"}
                   onClick={() => scrollTrack(k === "prev" ? -1 : 1)}
-                  className={`absolute top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border backdrop-blur-sm transition ${k === "prev" ? "left-2 sm:left-[110px] lg:left-[126px]" : "right-2"} ${hidden ? "pointer-events-none opacity-0" : "opacity-100 hover:scale-110"}`}
+                  className={`absolute top-1/2 z-20 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full border backdrop-blur-sm transition ${k === "prev" ? "left-12 sm:left-[134px] lg:left-[154px]" : "right-2"} ${hidden ? "pointer-events-none opacity-0" : "opacity-100 hover:scale-110"}`}
                   style={{ color: GOLD, borderColor: GOLD_DIM, background: "rgba(10,9,13,.7)", marginTop: 4 }}
                 >
                   {k === "prev" ? <ChevronLeft className="h-5 w-5" /> : <ChevronRight className="h-5 w-5" />}
@@ -567,7 +613,7 @@ function PassPage() {
                   {phase === "active" && expectedLevel(now) > 0 ? ` · ritmo: nível ${expectedLevel(now)}` : ""}
                 </span>
                 {bonusAvailable(s) > 0 && (
-                  <button type="button" onClick={() => void claimBonus()} className="inline-flex items-center gap-1 font-semibold" style={{ color: GOLD }}>
+                  <button type="button" onClick={() => void onClaimBonus()} disabled={busy} className="inline-flex items-center gap-1 font-semibold" style={{ color: GOLD }}>
                     <Gem className="h-3 w-3" /> Níveis bônus: +{bonusAvailable(s) * BONUS_ARLYS} ✦
                   </button>
                 )}
@@ -584,10 +630,10 @@ function PassPage() {
                   type="button"
                   onClick={() => (claimSelected ? void onClaim(sel.level, sel.track) : void onClaimAll())}
                   disabled={busy}
-                  className="pass-fade-up relative inline-flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden rounded-full px-5 text-[12px] font-bold uppercase text-[#1d1830] transition hover:brightness-110 active:scale-95 disabled:opacity-60 sm:flex-none"
-                  style={{ background: "#f3f0fb", letterSpacing: "0.12em", fontFamily: SERIF, boxShadow: "0 0 22px rgba(236,232,250,.35)" }}
+                  className="pass-fade-up relative inline-flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-[11px] font-bold uppercase text-[#1d1830] tracking-[0.04em] sm:px-5 sm:text-[12px] sm:tracking-[0.12em] transition hover:brightness-110 active:scale-95 disabled:opacity-60 sm:flex-none"
+                  style={{ background: "#f3f0fb", fontFamily: SERIF, boxShadow: "0 0 22px rgba(236,232,250,.35)" }}
                 >
-                  <Gift className="h-4 w-4" /> {primaryLabel}
+                  <Gift className="hidden h-4 w-4 shrink-0 min-[380px]:block" /> {primaryLabel}
                 </button>
               )}
               {!s.premium ? (
@@ -662,6 +708,8 @@ function PassPage() {
           trackLabel={sel.track === "premium" ? "Premium" : "Grátis"}
         />
       )}
+
+      {reveal && <ClaimReveal items={revealItems(reveal)} onClose={closeReveal} />}
 
       {xpHelpOpen && <XpHelp onClose={() => setXpHelpOpen(false)} />}
 
