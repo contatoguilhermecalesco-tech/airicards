@@ -50,6 +50,8 @@ const SLOT_LABEL: Record<string, string> = {
   table: "Mesa",
   enemy_seal: "Selo",
   streak_flame: "Chama",
+  profile_frame: "Moldura do perfil",
+  name_style: "Estilo do nome",
 };
 
 const NOTE_IDEAS = [

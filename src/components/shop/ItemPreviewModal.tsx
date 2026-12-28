@@ -1,3 +1,6 @@
+import { ProfileLookDemo } from "@/components/cosmetics/ProfileLookDemo";
+import { nameStyleByKey } from "@/components/cosmetics/NameStyle";
+import { profileFrameByKey } from "@/components/cosmetics/ProfileFrame";
 import { playSuccessSound } from "@/lib/notification-sound";
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 // Prévia unificada da loja — mostra o cosmético no contexto real onde ele
@@ -66,7 +69,7 @@ import {
   VICTORY_SPLASH_THEMES,
 } from "@/lib/eclipse-cosmetics";
 
-const PASS_SERIF = '"Cinzel", "Cormorant Garamond", Georgia, serif';
+const PASS_FONT = "var(--font-sans)";
 
 type Ctx = {
   id: string;
@@ -105,6 +108,8 @@ const SLOT_LABEL: Record<string, string> = {
   charm: "Pingente de carta",
   player_card: "Cartão de jogador",
   emote: "Emote da Airi",
+  profile_frame: "Moldura do perfil",
+  name_style: "Estilo do nome",
 };
 
 const SLOT_WHERE: Record<string, string> = {
@@ -125,6 +130,8 @@ const SLOT_WHERE: Record<string, string> = {
   charm: "Pendurado na carta: balança ao virar, acertar e errar. Toque para empurrar.",
   player_card: "Vitrine no seu perfil e faixa atrás do seu nome no ranking e no duelo.",
   emote: "Mande para o adversário durante o duelo. Aparece na hora na tela dele.",
+  profile_frame: "Enfeite no topo do cartão do seu perfil.",
+  name_style: "Muda a letra, as cores e o brilho do seu nome no perfil e na lista de amigos.",
 };
 
 export function ItemPreviewModal({
@@ -410,6 +417,16 @@ export function ItemPreviewModal({
       });
     }
 
+    if (slot === "profile_frame" || slot === "name_style") {
+      list.push({
+        id: "perfil",
+        label: "Perfil",
+        hint: SLOT_WHERE[slot],
+        Icon: UserRound,
+        node: <ProfileLookDemo frame={profileFrameByKey(walletKey)} nameStyle={nameStyleByKey(walletKey)} />,
+      });
+    }
+
     if (list.length === 0) {
       list.push({
         id: "generico",
@@ -474,12 +491,12 @@ export function ItemPreviewModal({
         {/* Header */}
         {pass ? (
           <div className="px-5 pb-2 pt-5 sm:px-7 sm:pt-6">
-            <p className="text-[11.5px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.1em", fontFamily: PASS_SERIF }}>
+            <p className="text-[11.5px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.1em", fontFamily: PASS_FONT }}>
               {eyebrow ?? footerNote}
             </p>
             <h3
               className="mt-1.5 pr-10 text-[24px] font-semibold uppercase leading-tight text-[#f3f0fb] sm:text-[28px]"
-              style={{ fontFamily: PASS_SERIF, letterSpacing: "0.03em" }}
+              style={{ fontFamily: PASS_FONT, letterSpacing: "0.03em" }}
             >
               {active.name}
             </h3>
@@ -610,7 +627,7 @@ export function ItemPreviewModal({
                   key={c.id}
                   onClick={() => setCtxIndex(i)}
                   className={`relative inline-flex shrink-0 items-center gap-1.5 py-2.5 text-[11.5px] font-semibold uppercase transition ${active2 ? "text-[#f3f0fb]" : "text-white/45 hover:text-white/75"}`}
-                  style={{ letterSpacing: "0.14em", fontFamily: PASS_SERIF }}
+                  style={{ letterSpacing: "0.14em", fontFamily: PASS_FONT }}
                 >
                   <c.Icon className="h-3.5 w-3.5" strokeWidth={2} />
                   {c.label}
@@ -727,7 +744,7 @@ export function ItemPreviewModal({
           className={`flex shrink-0 items-center justify-between gap-3 border-t px-5 py-3.5 pb-[max(0.875rem,env(safe-area-inset-bottom))] ${pass ? "border-white/10 bg-[#0a090d]/80 sm:px-7" : "border-white/[0.07] bg-black/35"}`}
         >
           {pass ? (
-            <span className="hidden min-w-0 text-[11.5px] uppercase leading-tight text-white/50 sm:inline" style={{ letterSpacing: "0.1em", fontFamily: PASS_SERIF }}>
+            <span className="hidden min-w-0 text-[11.5px] uppercase leading-tight text-white/50 sm:inline" style={{ letterSpacing: "0.1em", fontFamily: PASS_FONT }}>
               {footerNote}
             </span>
           ) : footerNote ? (
@@ -769,7 +786,7 @@ export function ItemPreviewModal({
                       : "bg-primary text-primary-foreground hover:opacity-95"
                   }`
             }
-            style={pass ? { letterSpacing: "0.12em", fontFamily: PASS_SERIF } : undefined}
+            style={pass ? { letterSpacing: "0.12em", fontFamily: PASS_FONT } : undefined}
           >
             {busy ? (
               <>

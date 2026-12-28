@@ -77,6 +77,8 @@ export const SLOT_LABELS: Record<string, string> = {
   charm: "Pingente",
   sound: "Som",
   emote: "Emote da Airi",
+  profile_frame: "Moldura do perfil",
+  name_style: "Estilo do nome",
 };
 
 export function isBundleTier(v: unknown): v is BundleTier {

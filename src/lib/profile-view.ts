@@ -28,6 +28,7 @@ function normalizeWallet(row: {
     powerups?: Record<string, number>;
     activePowerup?: string | null;
     bio?: string;
+    status?: string;
     avatarUrl?: string;
   } | null;
 }, id: string): WalletState {
@@ -42,6 +43,7 @@ function normalizeWallet(row: {
     activePowerup: typeof inv.activePowerup === "string" ? inv.activePowerup : null,
     boosts: {},
     bio: typeof inv.bio === "string" ? inv.bio : "",
+    status: typeof inv.status === "string" ? inv.status : "",
     avatarUrl: typeof inv.avatarUrl === "string" ? inv.avatarUrl : "",
     wishlist: [],
     packs: [],
@@ -67,6 +69,7 @@ export async function fetchProfileSnapshot(profileId: string): Promise<ProfileSn
       emoteSpots?: unknown;
       powerups?: Record<string, number>;
       bio?: string;
+      status?: string;
       avatarUrl?: string;
     } | null;
     rank?: RankState | null;

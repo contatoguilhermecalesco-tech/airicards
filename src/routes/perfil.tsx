@@ -25,24 +25,27 @@ import {
   Target,
   Trash2,
   Trophy,
-  UserRound,
   Zap,
   Layers,
   Radio,
   Gem,
-  TrendingUp,
   IdCard,
   Smile,
+  Frame,
+  CaseSensitive,
 } from "lucide-react";
 import { Pencil as PencilIcon, ImagePlus } from "lucide-react";
-import { PROFILE_ACCENT, ProfileBadgeStrip, ProfileRows, type BadgeEntry } from "@/components/profile/ProfileBits";
+import { PROFILE_ACCENT, type BadgeEntry } from "@/components/profile/ProfileBits";
+import { CardSection, DiscordAvatar, ProfileCard, StudySections } from "@/components/profile/ProfileCard";
+import { ProfileTabs, ProfileWall, WishlistTab } from "@/components/profile/ProfileWall";
+import { StyledName, nameStyleByKey, type NameStyleDef } from "@/components/cosmetics/NameStyle";
+import { ProfileFrameArt, profileFrameByKey, type ProfileFrameDef } from "@/components/cosmetics/ProfileFrame";
 import { useProfileSnapshot } from "@/lib/profile-view";
 import { useShowcaseStats } from "@/lib/app-settings";
 import { ActivityJournal } from "@/components/profile/ActivityJournal";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
 
-import { StatChip, ArlysIcon } from "@/components/StatChip";
 import { useCurrentProfile } from "@/lib/profile";
 import { PROFILES } from "@/lib/profile";
 import {
@@ -52,6 +55,7 @@ import {
   unequipSlot,
   slotOf,
   setBio,
+  setStatus,
   setAvatarUrl,
   type CosmeticSlot,
 } from "@/lib/wallet-store";
@@ -60,26 +64,18 @@ import { useRank, TIER_LABEL, DIVISION_ROMAN, TIER_COLORS } from "@/lib/rank-sto
 import { RankEmblem } from "@/components/RankBadge";
 import { useStreak } from "@/lib/flashcards-store";
 import { compressAvatarFile } from "@/lib/image-compress";
-import { companionFromEquipped } from "@/lib/companion-assets";
-import { CompanionRender } from "@/components/CompanionRender";
 
 import { SakuraPetals } from "@/components/SakuraPetals";
 import { ChristmasSnow } from "@/components/ChristmasSnow";
 import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { getEquippedArt } from "@/lib/shop-asset-overrides";
 import { auraKeyFromEquipped, auraProfileByKey, type AuraProfile } from "@/lib/aura";
-import { AuraRing } from "@/components/AuraRing";
 import { AvatarCrown, NameplateTopCrown, getCrownArt, getCrownAccent } from "@/components/profile/AvatarCrown";
-import { tableSkinByKey } from "@/lib/table-skins";
 import { titleFromEquipped } from "@/lib/eclipse-cosmetics";
 import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
-import { TableSkinPreviewButton } from "@/components/review/TableSkinPreviewModal";
 import { CosmeticWardrobe, type SlotGroup } from "@/components/profile/CosmeticWardrobe";
-import { Button } from "@/components/ui/button";
-import { ProfileActivityFeed } from "@/components/ProfileActivityFeed";
 import { FriendsList } from "@/components/profile/FriendsList";
-import { EmoteBubble } from "@/components/profile/EmoteBubble";
 import { emoteForSpot } from "@/lib/emote-spots";
 import { PerformancePage } from "@/routes/study.desempenho";
 
@@ -262,6 +258,16 @@ const SLOT_META: Record<
     hint: "Reações da Airi. Equipe um diferente no perfil, na lista de amigos e no duelo.",
     icon: Smile,
   },
+  profile_frame: {
+    label: "Moldura do perfil",
+    hint: "Enfeite no topo do cartão do seu perfil.",
+    icon: Frame,
+  },
+  name_style: {
+    label: "Estilo do nome",
+    hint: "Letra, cores e brilho do seu nome no perfil e na lista de amigos.",
+    icon: CaseSensitive,
+  },
 };
 
 const SLOT_ORDER: CosmeticSlot[] = [
@@ -282,6 +288,8 @@ const SLOT_ORDER: CosmeticSlot[] = [
   "charm",
   "player_card",
   "emote",
+  "profile_frame",
+  "name_style",
 ];
 
 /** Slots agrupados por onde o cosmético aparece. */
@@ -290,7 +298,7 @@ const SLOT_GROUPS: SlotGroup[] = [
     id: "perfil",
     label: "Perfil",
     where: "Aparece no seu perfil, no ranking, na lista de amigos e nos duelos.",
-    slots: ["nameplate", "decoration", "effect", "overlay", "veil", "title", "player_card", "companion", "emote", "badge"],
+    slots: ["profile_frame", "name_style", "nameplate", "decoration", "effect", "overlay", "veil", "title", "player_card", "companion", "emote", "badge"],
     previewable: true,
   },
   {
@@ -310,88 +318,6 @@ const SLOT_GROUPS: SlotGroup[] = [
 /** Slots aposentados: não voltam mais em bundles. Só aparecem se você ainda tiver item neles. */
 const RETIRED_SLOTS = new Set<CosmeticSlot>(["streak_flame", "badge"]);
 
-
-// ---------- avatar with optional decoration ring ----------
-function DiscordAvatar({
-  size,
-  ring,
-  showDecoration,
-  initial = "G",
-  avatarUrl,
-  aura,
-}: {
-  size: number;
-  ring: string;
-  showDecoration: boolean;
-  initial?: string;
-  avatarUrl?: string;
-  /** Aura equipada: desenhada pelo AuraRing (movimento, espessura, brilho e arte). */
-  aura?: AuraProfile | null;
-}) {
-  const inner = size - (showDecoration ? 10 : 0);
-  const body = (
-    <div className="relative grid place-items-center" style={{ width: size, height: size }}>
-      {showDecoration && !aura && (
-        <>
-          <span
-            className="cosmetic-ring-spin absolute inset-0 rounded-full"
-            style={{
-              background: `conic-gradient(from 0deg, ${ring}, transparent 35%, ${ring} 65%, transparent 100%)`,
-              filter: "blur(0.5px)",
-            }}
-          />
-          <span
-            className="cosmetic-glow-pulse absolute -inset-1 rounded-full"
-            style={{
-              background: `radial-gradient(circle, ${ring}55, transparent 65%)`,
-              filter: "blur(6px)",
-            }}
-          />
-          <span className="absolute inset-[3px] rounded-full" style={{ background: "#1e1f22" }} />
-        </>
-      )}
-      <div
-        className="relative grid place-items-center overflow-hidden rounded-full text-white font-semibold"
-        style={{
-          width: inner,
-          height: inner,
-          background: avatarUrl ? "#000" : "linear-gradient(135deg,#5865f2 0%,#7c3aed 100%)",
-          fontSize: inner * 0.42,
-          boxShadow: showDecoration ? `0 0 12px ${ring}55` : "none",
-        }}
-      >
-        {avatarUrl ? (
-          <img
-            src={avatarUrl}
-            alt=""
-            className="h-full w-full object-cover"
-            draggable={false}
-          />
-        ) : (
-          initial
-        )}
-      </div>
-      <span
-        className="absolute rounded-full border-2"
-        style={{
-          width: inner * 0.28,
-          height: inner * 0.28,
-          right: showDecoration ? 4 : 0,
-          bottom: showDecoration ? 4 : 0,
-          background: "#23a55a",
-          borderColor: "#1e1f22",
-        }}
-      />
-    </div>
-  );
-  return showDecoration && aura ? (
-    <AuraRing size={size} profile={aura}>
-      {body}
-    </AuraRing>
-  ) : (
-    body
-  );
-}
 
 /** Mini perfil do provador no celular (no computador o cartão do perfil fica ao lado). */
 function MiniProfilePreview({
@@ -413,8 +339,12 @@ function MiniProfilePreview({
   title,
   playerCard,
   onViewCard,
+  frame,
+  nameStyle,
 }: {
   onViewCard?: () => void;
+  frame: ProfileFrameDef | null;
+  nameStyle: NameStyleDef | null;
   name: string;
   initial: string;
   avatarUrl?: string;
@@ -434,9 +364,10 @@ function MiniProfilePreview({
   playerCard: ReturnType<typeof playerCardByKey> | null;
 }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border bg-profile-base">
+    <div className={`relative rounded-xl border border-border bg-profile-base ${frame ? "mx-3 mt-6" : ""}`}>
+      {frame && <ProfileFrameArt frame={frame} className="z-[1]" />}
       <div
-        className="relative h-[86px] overflow-hidden"
+        className="relative h-[86px] overflow-hidden rounded-t-xl"
         style={{ background: banner ?? "linear-gradient(135deg,#16121d 0%,#0d0a12 100%)" }}
       >
         {effectArt && <img src={effectArt} alt="" aria-hidden className="absolute inset-0 h-full w-full object-cover" />}
@@ -453,7 +384,7 @@ function MiniProfilePreview({
           Prévia
         </span>
       </div>
-      <div className={`relative flex gap-3 px-3 pb-3 ${playerCard ? "items-start" : "items-end"}`}>
+      <div className={`relative z-[2] flex gap-3 px-3 pb-3 ${playerCard ? "items-start" : "items-end"}`}>
         {!playerCard && (
           <div className="relative -mt-8 shrink-0 rounded-full p-1" style={{ background: "var(--profile-base)" }}>
             <DiscordAvatar size={64} ring={ring} showDecoration={showDecoration} initial={initial} avatarUrl={avatarUrl} aura={aura} />
@@ -467,7 +398,9 @@ function MiniProfilePreview({
               {crownArt ? <AvatarCrown crown={crownArt} size={56} /> : nameplateArt ? <NameplateTopCrown art={nameplateArt} size={56} /> : null}
             </div>
           )}
-          <p className="max-w-full truncate text-[15px] font-bold text-white">{name}</p>
+          <p className="max-w-full truncate text-[15px] font-bold text-white">
+            <StyledName name={name} look={nameStyle} />
+          </p>
           {title && (
             <div className={`mt-1 scale-90 ${playerCard ? "origin-center" : "origin-left"}`}>
               <CosmeticTitle theme={title} />
@@ -484,6 +417,8 @@ function MiniProfilePreview({
   );
 }
 
+type ProfileTab = "mural" | "cosmeticos" | "atividade" | "desejos" | "amigos" | "desempenho";
+
 // ---------- page ----------
 function PerfilPage() {
   const profile = useCurrentProfile();
@@ -497,7 +432,9 @@ function PerfilPage() {
   const mySnap = realSnap && showcase ? { ...realSnap, ...showcase } : realSnap;
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setInvParam(new URLSearchParams(window.location.search).get("inv"));
+    const inv = new URLSearchParams(window.location.search).get("inv");
+    setInvParam(inv);
+    if (inv) setTab("cosmeticos");
   }, []);
   const clearInvParam = useCallback(() => {
     setInvParam(null);
@@ -517,7 +454,19 @@ function PerfilPage() {
   const [editingBio, setEditingBio] = useState(false);
   const [savingBio, setSavingBio] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
-  const [tab, setTab] = useState<"perfil" | "atividade" | "desempenho">("perfil");
+  const [tab, setTab] = useState<ProfileTab>("mural");
+  const tabsRef = useRef<HTMLDivElement>(null);
+
+  function changeTab(t: ProfileTab) {
+    // A prova só faz sentido com o provador aberto.
+    if (t !== "cosmeticos") setTryOn(null);
+    setTab(t);
+  }
+  /** Botões do cartão: no celular as abas ficam abaixo dele, então rola até lá. */
+  function openTab(t: ProfileTab) {
+    changeTab(t);
+    if (window.innerWidth < 1024) tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -596,6 +545,8 @@ function PerfilPage() {
       charm: [],
       player_card: [],
       emote: [],
+      profile_frame: [],
+      name_style: [],
 
 
     };
@@ -652,21 +603,15 @@ function PerfilPage() {
   const cosmeticTitle = titleFromEquipped(look);
   const playerCard = playerCardByKey(look.player_card);
   const accent = playerCard?.accent ?? PROFILE_ACCENT;
-  const nameplate = lookItem.nameplate;
   const decoration = lookItem.decoration;
   const badge = lookItem.badge;
   const effect = lookItem.effect;
-  const companion = companionFromEquipped(look);
 
   // Curated art for each equipped slot (bundle-specific PNGs override the generic icon).
   const nameplateArt = getEquippedArt(look.nameplate);
   const crownArt = getCrownArt(look.nameplate);
   const crownAccent = getCrownAccent(look.nameplate);
   const auraProfile = auraProfileByKey(auraKeyFromEquipped(look));
-  // Aura com arte própria (Admin) desenha a arte no anel; o halo grande é só
-  // para as artes curadas antigas (ex.: Natal).
-  const decorationArt = auraProfile?.art ? undefined : getEquippedArt(look.decoration);
-  const badgeArt = getEquippedArt(look.badge);
   const effectArt = getEquippedArt(look.effect);
   const veilArt = getEquippedArt(look.veil);
   const overlayArt = getEquippedArt(look.overlay);
@@ -675,9 +620,6 @@ function PerfilPage() {
   const showSakura = look.overlay === "overlay:chuva_sakura";
   // Rosas do Crepúsculo — mesma mecânica, pétalas rubras (bundle Crepúsculo Carmesim).
   const showCrimsonPetals = look.overlay === "overlay:rosas_crepusculo";
-  // A capa (effect) usa a imagem de fundo em cover, sem mix-blend.
-  const hasCoverArt = !!effectArt;
-
   // Hero palette: prioritize effect → veil → decoration → badge → default.
   // Nameplate is NOT included — it only decorates the avatar (frame), not the banner.
   const heroItem = effect ?? veil ?? decoration ?? badge;
@@ -685,25 +627,11 @@ function PerfilPage() {
   const showBanner = !!effect || !!veil;
   const showDecoration = !!decoration;
   const decorationPalette = decoration ? paletteFor(decoration.accent) : heroPalette;
-  const badgePalette = badge ? paletteFor(badge.accent) : heroPalette;
   // A cor do anel/blur em volta do avatar segue sempre a coroa equipada.
   const avatarRing = crownAccent ?? decorationPalette.ring;
-  const BadgeIcon = badge ? (ICONS[badge.icon] ?? Sparkles) : Sparkles;
 
   const initial = (profile?.name ?? "?").trim().charAt(0).toUpperCase() || "?";
   const handleUser = profile ? profile.name.toLowerCase().replace(/\s+/g, "") : "";
-  const handleSuffix = ".airi.com.br";
-
-  const statusLabel = useMemo(() => {
-    const hour = new Date().getHours();
-    if (streak?.current && streak.current >= 1) {
-      return `Streak ${streak.current}d 🔥`;
-    }
-    if (hour >= 6 && hour < 12) return "Bom dia — pronto pra estudar";
-    if (hour >= 12 && hour < 18) return "Aprendendo airi ✨";
-    if (hour >= 18 && hour < 23) return "Foco da noite";
-    return "Modo coruja 🌙";
-  }, [streak?.current]);
 
   async function handleEquip(item: ShopItem) {
     if (busy) return;
@@ -723,7 +651,6 @@ function PerfilPage() {
     setTimeout(() => setFlash(null), 1400);
   }
 
-  const totalOwned = wallet.cosmetics.length;
   const myRankLabel = rank
     ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
     : "Sem rank";
@@ -738,7 +665,6 @@ function PerfilPage() {
     { key: "arlys", title: "Arlys ✦", node: <span className="text-[11px] font-bold text-violet-200">✦{wallet.crystals}</span> },
     ...((mySnap?.mastered ?? 0) >= 50 ? [{ key: "mastery", title: "50+ cartas dominadas", node: <Star className="h-4 w-4 text-emerald-300" strokeWidth={2.5} /> }] : []),
   ];
-  const totalEquipped = Object.keys(wallet.equipped).length;
 
   return (
     <main className="profile-page mx-auto max-w-6xl px-[clamp(0.75rem,4vw,1.5rem)] py-6">
@@ -757,151 +683,23 @@ function PerfilPage() {
       )}
 
       <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
-      {/* ============ PROFILE PREVIEW ============ */}
-      <section
-        className="relative rounded-b-lg bg-profile-panel shadow-[0_24px_60px_-32px_var(--profile-shadow)] max-lg:overflow-visible lg:sticky lg:top-24 lg:overflow-hidden"
-      >
-        {/* A capa vai de borda a borda: a moldura começa abaixo dela */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 top-[128px] z-[1] rounded-b-lg border border-t-0 border-border sm:top-[144px]"
-        />
-        <div
-          className={`relative h-[128px] overflow-hidden sm:h-[144px] ${
-            "max-lg:mx-[calc(-1*clamp(0.75rem,4vw,1.5rem))] lg:w-full"
-          } ${
-            showBanner ? "cosmetic-banner-animated" : ""
-          }`}
-          style={{ background: "var(--profile-base)" }}
-        >
-          <div
-            aria-hidden
-            className="absolute inset-0 will-change-transform"
-            style={{
-              background: showBanner
-                ? heroPalette.gradient
-                : "linear-gradient(135deg,#16121d 0%,#0d0a12 100%)",
-               transform: "scale(1.01)",
-            }}
-          />
-          {playerCard && <PlayerCardCover card={playerCard} />}
-          {showBanner && (
-            <span
-              aria-hidden
-              className="cosmetic-shimmer pointer-events-none absolute inset-y-0 left-0 w-1/2"
-              style={{
-                background:
-                  "linear-gradient(90deg, transparent, rgba(255,255,255,0.28), transparent)",
-              }}
-            />
-          )}
-          {effect && (
-            <>
-              <span
-                aria-hidden
-                className="cosmetic-sparkle pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-white"
-                style={{ top: "22%", left: "70%", animationDelay: "0.2s" }}
-              />
-              <span
-                aria-hidden
-                className="cosmetic-sparkle pointer-events-none absolute h-1 w-1 rounded-full bg-white"
-                style={{ top: "55%", left: "18%", animationDelay: "0.9s" }}
-              />
-              <span
-                aria-hidden
-                className="cosmetic-sparkle pointer-events-none absolute h-1 w-1 rounded-full bg-white"
-                style={{ top: "35%", left: "45%", animationDelay: "1.6s" }}
-              />
-            </>
-          )}
-        {effectArt && (
-            <img
-              src={effectArt}
-              alt=""
-              aria-hidden
-              className="pointer-events-none absolute inset-0 h-full w-full object-cover"
-            />
-          )}
-          {veilArt && (
-            <>
-              <img
-                src={veilArt}
-                alt=""
-                aria-hidden
-                className="cosmetic-veil-float pointer-events-none absolute inset-0 h-full w-full object-cover opacity-60 mix-blend-screen"
-              />
-              <span
-                aria-hidden
-                className="cosmetic-shimmer pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
-                style={{
-                  background:
-                    "linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent)",
-                }}
-              />
-            </>
-          )}
-          {showSakura && <SakuraPetals density="normal" seed={19} withHalo />}
-          {isChristmasSnow(look.overlay) && <ChristmasSnow />}
-          <EquippedDynamicOverlay walletKey={look.overlay} />
-          {showCrimsonPetals && (
-            <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />
-          )}
-          {overlayArt && !getDynamicCosmetic(look.overlay)?.config.overlay && !showSakura && !showCrimsonPetals && (
-            <img
-              src={overlayArt}
-              alt=""
-              aria-hidden
-              className="cosmetic-veil-float pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
-            />
-          )}
-          <span
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3"
-            style={{
-              background:
-                "linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0.15) 60%, transparent)",
-            }}
-          />
-
-          {tryOn && (
-            <div className="absolute left-4 top-4 z-10 flex items-center gap-1.5 rounded-md border border-violet-400/40 bg-violet-500/25 px-2.5 py-1 backdrop-blur-md">
-              <span className="h-1.5 w-1.5 rounded-full bg-violet-300" aria-hidden />
-              <span className="text-[10px] font-semibold uppercase tracking-wider text-violet-100">Prévia</span>
-            </div>
-          )}
-
-        </div>
-
-        {/* Avatar + upload */}
-        <div className="relative px-5 sm:px-6">
-          <div
-             className={`group absolute -top-[52px] left-5 w-fit rounded-full sm:left-6 ${
-              showDecoration ? "cosmetic-avatar-float" : ""
-            }`}
-            style={{
-              padding: 6,
-               background: "var(--profile-panel)",
-              boxShadow: `0 12px 30px -8px ${avatarRing}55`,
-            }}
-          >
-            {/* Aura art (decoration) — glow around avatar (screen blend keeps face visible) */}
-            {decorationArt && (
-              <img
-                src={decorationArt}
-                alt=""
-                aria-hidden
-                className="pointer-events-none absolute -inset-6 h-[calc(100%+3rem)] w-[calc(100%+3rem)] max-w-none object-contain mix-blend-screen opacity-90"
-                style={{ animation: "spin 24s linear infinite" }}
-              />
-            )}
-            <DiscordAvatar
-              size={96}
-              ring={avatarRing}
-              showDecoration={showDecoration}
-              initial={initial}
-              avatarUrl={wallet.avatarUrl || undefined}
-              aura={auraProfile}
-            />
-            <EmoteBubble emoteKey={emoteForSpot(wallet, "profile")} avatar={96} />
+      <div className="min-w-0 lg:sticky lg:top-24">
+      <ProfileCard
+        name={profile?.name ?? "…"}
+        handle={handleUser}
+        presence={{ online: true, label: "online agora" }}
+        look={look}
+        lookItem={lookItem}
+        paletteFor={paletteFor}
+        iconFor={(i) => ICONS[i]}
+        avatarUrl={wallet.avatarUrl || undefined}
+        emoteKey={emoteForSpot(wallet, "profile")}
+        status={wallet.status}
+        onSaveStatus={setStatus}
+        badges={badges}
+        preview={!!tryOn}
+        avatarExtra={
+          <>
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -962,142 +760,43 @@ function PerfilPage() {
                 </div>
               </>
             )}
-            {/* Coroa (nameplate) — apoiada no topo do avatar */}
-            {crownArt ? (
-               <AvatarCrown crown={crownArt} size={96} />
-            ) : nameplateArt ? (
-               <NameplateTopCrown art={nameplateArt} size={96} />
-            ) : null}
-          </div>
-
-          {companion && (
-           <div
-               className="pointer-events-none absolute -top-[44px] right-3 z-10 h-[82px] w-[82px] sm:right-5 sm:h-[92px] sm:w-[92px]"
-              aria-hidden
+          </>
+        }
+        actions={
+          <>
+            <button
+              type="button"
+              onClick={() => openTab("cosmeticos")}
+              className="inline-flex h-10 items-center gap-2 rounded-lg px-4 text-[14px] font-semibold text-white transition hover:brightness-125 active:scale-[0.98]"
+              style={{ background: playerCard ? `color-mix(in oklab, ${accent} 48%, #2a2830)` : "#3a3842" }}
             >
-              <div
-                className="companion-glow absolute inset-0 rounded-full blur-2xl"
-                style={{ background: `radial-gradient(circle, ${companion.glow}80, transparent 70%)` }}
-              />
-              {/* Sparkle particles */}
-              {[
-                { sx: "-18px", sy: "-8px", dur: "2.4s", delay: "0s", size: 6 },
-                { sx: "16px", sy: "-14px", dur: "2.8s", delay: "0.6s", size: 5 },
-                { sx: "22px", sy: "18px", dur: "3.1s", delay: "1.2s", size: 4 },
-                { sx: "-20px", sy: "16px", dur: "2.6s", delay: "1.8s", size: 5 },
-              ].map((p, i) => (
-                <span
-                  key={i}
-                  className="companion-sparkle absolute left-1/2 top-1/2 rounded-full"
-                  style={{
-                    width: p.size,
-                    height: p.size,
-                    background: companion.glow,
-                    boxShadow: `0 0 8px ${companion.glow}`,
-                    ["--sx" as any]: p.sx,
-                    ["--sy" as any]: p.sy,
-                    ["--dur" as any]: p.dur,
-                    ["--delay" as any]: p.delay,
-                  }}
-                />
-              ))}
-              <div className="companion-hop absolute inset-0">
-                <CompanionRender companion={companion} />
-              </div>
-
-            </div>
-          )}
-        </div>
-
-
-        {/* Info */}
-         <div className="px-5 pb-6 pt-16 sm:px-6">
-           <div>
-            <div className="text-left">
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[20px] font-bold leading-tight text-white sm:text-[22px]">
-                {profile?.name ?? "…"}
-              </p>
-              {badge && (
-                <span
-                  className="relative inline-flex items-center gap-1 overflow-hidden rounded-md px-1.5 py-0.5 text-[10px] font-bold text-white"
-                  style={{ background: badgePalette.gradient }}
-                >
-                  <span
-                    aria-hidden
-                    className="cosmetic-shimmer pointer-events-none absolute inset-y-0 -left-1/2 w-1/2"
-                    style={{
-                      background:
-                        "linear-gradient(90deg, transparent, rgba(255,255,255,0.6), transparent)",
-                    }}
-                  />
-                  {badgeArt ? (
-                    <img
-                      src={badgeArt}
-                      alt=""
-                      aria-hidden
-                      className="relative h-4 w-4 object-contain"
-                    />
-                  ) : (
-                    <BadgeIcon className="relative h-3 w-3" strokeWidth={2.75} />
-                  )}
-                  <span className="relative">{badge.name.toUpperCase()}</span>
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-tight text-white/60">
-              <span>
-                <span className="text-white/85">{handleUser}</span>
-                <span className="text-white/40">{handleSuffix}</span>
-              </span>
-              <span className="text-white/30">•</span>
-              <span className="inline-flex items-center gap-1">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                online agora
-              </span>
-            </p>
-            <ProfileBadgeStrip badges={badges} />
-            {cosmeticTitle && (
-              <div className="mt-1.5">
-                <CosmeticTitle theme={cosmeticTitle} />
-              </div>
+              <PencilIcon className="h-4 w-4" strokeWidth={2.25} /> Personalizar
+            </button>
+            {playerCard && (
+              <button
+                type="button"
+                onClick={() => setCardOpen(true)}
+                aria-label="Ver cartão de jogador"
+                title="Ver cartão de jogador"
+                className="grid h-10 w-10 place-items-center rounded-lg bg-white/[0.09] text-white/85 transition hover:bg-white/[0.16]"
+              >
+                <IdCard className="h-[18px] w-[18px]" />
+              </button>
             )}
-            <PlayerCardLightbox
-              open={cardOpen && !!playerCard}
-              onClose={() => setCardOpen(false)}
-              render={(width) =>
-                playerCard ? (
-                  <PlayerCardTall
-                    card={playerCard}
-                    name={profile?.name}
-                    subtitle={
-                      rank
-                        ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
-                        : "Sem rank"
-                    }
-                    footer={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={width > 200 ? 40 : 30} /> : null}
-                    width={width}
-                  />
-                ) : null
-              }
-            />
-            </div>
-
-            <div className="mt-3 flex items-center justify-between">
-              <p className="text-[11px] font-bold uppercase tracking-wider text-white/45">
-                Sobre mim
-              </p>
-              {!editingBio && (
-                <button
-                  onClick={() => setEditingBio(true)}
-                  className="text-[11px] font-semibold transition hover:opacity-80"
-                  style={{ color: accent }}
-                >
-                  Editar
-                </button>
-              )}
-            </div>
-            {editingBio ? (
+            <Link
+              to="/shop"
+              search={{ b: undefined }}
+              aria-label="Abrir a loja"
+              title="Loja"
+              className="grid h-10 w-10 place-items-center rounded-lg bg-white/[0.09] text-white/85 transition hover:bg-white/[0.16]"
+            >
+              <ShoppingBag className="h-[18px] w-[18px]" />
+            </Link>
+          </>
+        }
+      >
+        {editingBio ? (
+          <CardSection label="Sobre mim">
               <div className="mt-1.5 space-y-2">
                 <textarea
                   value={bioDraft}
@@ -1136,51 +835,82 @@ function PerfilPage() {
                   </div>
                 </div>
               </div>
-            ) : (
-              <p className="mt-1 whitespace-pre-wrap text-[13px] leading-snug text-white/80">
-                {wallet.bio?.trim() || "Toque em editar para adicionar sua bio."}
-              </p>
-            )}
-
-
-            <div className="mt-4">
-              <ProfileRows
-                accent={accent}
-                emblem={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={30} /> : null}
-                rankLabel={myRankLabel}
-                lp={rank ? rank.lp : null}
-                cards={mySnap?.cardsTotal ?? 0}
-                mastered={mySnap?.mastered ?? 0}
-                enemies={mySnap?.enemies ?? 0}
-                items={myEquippedItems}
-                card={playerCard}
-                onViewCard={() => setCardOpen(true)}
-              />
-            </div>
-          </div>
-        </div>
-      </section>
+          </CardSection>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setEditingBio(true)}
+            aria-label="Editar sua bio"
+            className="group mt-4 flex w-full items-start gap-2 text-left text-[13.5px] leading-snug text-white/90"
+          >
+            <span className={`min-w-0 whitespace-pre-wrap break-words ${wallet.bio?.trim() ? "" : "text-white/50"}`}>
+              {wallet.bio?.trim() || "Escreva algo sobre você"}
+            </span>
+            <PencilIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-white/40 transition group-hover:text-white" />
+          </button>
+        )}
+        <StudySections
+          accent={accent}
+          emblem={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={28} /> : null}
+          rankLabel={myRankLabel}
+          lp={rank ? rank.lp : null}
+          cards={mySnap?.cardsTotal ?? 0}
+          mastered={mySnap?.mastered ?? 0}
+          enemies={mySnap?.enemies ?? 0}
+        />
+      </ProfileCard>
+            <PlayerCardLightbox
+              open={cardOpen && !!playerCard}
+              onClose={() => setCardOpen(false)}
+              render={(width) =>
+                playerCard ? (
+                  <PlayerCardTall
+                    card={playerCard}
+                    name={profile?.name}
+                    subtitle={
+                      rank
+                        ? `${TIER_LABEL[rank.tier]}${rank.division !== null ? ` ${DIVISION_ROMAN[rank.division]}` : ""}`
+                        : "Sem rank"
+                    }
+                    footer={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={width > 200 ? 40 : 30} /> : null}
+                    width={width}
+                  />
+                ) : null
+              }
+            />
+      </div>
 
        <div className="min-w-0">
-       <div className="mb-5 border-b border-border">
-         <div className="flex min-w-0 items-center gap-6 overflow-x-auto">
-           {(["perfil", "atividade", "desempenho"] as const).map((t) => (
-             <button
-               key={t}
-               type="button"
-               onClick={() => setTab(t)}
-               className={`relative shrink-0 pb-3 text-[13px] font-semibold transition ${
-                 tab === t
-                   ? "text-foreground after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:bg-primary"
-                   : "text-muted-foreground hover:text-foreground"
-               }`}
-             >
-               {t === "perfil" ? "Perfil" : t === "atividade" ? "Atividade" : <span className="inline-flex items-center gap-1.5"><TrendingUp className="h-3.5 w-3.5" /> Desempenho</span>}
-             </button>
-           ))}
-         </div>
+       <div ref={tabsRef} className="scroll-mt-24">
+         <ProfileTabs
+           tabs={[
+             { id: "mural", label: "Mural" },
+             { id: "cosmeticos", label: "Cosméticos" },
+             { id: "atividade", label: "Atividade" },
+             { id: "desejos", label: "Lista de desejos" },
+             { id: "amigos", label: `${friends.length} ${friends.length === 1 ? "amigo" : "amigos"}` },
+             { id: "desempenho", label: "Desempenho" },
+           ]}
+           value={tab}
+           onChange={changeTab}
+         />
        </div>
-       {tab === "atividade" ? (
+       {tab === "mural" ? (
+         <ProfileWall
+           card={playerCard}
+           onViewCard={() => setCardOpen(true)}
+           items={myEquippedItems}
+           emptyAction={
+             <button type="button" onClick={() => openTab("cosmeticos")} className="text-[13px] font-semibold text-white/85 hover:text-white">
+               Escolher cosméticos
+             </button>
+           }
+         />
+       ) : tab === "desejos" ? (
+         <WishlistTab ids={wallet.wishlist} />
+       ) : tab === "amigos" ? (
+         <FriendsList friends={friends} />
+       ) : tab === "atividade" ? (
          <section className="min-w-0">
            <h2 className="text-[18px] font-semibold tracking-tight text-foreground sm:text-[20px]">
              Seu diário de estudo
@@ -1252,6 +982,8 @@ function PerfilPage() {
               nameplateArt={nameplateArt}
               title={cosmeticTitle}
               playerCard={playerCard}
+              frame={profileFrameByKey(look.profile_frame)}
+              nameStyle={nameStyleByKey(look.name_style)}
               onViewCard={() => setCardOpen(true)}
             />
           }
@@ -1262,28 +994,6 @@ function PerfilPage() {
       </section>
 
 
-       <aside className="mt-6 grid gap-3 sm:grid-cols-2">
-
-
-      {friends.length > 0 && <FriendsList friends={friends} />}
-
-
-
-      {/* ============ HELP FOOTER ============ */}
-       <section className="border-t border-border px-1 pt-4">
-        <div className="flex items-start gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-300">
-            <UserRound className="h-4 w-4" strokeWidth={2.25} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-foreground">Onde meu perfil aparece?</p>
-            <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
-               Seus cosméticos equipados aparecem no perfil, nas interações sociais e ao compartilhar conquistas.
-            </p>
-          </div>
-        </div>
-       </section>
-       </aside>
        </>
        )}
        </div>

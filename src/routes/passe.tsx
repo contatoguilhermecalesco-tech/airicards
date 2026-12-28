@@ -110,7 +110,7 @@ function daysBetween(a: Date, b: Date) {
   return Math.max(0, Math.ceil((b.getTime() - a.getTime()) / 86_400_000));
 }
 
-const SERIF = '"Cinzel", "Cormorant Garamond", Georgia, serif';
+const PASS_FONT = "var(--font-sans)";
 
 type Sel = { level: number; track: Track };
 type CellState = "locked" | "ready" | "claimed" | "premium_locked";
@@ -409,7 +409,7 @@ function PassPage() {
               <ChevronLeft className="h-6 w-6" strokeWidth={1.5} />
             </Link>
             <div className="flex min-w-0 flex-1 flex-col gap-1.5 pt-1.5 sm:flex-row sm:items-center sm:gap-4 sm:pt-0">
-              <p className="flex min-w-0 items-center gap-2 text-[15px] font-semibold leading-tight text-[#f3f0fb] sm:text-[17px]" style={{ fontFamily: SERIF, textShadow: "0 1px 10px rgba(0,0,0,.8)" }}>
+              <p className="flex min-w-0 items-center gap-2 text-[15px] font-semibold leading-tight text-[#f3f0fb] sm:text-[17px]" style={{ fontFamily: PASS_FONT, textShadow: "0 1px 10px rgba(0,0,0,.8)" }}>
                 <Crown className="h-[18px] w-[18px] shrink-0" style={{ color: GOLD }} />
                 <span className="min-w-0 uppercase" style={{ letterSpacing: "0.05em" }}>{PASS_NAME}</span>
               </p>
@@ -440,7 +440,7 @@ function PassPage() {
             className={`flex min-h-0 flex-1 items-end bg-gradient-to-t from-[#0a090d]/80 via-[#0a090d]/35 to-transparent px-5 pb-6 pt-10 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 sm:bg-none sm:px-12 sm:pb-8 lg:px-16 ${textRight ? "sm:justify-end" : ""}`}
           >
             <div key={`${sel.level}-${sel.track}`} className="pass-fade-up relative max-w-[420px]">
-              <p className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#d6ccff", letterSpacing: "0.1em", fontFamily: SERIF, textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
+              <p className="inline-flex items-center gap-2 text-[12px] font-semibold uppercase sm:text-[13px]" style={{ color: "#d6ccff", letterSpacing: "0.1em", fontFamily: PASS_FONT, textShadow: "0 1px 8px rgba(0,0,0,.9)" }}>
                 Nível {sel.level}
                 <span aria-hidden className="h-3 w-px bg-current opacity-50" />
                 <span className="inline-flex items-center gap-1" style={{ color: sel.track === "premium" ? GOLD : SKY }}>
@@ -450,7 +450,7 @@ function PassPage() {
               </p>
               <h2
                 className="mt-2 text-[26px] font-semibold uppercase leading-[1.2] text-[#f3f0fb] sm:text-[34px] [@media(max-height:700px)]:text-[22px]"
-                style={{ fontFamily: SERIF, letterSpacing: "0.03em", textShadow: "0 2px 18px rgba(0,0,0,.65)" }}
+                style={{ fontFamily: PASS_FONT, letterSpacing: "0.03em", textShadow: "0 2px 18px rgba(0,0,0,.65)" }}
               >
                 {rewardLabel(main)}
                 {selRewards.length > 1 ? ` + ${selRewards.slice(1).map(rewardLabel).join(" + ")}` : ""}
@@ -465,7 +465,7 @@ function PassPage() {
                     type="button"
                     onClick={() => setPreviewOpen(true)}
                     className="inline-flex h-9 items-center gap-1.5 rounded-full border px-4 text-[11.5px] font-semibold uppercase text-[#f3f0fb] backdrop-blur-sm transition hover:bg-white/[0.08] active:scale-95"
-                    style={{ borderColor: GOLD_DIM, background: "rgba(10,9,13,.5)", letterSpacing: "0.12em", fontFamily: SERIF }}
+                    style={{ borderColor: GOLD_DIM, background: "rgba(10,9,13,.5)", letterSpacing: "0.12em", fontFamily: PASS_FONT }}
                   >
                     <Eye className="h-3.5 w-3.5" style={{ color: GOLD }} /> Experimentar
                   </button>
@@ -557,7 +557,7 @@ function PassPage() {
           <footer className="flex flex-wrap items-center gap-x-3 gap-y-3 px-4 pb-5 pt-3 sm:flex-nowrap sm:px-12 lg:px-16 [@media(max-height:700px)]:gap-y-2 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-1">
             <span
               className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-[19px] [@media(max-height:700px)]:h-11 [@media(max-height:700px)]:w-11 font-semibold tabular-nums text-[#f3f0fb]"
-              style={{ background: "rgba(8,7,12,.6)", fontFamily: SERIF }}
+              style={{ background: "rgba(8,7,12,.6)", fontFamily: PASS_FONT }}
               role="img"
               aria-label={`Nível ${info.level}, ${pct}% do próximo`}
             >
@@ -580,7 +580,7 @@ function PassPage() {
             </span>
             <div className="min-w-0 flex-1 sm:max-w-[360px]">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[13px] font-semibold uppercase text-[#f3f0fb]" style={{ fontFamily: SERIF, letterSpacing: "0.08em" }}>
+                <span className="text-[13px] font-semibold uppercase text-[#f3f0fb]" style={{ fontFamily: PASS_FONT, letterSpacing: "0.08em" }}>
                   Nível {info.level}
                   <span className="text-[#f3f0fb]/45"> / {PASS_LEVELS}</span>
                 </span>
@@ -631,7 +631,7 @@ function PassPage() {
                   onClick={() => (claimSelected ? void onClaim(sel.level, sel.track) : void onClaimAll())}
                   disabled={busy}
                   className="pass-fade-up relative inline-flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-[11px] font-bold uppercase text-[#1d1830] tracking-[0.04em] sm:px-5 sm:text-[12px] sm:tracking-[0.12em] transition hover:brightness-110 active:scale-95 disabled:opacity-60 sm:flex-none"
-                  style={{ background: "#f3f0fb", fontFamily: SERIF, boxShadow: "0 0 22px rgba(236,232,250,.35)" }}
+                  style={{ background: "#f3f0fb", fontFamily: PASS_FONT, boxShadow: "0 0 22px rgba(236,232,250,.35)" }}
                 >
                   <Gift className="hidden h-4 w-4 shrink-0 min-[380px]:block" /> {primaryLabel}
                 </button>
@@ -641,11 +641,10 @@ function PassPage() {
                   type="button"
                   onClick={() => setConfirmBuy(true)}
                   disabled={busy || phase !== "active"}
-                  className={`relative inline-flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-5 text-[12px] font-bold uppercase text-[#1d1830] transition hover:brightness-110 active:scale-95 disabled:cursor-default disabled:opacity-75 disabled:hover:brightness-100 sm:flex-none ${phase === "active" ? "pass-shine" : ""}`}
+                  className={`relative inline-flex h-11 flex-1 items-center justify-center gap-1.5 overflow-hidden whitespace-nowrap rounded-full px-3 text-[11px] tracking-[0.04em] sm:px-5 sm:text-[12px] sm:tracking-[0.12em] font-bold uppercase text-[#1d1830] transition hover:brightness-110 active:scale-95 disabled:cursor-default disabled:opacity-75 disabled:hover:brightness-100 sm:flex-none ${phase === "active" ? "pass-shine" : ""}`}
                   style={{
                     background: "linear-gradient(135deg,#ddd3ff 0%,#c4b5fd 45%,#a78bfa 100%)",
-                    letterSpacing: "0.12em",
-                    fontFamily: SERIF,
+                    fontFamily: PASS_FONT,
                     boxShadow: "0 0 24px rgba(167,139,250,.45), inset 0 1px 0 rgba(255,255,255,.5)",
                   }}
                   title={phase === "before" ? `Disponível a partir de ${startLabel}` : undefined}
@@ -655,8 +654,8 @@ function PassPage() {
                 </button>
               ) : (
                 <span
-                  className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-[11.5px] font-semibold uppercase"
-                  style={{ color: GOLD, borderColor: GOLD_DIM, background: "rgba(196,181,253,.08)", letterSpacing: "0.12em", fontFamily: SERIF }}
+                  className="inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[11px] font-semibold uppercase tracking-[0.04em] sm:px-4 sm:text-[11.5px] sm:tracking-[0.12em]"
+                  style={{ color: GOLD, borderColor: GOLD_DIM, background: "rgba(196,181,253,.08)", fontFamily: PASS_FONT }}
                 >
                   <Crown className="h-3.5 w-3.5" /> Premium ativo
                 </span>
@@ -778,7 +777,7 @@ function RowLabel({ track }: { track: Track }) {
       )}
       <span
         className="text-[9px] font-semibold uppercase sm:text-[11px]"
-        style={{ color: premium ? GOLD : SKY, letterSpacing: "0.12em", fontFamily: SERIF }}
+        style={{ color: premium ? GOLD : SKY, letterSpacing: "0.12em", fontFamily: PASS_FONT }}
       >
         {premium ? "Premium" : "Grátis"}
       </span>
@@ -1076,10 +1075,10 @@ function PassSheet({ title, onClose, children }: { title: string; onClose: () =>
         <button type="button" aria-label="Fechar" onClick={onClose} className="absolute right-3 top-3 grid h-9 w-9 place-items-center text-white/60 hover:text-white">
           <X className="h-4 w-4" />
         </button>
-        <p className="text-[11.5px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.1em", fontFamily: SERIF }}>
+        <p className="text-[11.5px] font-semibold uppercase" style={{ color: "#b9a8f0", letterSpacing: "0.1em", fontFamily: PASS_FONT }}>
           {PASS_NAME}
         </p>
-        <h3 className="mb-4 mt-1 text-[22px] font-semibold uppercase text-[#f3f0fb]" style={{ fontFamily: SERIF, letterSpacing: "0.03em" }}>
+        <h3 className="mb-4 mt-1 text-[22px] font-semibold uppercase text-[#f3f0fb]" style={{ fontFamily: PASS_FONT, letterSpacing: "0.03em" }}>
           {title}
         </h3>
         {children}

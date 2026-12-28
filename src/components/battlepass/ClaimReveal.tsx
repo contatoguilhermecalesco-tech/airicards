@@ -6,7 +6,7 @@ import { RARITY_META, type Rarity } from "@/components/shop/shop-visuals";
 import { equipCosmetic, slotOf, useWallet } from "@/lib/wallet-store";
 import { playSuccessSound } from "@/lib/notification-sound";
 
-const SERIF = '"Cinzel", "Cormorant Garamond", Georgia, serif';
+const PASS_FONT = "var(--font-sans)";
 
 export type RevealItem = {
   id: string;
@@ -96,10 +96,10 @@ export function ClaimReveal({ items, onClose }: { items: RevealItem[]; onClose: 
               </div>
             </div>
             <div className="pass-fade-up mt-6 [animation-delay:.18s] [@media(max-height:700px)]:mt-3">
-              <p className="text-[12px] font-semibold uppercase text-[#b9a8f0]" style={{ fontFamily: SERIF, letterSpacing: "0.1em" }}>
+              <p className="text-[12px] font-semibold uppercase text-[#b9a8f0]" style={{ fontFamily: PASS_FONT, letterSpacing: "0.1em" }}>
                 {hero.eyebrow}
               </p>
-              <h2 className="mt-1.5 text-balance text-[26px] font-semibold uppercase leading-tight text-[#f3f0fb] sm:text-[36px]" style={{ fontFamily: SERIF, letterSpacing: "0.03em" }}>
+              <h2 className="mt-1.5 text-balance text-[26px] font-semibold uppercase leading-tight text-[#f3f0fb] sm:text-[36px]" style={{ fontFamily: PASS_FONT, letterSpacing: "0.03em" }}>
                 {hero.name}
               </h2>
               <p className="mt-2 text-[13px] text-white/70">
@@ -110,7 +110,7 @@ export function ClaimReveal({ items, onClose }: { items: RevealItem[]; onClose: 
           </>
         ) : (
           <>
-            <h2 className="pass-fade-up text-[24px] font-semibold uppercase text-[#f3f0fb] sm:text-[32px]" style={{ fontFamily: SERIF, letterSpacing: "0.03em" }}>
+            <h2 className="pass-fade-up text-[24px] font-semibold uppercase text-[#f3f0fb] sm:text-[32px]" style={{ fontFamily: PASS_FONT, letterSpacing: "0.03em" }}>
               {cosmetics.length ? "Também é seu" : "Prêmios resgatados"}
             </h2>
             <ul className="mt-6 flex max-h-[52svh] max-w-2xl flex-wrap justify-center gap-x-5 gap-y-5 overflow-y-auto px-2 py-2">

@@ -4,6 +4,8 @@
 import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 import { DynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { DeckFrameOverlay, deckFrameByKey, scaleDeckFrame } from "@/components/cosmetics/DeckFrame";
+import { StyledName, nameStyleByKey } from "@/components/cosmetics/NameStyle";
+import { ProfileFrameArt, profileFrameByKey } from "@/components/cosmetics/ProfileFrame";
 import { RadioThumb } from "@/components/cosmetics/RadioDemo";
 
 /** true quando há miniatura própria (e o ícone genérico deve sumir). */
@@ -15,6 +17,8 @@ export function hasDynamicThumb(walletKey: string | null | undefined): boolean {
       dyn.config.aura ||
       dyn.config.title ||
       dyn.config.sound ||
+      dyn.slot === "profile_frame" ||
+      dyn.slot === "name_style" ||
       dyn.slot === "deck_frame",
   );
 }
@@ -24,6 +28,25 @@ export function DynamicThumb({ walletKey }: { walletKey: string | null | undefin
   if (!dyn || dyn.artUrl) return null;
   const { overlay, aura, title, sound } = dyn.config;
   if (sound) return <RadioThumb walletKey={walletKey} />;
+
+  const profileFrame = profileFrameByKey(walletKey);
+  if (profileFrame)
+    return (
+      <span aria-hidden className="absolute inset-0 grid place-items-center">
+        <span className="relative block h-[52%] w-[74%] rounded-[8%] bg-white/[0.08]">
+          <ProfileFrameArt frame={profileFrame} />
+        </span>
+      </span>
+    );
+  const nameStyle = nameStyleByKey(walletKey);
+  if (nameStyle)
+    return (
+      <span aria-hidden className="absolute inset-0 grid place-items-center text-[22px] font-bold leading-none">
+        <span>
+          <StyledName name="Airi" look={nameStyle} />
+        </span>
+      </span>
+    );
 
   if (overlay) {
     return (

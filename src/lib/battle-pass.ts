@@ -200,6 +200,8 @@ export const PASS_SLOT_LABEL: Record<string, string> = {
   deck_frame: "Moldura de deck",
   sound: "Rádio da revisão",
   charm: "Pingente de carta",
+  profile_frame: "Moldura do perfil",
+  name_style: "Estilo do nome",
 };
 
 export type Reward =

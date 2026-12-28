@@ -35,10 +35,14 @@ export const DYNAMIC_SLOTS = [
   "charm",
   "player_card",
   "emote",
+  "profile_frame",
+  "name_style",
 ] as const;
 export type DynamicSlot = (typeof DYNAMIC_SLOTS)[number];
 
 export type OverlayKind = "snow" | "petals" | "paper" | "embers" | "fog" | "bounce";
+export type NameFont = "app" | "fofa" | "gotica" | "pixel" | "manuscrita";
+export type NameEffect = "gradient" | "neon" | "outline";
 export type AuraSpeed = "slow" | "normal" | "fast";
 
 export type DynamicCosmeticConfig = {
@@ -94,6 +98,10 @@ export type DynamicCosmeticConfig = {
   charm?: { size?: number; cord?: number; side?: "right" | "left"; bounce?: number };
   /** Cartão de Jogador: recortes da arte vertical (em %). */
   playerCard?: { focusX?: number; focusY?: number; tallX?: number; tallY?: number };
+  /** Moldura do perfil: largura em relação ao cartão e quanto sobe (% da largura). */
+  profileFrame?: { scale?: number; lift?: number };
+  /** Estilo do nome: letra, efeito e as duas cores. */
+  nameStyle?: { font: NameFont; effect: NameEffect; from: string; to: string };
 };
 
 export type DynamicCosmetic = {

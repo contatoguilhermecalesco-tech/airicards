@@ -1,4 +1,3 @@
-import { getDynamicCosmetic } from "@/lib/cosmetic-registry";
 import { createFileRoute, Link, useParams } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import {
@@ -9,7 +8,6 @@ import {
   Star,
   Swords,
   Trophy,
-  UserRound,
   BookOpen,
   Zap,
   Crown,
@@ -23,34 +21,27 @@ import {
   Target,
   Heart,
   Gift,
+  IdCard,
 } from "lucide-react";
-import { StatChip, ArlysIcon } from "@/components/StatChip";
-import { PROFILES } from "@/lib/profile";
+import { PROFILES, useCurrentProfile } from "@/lib/profile";
+import type { ProfileId } from "@/lib/social-store";
+import { ProfileCard, StudySections } from "@/components/profile/ProfileCard";
+import { ProfileTabs, ProfileWall } from "@/components/profile/ProfileWall";
+import { FriendsList } from "@/components/profile/FriendsList";
 import { useProfileSnapshot } from "@/lib/profile-view";
 import { useShowcaseStats } from "@/lib/app-settings";
 import { listCosmeticCatalog, type ShopItem } from "@/lib/shop";
-import { slotOf, type CosmeticSlot } from "@/lib/wallet-store";
+import type { CosmeticSlot } from "@/lib/wallet-store";
 import { TIER_LABEL, DIVISION_ROMAN, TIER_COLORS } from "@/lib/rank-store";
 import { RankEmblem } from "@/components/RankBadge";
 import { ProfileActivityFeed } from "@/components/ProfileActivityFeed";
 import { formatPresence } from "@/lib/presence";
-import { getEquippedArt } from "@/lib/shop-asset-overrides";
-import { auraKeyFromEquipped, auraProfileByKey } from "@/lib/aura";
-import { AuraRing } from "@/components/AuraRing";
-import { AvatarCrown, NameplateTopCrown, getCrownArt, getCrownAccent } from "@/components/profile/AvatarCrown";
-import { companionFromEquipped } from "@/lib/companion-assets";
-import { CompanionRender } from "@/components/CompanionRender";
-import { SakuraPetals } from "@/components/SakuraPetals";
-import { ChristmasSnow } from "@/components/ChristmasSnow";
-import { isChristmasSnow } from "@/lib/christmas-bundle";
 import { PokeButton } from "@/components/PokeButton";
-import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { useCosmeticRegistryVersion } from "@/lib/cosmetic-registry";
 import { PlayerCardTall, playerCardByKey } from "@/components/cosmetics/PlayerCard";
-import { PlayerCardCover, PlayerCardLightbox, PlayerCardViewButton } from "@/components/cosmetics/PlayerCardShowcase";
-import { EmoteBubble } from "@/components/profile/EmoteBubble";
+import { PlayerCardLightbox } from "@/components/cosmetics/PlayerCardShowcase";
 import { emoteForSpot } from "@/lib/emote-spots";
-import { PROFILE_ACCENT, ProfileBadgeStrip, ProfileRows, type BadgeEntry } from "@/components/profile/ProfileBits";
+import { PROFILE_ACCENT, type BadgeEntry } from "@/components/profile/ProfileBits";
 
 export const Route = createFileRoute("/perfil_/$id")({
   head: () => ({
@@ -98,24 +89,14 @@ function PerfilViewer() {
   const snapshot = realSnap && showcase ? { ...realSnap, ...showcase } : realSnap;
   const [items, setItems] = useState<ShopItem[] | null>(null);
   const [cardOpen, setCardOpen] = useState(false);
-  const [emotePop, setEmotePop] = useState(0);
+  const [tab, setTab] = useState<"mural" | "atividade" | "amigos">("mural");
+  const me = useCurrentProfile();
+  useEffect(() => setTab("mural"), [id]);
   // Redesenha quando chegam os cosméticos criados no Admin.
   useCosmeticRegistryVersion();
 
   useEffect(() => {
     listCosmeticCatalog().then(setItems);
-  }, []);
-
-  // Largura da barra de rolagem: a capa vai de ponta a ponta sem rolar de lado.
-  useEffect(() => {
-    const set = () =>
-      document.documentElement.style.setProperty(
-        "--sbw",
-        `${Math.max(0, window.innerWidth - document.documentElement.clientWidth)}px`,
-      );
-    set();
-    window.addEventListener("resize", set);
-    return () => window.removeEventListener("resize", set);
   }, []);
 
   const byKey = useMemo(() => {
@@ -145,39 +126,7 @@ function PerfilViewer() {
     }
   });
 
-  const nameplate = equippedItems.nameplate;
-  const decoration = equippedItems.decoration;
-  const badge = equippedItems.badge;
-  const effect = equippedItems.effect;
-  const heroItem = nameplate ?? effect ?? decoration ?? badge;
-  const heroPalette = heroItem ? paletteFor(heroItem.accent) : DISCORD_PALETTE.violet;
-  const showBanner = !!nameplate || !!effect;
-  const showDecoration = !!decoration;
-  const decorationPalette = decoration ? paletteFor(decoration.accent) : heroPalette;
-  const badgePalette = badge ? paletteFor(badge.accent) : heroPalette;
-  const BadgeIcon = badge ? (ICONS[badge.icon] ?? Sparkles) : Sparkles;
-
-  // Artes curadas dos cosméticos equipados (mesmas usadas no /perfil próprio).
-  const nameplateArt = getEquippedArt(equipped.nameplate);
-  const crownArt = getCrownArt(equipped.nameplate);
-  // Anel/blur do avatar sempre na cor da coroa equipada.
-  const avatarRing = getCrownAccent(equipped.nameplate) ?? decorationPalette.ring;
-  const auraProfile = showDecoration ? auraProfileByKey(auraKeyFromEquipped(equipped)) : null;
-  // Aura com arte própria (Admin) desenha a arte no anel; o halo grande é só
-  // para as artes curadas antigas (ex.: Natal).
-  const decorationArt = auraProfile?.art ? undefined : getEquippedArt(equipped.decoration);
-  const badgeArt = getEquippedArt(equipped.badge);
-  const effectArt = getEquippedArt(equipped.effect);
-  const veilArt = getEquippedArt(equipped.veil);
-  const overlayArt = getEquippedArt(equipped.overlay);
-  const showSakura = equipped.overlay === "overlay:chuva_sakura";
-  const showCrimsonPetals = equipped.overlay === "overlay:rosas_crepusculo";
-  const companion = companionFromEquipped(equipped);
-
-
-  const initial = profile.name.charAt(0).toUpperCase();
   const handleUser = profile.name.toLowerCase().replace(/\s+/g, "");
-  const handleSuffix = ".airi.com.br";
   // `rank` pode chegar como `{}` quando o perfil existe em profile_data mas
   // ainda não iniciou o ranqueado — trate como "sem rank" para não quebrar
   // a leitura de TIER_COLORS[tier].ring.
@@ -214,267 +163,97 @@ function PerfilViewer() {
     ) : null;
 
 
+  const mutual = PROFILES.filter((p) => p.id !== profile.id && p.id !== me?.id);
+
   return (
-    <main className="mx-auto max-w-2xl px-4 pt-6 pb-24 sm:px-6">
-      <div className="mb-4 flex items-center justify-between">
-        <Link
-          to="/perfil"
-          className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-white/60 transition hover:text-white"
-        >
-          <ArrowLeft className="h-4 w-4" strokeWidth={2.5} />
-          Meu perfil
-        </Link>
-        <PokeButton targetId={profile.id as any} />
-      </div>
-
-      {/* HERO */}
-      <section
-        className="relative rounded-b-3xl"
-        style={{ background: "#1e1f22" }}
+    <main className="profile-page mx-auto max-w-6xl px-[clamp(0.75rem,4vw,1.5rem)] py-6">
+      <Link
+        to="/perfil"
+        className="mb-4 inline-flex items-center gap-1.5 text-sm text-muted-foreground transition hover:text-foreground"
       >
-        {/* A capa vai de borda a borda: a moldura começa abaixo dela */}
-        <span
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 top-40 z-[1] rounded-b-3xl border border-t-0 border-white/10 sm:top-44"
-        />
-        <div
-          className={`relative h-40 overflow-hidden sm:h-44 max-lg:left-1/2 max-lg:w-[calc(100vw-var(--sbw,0px))] max-lg:-translate-x-1/2 lg:-mx-6 ${showBanner ? "cosmetic-banner-animated" : ""}`}
-          style={{
-            background: showBanner ? heroPalette.gradient : "linear-gradient(135deg,#16121d 0%,#0d0a12 100%)",
-          }}
-        >
-          {playerCard && <PlayerCardCover card={playerCard} />}
-          {effect && (
-            <>
-              <span aria-hidden className="cosmetic-sparkle pointer-events-none absolute h-1.5 w-1.5 rounded-full bg-white" style={{ top: "22%", left: "70%", animationDelay: "0.2s" }} />
-              <span aria-hidden className="cosmetic-sparkle pointer-events-none absolute h-1 w-1 rounded-full bg-white" style={{ top: "55%", left: "18%", animationDelay: "0.9s" }} />
-              <span aria-hidden className="cosmetic-sparkle pointer-events-none absolute h-1 w-1 rounded-full bg-white" style={{ top: "35%", left: "45%", animationDelay: "1.6s" }} />
-            </>
-          )}
-          {effectArt && (
-            <img src={effectArt} alt="" aria-hidden className="pointer-events-none absolute inset-0 h-full w-full object-cover" />
-          )}
-          {veilArt && (
-            <img
-              src={veilArt}
-              alt=""
-              aria-hidden
-              className="cosmetic-veil-float pointer-events-none absolute inset-0 h-full w-full object-cover opacity-60 mix-blend-screen"
-            />
-          )}
-          {showSakura && <SakuraPetals density="normal" seed={19} withHalo />}
-          {isChristmasSnow(equipped.overlay) && <ChristmasSnow />}
-          <EquippedDynamicOverlay walletKey={equipped.overlay} />
-          {showCrimsonPetals && (
-            <SakuraPetals density="normal" seed={31} withHalo variant="crimson" />
-          )}
-          {overlayArt && !getDynamicCosmetic(equipped.overlay)?.config.overlay && !showSakura && !showCrimsonPetals && (
-            <img
-              src={overlayArt}
-              alt=""
-              aria-hidden
-              className="cosmetic-veil-float pointer-events-none absolute inset-0 h-full w-full object-cover opacity-80"
-            />
-          )}
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-2/3"
-            style={{ background: "linear-gradient(to top, rgba(0,0,0,0.55), rgba(0,0,0,0.15) 60%, transparent)" }}
-          />
-        </div>
+        <ArrowLeft className="h-4 w-4" strokeWidth={2.25} />
+        Meu perfil
+      </Link>
 
-        <div className="relative px-5 pb-5">
-          <div>
-          <div className="min-w-0">
-          <div className="relative -mt-12 flex items-end justify-start">
-            <div
-              className={`relative grid place-items-center ${showDecoration ? "cosmetic-avatar-float" : ""} ${emoteForSpot(snapshot?.wallet, "profile") ? "cursor-pointer" : ""}`}
-              style={{ width: 88, height: 88 }}
-              onClick={() => emoteForSpot(snapshot?.wallet, "profile") && setEmotePop((n) => n + 1)}
-            >
-              {decorationArt && (
-                <img
-                  src={decorationArt}
-                  alt=""
-                  aria-hidden
-                  className="pointer-events-none absolute -inset-6 h-[calc(100%+3rem)] w-[calc(100%+3rem)] max-w-none object-contain opacity-90 mix-blend-screen"
-                  style={{ animation: "spin 24s linear infinite" }}
-                />
-              )}
-              {auraProfile && !decorationArt && (
-                <span className="absolute inset-0">
-                  <AuraRing size={88} profile={auraProfile}>
-                    <span className="block h-[78px] w-[78px]" />
-                  </AuraRing>
-                </span>
-              )}
-              {showDecoration && !decorationArt && !auraProfile && (
-                <>
-                  <span
-                    className="cosmetic-ring-spin absolute inset-0 rounded-full"
-                    style={{
-                      background: `conic-gradient(from 0deg, ${avatarRing}, transparent 35%, ${avatarRing} 65%, transparent 100%)`,
-                    }}
-                  />
-                  <span className="absolute inset-[3px] rounded-full" style={{ background: "#1e1f22" }} />
-                </>
-              )}
-              <div
-                className="relative grid place-items-center overflow-hidden rounded-full text-white font-semibold ring-4"
-                style={{
-                  width: showDecoration ? 78 : 88,
-                  height: showDecoration ? 78 : 88,
-                  backgroundImage: snapshot?.wallet.avatarUrl ? undefined : profile.gradient,
-                  background: snapshot?.wallet.avatarUrl ? "#000" : undefined,
-                  fontSize: 34,
-                  boxShadow: showDecoration ? `0 0 14px ${avatarRing}55` : "none",
-                }}
-              >
-                {snapshot?.wallet.avatarUrl ? (
-                  <img
-                    src={snapshot.wallet.avatarUrl}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    draggable={false}
-                  />
-                ) : (
-                  initial
+      <div className="grid items-start gap-6 lg:grid-cols-[360px_minmax(0,1fr)] xl:grid-cols-[390px_minmax(0,1fr)]">
+        <div className="min-w-0 lg:sticky lg:top-24">
+          <ProfileCard
+            name={profile.name}
+            handle={handleUser}
+            presence={{ online: presence.online, label: loading ? "…" : presence.label }}
+            look={equipped}
+            lookItem={equippedItems}
+            paletteFor={paletteFor}
+            iconFor={(i) => ICONS[i]}
+            avatarUrl={snapshot?.wallet.avatarUrl || undefined}
+            avatarFallback={profile.gradient}
+            emoteKey={emoteForSpot(snapshot?.wallet, "profile")}
+            status={snapshot?.wallet.status ?? ""}
+            badges={badges}
+            actions={
+              <>
+                <PokeButton targetId={profile.id as ProfileId} />
+                {playerCard && (
+                  <button
+                    type="button"
+                    onClick={() => setCardOpen(true)}
+                    aria-label="Ver cartão de jogador"
+                    title="Ver cartão de jogador"
+                    className="grid h-10 w-10 place-items-center rounded-lg bg-white/[0.09] text-white/85 transition hover:bg-white/[0.16]"
+                  >
+                    <IdCard className="h-[18px] w-[18px]" />
+                  </button>
                 )}
-              </div>
-              {crownArt ? (
-                <AvatarCrown crown={crownArt} size={112} />
-              ) : nameplateArt ? (
-                <NameplateTopCrown art={nameplateArt} size={112} />
-              ) : null}
-              <EmoteBubble emoteKey={emoteForSpot(snapshot?.wallet, "profile")} avatar={88} pop={emotePop} />
-            </div>
-
-            {companion && (
-              <div className="pointer-events-none absolute right-0 -mb-2 h-[84px] w-[84px] sm:h-[96px] sm:w-[96px]" aria-hidden>
-                <div
-                  className="companion-glow absolute inset-0 rounded-full blur-2xl"
-                  style={{ background: `radial-gradient(circle, ${companion.glow}80, transparent 70%)` }}
-                />
-                <div className="companion-hop absolute inset-0">
-                  <CompanionRender companion={companion} />
-                </div>
-              </div>
-            )}
-          </div>
-
-
-          <div className="mt-3 text-left">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-[22px] font-bold leading-tight text-white">{profile.name}</h1>
-              {badge && (
-                <span
-                  className="relative inline-flex items-center gap-1 overflow-hidden rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white"
-                  style={{ background: badgePalette.gradient }}
-                >
-                  {badgeArt ? (
-                    <img src={badgeArt} alt="" aria-hidden className="relative h-4 w-4 object-contain" />
-                  ) : (
-                    <BadgeIcon className="relative h-3 w-3" strokeWidth={2.75} />
-                  )}
-                  <span className="relative">{badge.name.toUpperCase()}</span>
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[13px] leading-tight text-white/60">
-              <span>
-                <span className="text-white/85">{handleUser}</span>
-                <span className="text-white/40">{handleSuffix}</span>
-              </span>
-              <span className="text-white/30">•</span>
-              <span className="inline-flex items-center gap-1">
-                {presence.online && <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />}
-                {loading ? "…" : presence.label}
-              </span>
-            </p>
-            <ProfileBadgeStrip badges={badges} />
-
-            <p className="mt-3 whitespace-pre-wrap text-[13.5px] leading-snug text-white/85">
+              </>
+            }
+          >
+            <p className={`mt-4 whitespace-pre-wrap break-words text-[13.5px] leading-snug ${bio ? "text-white/90" : "text-white/50"}`}>
               {loading ? "Carregando…" : bio || "Este perfil ainda não escreveu uma bio."}
             </p>
-
-            <div className="mt-4">
-              <ProfileRows
-                accent={accent}
-                emblem={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={30} /> : null}
-                rankLabel={rankLabel}
-                lp={rank ? rank.lp : null}
-                cards={snapshot?.cardsTotal ?? 0}
-                mastered={snapshot?.mastered ?? 0}
-                enemies={snapshot?.enemies ?? 0}
-                items={Object.values(equippedItems).filter((it): it is ShopItem => !!it)}
-                card={playerCard}
-                onViewCard={() => setCardOpen(true)}
-              />
-            </div>
-          </div>
-          </div>
-          </div>
+            <StudySections
+              accent={accent}
+              emblem={rank ? <RankEmblem tier={rank.tier} division={rank.division} size={28} /> : null}
+              rankLabel={rankLabel}
+              lp={rank ? rank.lp : null}
+              cards={snapshot?.cardsTotal ?? 0}
+              mastered={snapshot?.mastered ?? 0}
+              enemies={snapshot?.enemies ?? 0}
+            />
+          </ProfileCard>
+          <PlayerCardLightbox open={cardOpen} onClose={() => setCardOpen(false)} render={renderCard} />
         </div>
-        <PlayerCardLightbox open={cardOpen} onClose={() => setCardOpen(false)} render={renderCard} />
-      </section>
 
-      <section className="mt-6">
-        <div className="mb-3">
-          <h2 className="text-[18px] font-semibold tracking-tight text-foreground sm:text-[20px]">
-            Atividade recente
-          </h2>
-          <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Últimos passos de {profile.name} no airi.
+        <div className="min-w-0">
+          <ProfileTabs
+            tabs={[
+              { id: "mural", label: "Mural" },
+              { id: "atividade", label: "Atividade" },
+              ...(mutual.length > 0
+                ? [{ id: "amigos" as const, label: `${mutual.length} ${mutual.length === 1 ? "amigo em comum" : "amigos em comum"}` }]
+                : []),
+            ]}
+            value={tab}
+            onChange={setTab}
+          />
+          {tab === "mural" ? (
+            <ProfileWall
+              card={playerCard}
+              onViewCard={() => setCardOpen(true)}
+              items={Object.values(equippedItems).filter((it): it is ShopItem => !!it)}
+            />
+          ) : tab === "atividade" ? (
+            <ProfileActivityFeed profileId={id} limit={8} />
+          ) : (
+            <FriendsList friends={mutual} />
+          )}
+          <p className="mt-6 text-[12.5px] text-white/50">
+            Dados de estudo, cosméticos e bio são visíveis entre os perfis.{" "}
+            <Link to="/social/stats" className="font-semibold text-white/75 hover:text-white">
+              Comparar estatísticas
+            </Link>
           </p>
         </div>
-        <ProfileActivityFeed profileId={id} limit={3} />
-      </section>
-
-
-
-      <section className="mt-6 rounded-2xl border border-white/10 bg-white/[0.02] p-4">
-        <div className="flex items-start gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-violet-500/15 text-violet-300">
-            <UserRound className="h-4 w-4" strokeWidth={2.25} />
-          </span>
-          <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-foreground">Perfil compartilhado</p>
-            <p className="mt-1 text-[12px] leading-snug text-muted-foreground">
-              Você está vendo o perfil airi de {profile.name}. Dados de estudo, cosméticos e bio são
-              públicos entre vocês dois. Para comparar estatísticas lado a lado, veja também /social/stats.
-            </p>
-          </div>
-        </div>
-      </section>
+      </div>
     </main>
   );
 }
-
-
-
-
-function MiniStat({
-  icon: Icon,
-  label,
-  value,
-  tone,
-}: {
-  icon: React.ComponentType<{ className?: string; strokeWidth?: number; color?: string }>;
-  label: string;
-  value: number;
-  tone: string;
-}) {
-  return (
-    <div className="rounded-xl border border-white/10 bg-white/[0.02] p-3">
-      <div className="flex items-center gap-1.5">
-        <Icon className="h-3.5 w-3.5" strokeWidth={2.5} color={tone} />
-        <span className="text-[10px] font-bold uppercase tracking-wider text-white/50">{label}</span>
-      </div>
-      <p className="mt-1 text-[20px] font-semibold text-white">{value}</p>
-    </div>
-  );
-}
-
-
-// silence unused
-void slotOf;

@@ -25,7 +25,9 @@ export type CosmeticSlot =
   | "sound"
   | "charm"
   | "player_card"
-  | "emote";
+  | "emote"
+  | "profile_frame"
+  | "name_style";
 
 export type EquippedMap = Partial<Record<CosmeticSlot, string>>;
 
@@ -41,6 +43,8 @@ export type WalletState = {
   /** Bônus com prazo (ex.: Dobrador de Arlys): fim em ms. */
   boosts: Boosts;
   bio: string;
+  /** Frase curta do balão ao lado da foto. */
+  status: string;
   avatarUrl: string;
   /** IDs de itens da loja marcados na lista de desejos. */
   wishlist: string[];
@@ -96,6 +100,7 @@ const empty = (id = ""): WalletState => ({
   activePowerup: null,
   boosts: {},
   bio: "",
+  status: "",
   avatarUrl: "",
   wishlist: [],
   packs: [],
@@ -149,6 +154,7 @@ type WalletRow = {
     activePowerup?: string | null;
     boosts?: Boosts;
     bio?: string;
+    status?: string;
     avatarUrl?: string;
     wishlist?: string[];
     packs?: string[];
@@ -200,6 +206,7 @@ function normalize(row: WalletRow, profileId: string): WalletState {
       typeof inv.activePowerup === "string" ? canonicalPowerup(inv.activePowerup) ?? inv.activePowerup : null,
     boosts: cleanBoosts(inv.boosts),
     bio: typeof inv.bio === "string" ? inv.bio : "",
+    status: typeof inv.status === "string" ? inv.status : "",
     avatarUrl: typeof inv.avatarUrl === "string" ? inv.avatarUrl : "",
     wishlist: Array.isArray(inv.wishlist)
       ? inv.wishlist.filter((x): x is string => typeof x === "string")
@@ -322,6 +329,7 @@ async function persistIfUnchanged(profileId: string): Promise<PersistResult> {
         activePowerup: state.activePowerup,
         boosts: state.boosts,
         bio: state.bio,
+        status: state.status,
         avatarUrl: state.avatarUrl,
         wishlist: state.wishlist,
         packs: state.packs,
@@ -427,6 +435,12 @@ if (typeof document !== "undefined") {
 export async function setBio(bio: string) {
   await commit((s) => {
     s.bio = bio.slice(0, 180);
+  });
+}
+
+export async function setStatus(status: string) {
+  await commit((s) => {
+    s.status = status.slice(0, 60);
   });
 }
 
@@ -549,6 +563,8 @@ const CANONICAL_SLOTS: CosmeticSlot[] = [
   "charm",
   "player_card",
   "emote",
+  "profile_frame",
+  "name_style",
 ];
 
 function slotFromKey(key: string): CosmeticSlot {

@@ -1,6 +1,11 @@
 // Admin — Criador de Cosmético (sem código).
 // Cria um item da loja com arte enviada e parâmetros visuais salvos no banco.
 // O app desenha o item pelo slot (ver lib/cosmetic-registry.ts).
+import { CaseSensitive, Frame } from "lucide-react";
+import { ProfileLookDemo } from "@/components/cosmetics/ProfileLookDemo";
+import { NAME_EFFECTS, NAME_FONTS } from "@/components/cosmetics/NameStyle";
+import { DEFAULT_PROFILE_FRAME } from "@/components/cosmetics/ProfileFrame";
+import type { NameEffect, NameFont } from "@/lib/cosmetic-registry";
 import { COSMETIC_PRICES } from "@/lib/shop-pricing";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -74,6 +79,8 @@ const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[
   { id: "charm", label: "Pingente", hint: "Chaveiro pendurado na carta", Icon: Gem },
   { id: "player_card", label: "Cartão", hint: "Cartão de jogador: perfil, ranking e duelo", Icon: IdCard },
   { id: "emote", label: "Emote", hint: "Reação da Airi enviada no duelo", Icon: Smile },
+  { id: "profile_frame", label: "Perfil", hint: "Moldura no topo do cartão do perfil", Icon: Frame },
+  { id: "name_style", label: "Nome", hint: "Letra, cores e brilho do nome", Icon: CaseSensitive },
 ];
 
 const AURA_KINDS: { id: AuraKind; label: string }[] = [
@@ -231,6 +238,12 @@ export function CosmeticCreatorModal({
     c0.deckFrame?.outset ?? DEFAULT_DECK_FRAME_FIT.outset,
   );
 
+  const [pfScale, setPfScale] = useState(c0.profileFrame?.scale ?? DEFAULT_PROFILE_FRAME.scale);
+  const [pfLift, setPfLift] = useState(c0.profileFrame?.lift ?? DEFAULT_PROFILE_FRAME.lift);
+  const [nameFont, setNameFont] = useState<NameFont>(c0.nameStyle?.font ?? "fofa");
+  const [nameEffect, setNameEffect] = useState<NameEffect>(c0.nameStyle?.effect ?? "gradient");
+  const [nameTo, setNameTo] = useState(c0.nameStyle?.to ?? "#ffffff");
+
   const [saving, setSaving] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
@@ -255,7 +268,7 @@ export function CosmeticCreatorModal({
   const needsArt =
     slot === "nameplate" || slot === "table" || slot === "charm" || slot === "player_card" || slot === "emote";
   const takesArt =
-    needsArt || slot === "overlay" || slot === "enemy_seal" || slot === "deck_frame" || slot === "decoration";
+    needsArt || slot === "overlay" || slot === "enemy_seal" || slot === "deck_frame" || slot === "decoration" || slot === "profile_frame";
   const artKind = slot === "table" || slot === "player_card" ? "wallpaper" : "transparent";
 
   async function handleFile(file: File | undefined) {
@@ -363,6 +376,10 @@ export function CosmeticCreatorModal({
           ...base,
           deckFrame: { slice: frameSlice, width: frameWidth, outset: frameOutset },
         };
+      case "profile_frame":
+        return { ...base, profileFrame: { scale: pfScale, lift: pfLift } };
+      case "name_style":
+        return { ...base, nameStyle: { font: nameFont, effect: nameEffect, from: accent, to: nameTo } };
       case "sound":
         return { ...base, sound: { preset: soundPreset, volume: soundVolume, pitch: soundPitch } };
       case "charm":
@@ -595,6 +612,8 @@ export function CosmeticCreatorModal({
                             ? "Opcional: uma partícula em PNG transparente"
                           : slot === "enemy_seal"
                             ? "Opcional: brasão em PNG transparente"
+                          : slot === "profile_frame"
+                            ? "Opcional: PNG transparente deitado (ex.: 1296×600), centro vazio (sem arte = ramos com flores na cor)"
                           : slot === "decoration"
                             ? "Opcional: PNG transparente (ex.: coraçãozinho) que gira junto com a aura"
                             : slot === "deck_frame"
@@ -1002,6 +1021,27 @@ export function CosmeticCreatorModal({
                     </>
                   )}
 
+                  {slot === "profile_frame" && (
+                    <>
+                      <Slider label="Largura" value={pfScale} min={0.9} max={1.25} step={0.01} onChange={setPfScale} format={(v) => `${Math.round(v * 100)}%`} />
+                      <Slider label="Altura fora do cartão" value={pfLift} min={0} max={20} step={0.5} onChange={setPfLift} format={(v) => `${v}%`} />
+                    </>
+                  )}
+
+                  {slot === "name_style" && (
+                    <>
+                      <ColorField label="Segunda cor" value={nameTo} onChange={setNameTo} />
+                      <div>
+                        <span className={LBL}>Letra</span>
+                        <ChipRow options={NAME_FONTS} value={nameFont} onChange={setNameFont} />
+                      </div>
+                      <div>
+                        <span className={LBL}>Efeito</span>
+                        <ChipRow options={NAME_EFFECTS} value={nameEffect} onChange={setNameEffect} />
+                      </div>
+                    </>
+                  )}
+
                   {slot === "title" && (
                     <>
                       <label className="block">
@@ -1047,6 +1087,26 @@ export function CosmeticCreatorModal({
   );
 }
 
+function ChipRow<T extends string>({ options, value, onChange }: { options: { id: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="mt-1 flex flex-wrap gap-1.5">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          type="button"
+          aria-pressed={value === o.id}
+          onClick={() => onChange(o.id)}
+          className={`rounded-full border px-3 py-1.5 text-[12px] transition ${
+            value === o.id ? "border-primary/60 bg-primary/15 text-foreground" : "border-white/10 bg-black/30 text-foreground/70 hover:text-foreground"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 const SLOT_ICON: Record<DynamicSlot, string> = {
   nameplate: "crown",
   decoration: "sparkles",
@@ -1059,6 +1119,8 @@ const SLOT_ICON: Record<DynamicSlot, string> = {
   charm: "gift",
   player_card: "star",
   emote: "sparkles",
+  profile_frame: "crown",
+  name_style: "star",
 };
 
 /* ------------------------------ Prévia ao vivo ------------------------------ */
@@ -1224,6 +1286,27 @@ export function Preview({
             side: config.charm?.side ?? DEFAULT_CHARM.side,
             bounce: config.charm?.bounce ?? DEFAULT_CHARM.bounce,
           }}
+        />
+      </div>
+    );
+  }
+
+  if (slot === "profile_frame" || slot === "name_style") {
+    const n = config.nameStyle;
+    return (
+      <div className={box}>
+        <ProfileLookDemo
+          frame={
+            slot === "profile_frame"
+              ? {
+                  art,
+                  accent,
+                  scale: config.profileFrame?.scale ?? DEFAULT_PROFILE_FRAME.scale,
+                  lift: config.profileFrame?.lift ?? DEFAULT_PROFILE_FRAME.lift,
+                }
+              : null
+          }
+          nameStyle={n ?? null}
         />
       </div>
     );

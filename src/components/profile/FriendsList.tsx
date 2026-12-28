@@ -28,6 +28,7 @@ import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
 import { titleFromEquipped } from "@/lib/eclipse-cosmetics";
 import { useShowcaseStats } from "@/lib/app-settings";
 import { DIVISION_ROMAN, TIER_LABEL } from "@/lib/rank-store";
+import { StyledName, nameStyleByKey } from "@/components/cosmetics/NameStyle";
 import { EmoteBubble } from "@/components/profile/EmoteBubble";
 import { emoteForSpot } from "@/lib/emote-spots";
 
@@ -112,7 +113,9 @@ function FriendRow({ friend }: { friend: Profile }) {
         </span>
         <span className="relative min-w-0 flex-1">
           <span className="flex items-center gap-2">
-            <span className="truncate text-[14.5px] font-semibold text-white">{friend.name}</span>
+            <span className="truncate text-[14.5px] font-semibold text-white">
+              <StyledName name={friend.name} look={nameStyleByKey(equipped.name_style)} />
+            </span>
             {rank && (
               <span
                 className="shrink-0 rounded-full px-1.5 py-px text-[9.5px] font-bold uppercase tracking-wider"

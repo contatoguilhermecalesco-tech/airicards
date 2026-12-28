@@ -800,4 +800,6 @@ export const SLOT_LABEL: Record<string, string> = {
   charm: "Pingente",
   player_card: "Cartão de jogador",
   emote: "Emote da Airi",
+  profile_frame: "Moldura do perfil",
+  name_style: "Estilo do nome",
 };
