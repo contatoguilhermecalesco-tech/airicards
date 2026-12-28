@@ -1,8 +1,7 @@
 // Bloco "Hoje" do Início: o que falta fazer hoje, em ordem de importância.
-// O primeiro item pendente vira o botão "Continuar" do cartão principal.
+// O primeiro item pendente vira o botão do destaque; os outros aparecem na faixa "Jogar agora".
 import { useFeatureEnabled } from "@/lib/app-settings";
-import { Link } from "@tanstack/react-router";
-import { BookOpen, Check, ChevronRight, FileText, Flame, Swords, Target } from "lucide-react";
+import { BookOpen, FileText, Flame, Swords, Target } from "lucide-react";
 import type { ReactNode } from "react";
 
 import { useDailyMissions } from "@/lib/daily-missions";
@@ -133,43 +132,9 @@ export function streakRisk(streak: Streak): string | null {
   return null;
 }
 
-export function TodayList({ items, skip }: { items: AgendaItem[]; skip?: AgendaItem["key"] }) {
-  const rows = items.filter((i) => i.key !== skip);
-  if (rows.length === 0) return null;
-  return (
-    <ul className="divide-y divide-border/60">
-      {rows.map((it) => (
-        <li key={it.key}>
-          <Link
-            to={it.to}
-            className="group flex min-h-12 items-center gap-3 py-2.5 text-left transition hover:opacity-90"
-          >
-            <span
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full ${
-                it.done ? "bg-emerald-400/12 text-emerald-300" : "bg-primary/12 text-primary"
-              }`}
-            >
-              {it.done ? <Check className="h-4 w-4" strokeWidth={2.5} /> : it.icon}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className={`block truncate text-[13px] font-medium ${it.done ? "text-muted-foreground line-through decoration-white/20" : "text-foreground"}`}>
-                {it.label}
-              </span>
-              {it.detail && <span className="block truncate text-[11px] text-muted-foreground">{it.detail}</span>}
-            </span>
-            {!it.done && (
-              <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" />
-            )}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 export function StreakRiskLine({ text }: { text: string }) {
   return (
-    <p className="flex items-center gap-2 rounded-xl border border-warning/25 bg-warning/[0.07] px-3 py-2 text-[12px] font-medium text-warning">
+    <p className="flex items-center gap-2 text-[13px] font-medium text-warning">
       <Flame className="h-4 w-4 shrink-0" />
       {text}
     </p>
