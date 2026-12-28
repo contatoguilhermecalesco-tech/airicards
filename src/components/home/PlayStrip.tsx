@@ -9,10 +9,10 @@ import { PASS_ART, PASS_LEVELS, PASS_START, levelFromXp } from "@/lib/battle-pas
 import { usePassConfigVersion } from "@/lib/battle-pass-config";
 import { currentPassPhase, passNow, pendingClaims, usePass } from "@/lib/battle-pass-store";
 import { useAreaInMaintenance } from "@/lib/maintenance";
-import duelArt from "@/assets/desafios/duel-splash.webp";
-import passArt from "@/assets/desafios/final-splash.webp";
-import missionsArt from "@/assets/desafios/defeat_enemies-splash.webp";
-import examArt from "@/assets/desafios/writing-splash.webp";
+import duelArt from "@/assets/home/duelo.webp";
+import passArt from "@/assets/home/passe.webp";
+import missionsArt from "@/assets/home/missoes.webp";
+import examArt from "@/assets/home/prova.webp";
 
 export function PlayStrip({ agenda }: { agenda: AgendaItem[] }) {
   const duelsOn = useFeatureEnabled("duels");
@@ -33,7 +33,6 @@ export function PlayStrip({ agenda }: { agenda: AgendaItem[] }) {
           <GameTile
             to="/desafios"
             art={missionsArt}
-            focus="60% 40%"
             title="Missões diárias"
             status={missions?.done ? "Tudo feito hoje" : missions?.label.startsWith("Baú") ? "Baú para abrir" : (missions?.detail ?? "Ver as de hoje")}
             ready={missions?.label.startsWith("Baú")}
@@ -42,14 +41,13 @@ export function PlayStrip({ agenda }: { agenda: AgendaItem[] }) {
         </Tile>
         {duelsOn && (
           <Tile area="duels">
-            <GameTile to="/duel" art={duelArt} focus="70% 40%" title="Duelo" status={duel?.label ?? "Desafie um amigo"} ready={duel ? !duel.done : false} />
+            <GameTile to="/duel" art={duelArt} title="Duelo" status={duel?.label ?? "Desafie um amigo"} ready={duel ? !duel.done : false} />
           </Tile>
         )}
         <Tile area="exam">
           <GameTile
             to="/exam"
             art={examArt}
-            focus="68% 40%"
             title="Prova do mês"
             status={exam ? (exam.cta === "Continuar prova" ? exam.detail : `Aberta · ${exam.detail}`) : "Feita neste mês"}
             ready={Boolean(exam)}
@@ -97,7 +95,7 @@ function PassTile() {
     <GameTile
       to="/passe"
       art={bg ?? passArt}
-      focus={bg ? `${PASS_ART.backgroundFrame?.mx ?? 50}% ${PASS_ART.backgroundFrame?.my ?? 50}%` : "70% 40%"}
+      focus={bg ? `${PASS_ART.backgroundFrame?.mx ?? 50}% ${PASS_ART.backgroundFrame?.my ?? 50}%` : undefined}
       title="Passe"
       status={status}
       ready={claims > 0 && phase !== "before"}

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { GameTile } from "@/components/home/GameTile";
-import tileArt from "@/assets/desafios/correct_n-splash.webp";
+import tileArt from "@/assets/home/relampago.webp";
 import { Timer, Zap, X, Hourglass, Lock } from "lucide-react";
 import { useStore } from "@/lib/flashcards-store";
 import { earn } from "@/lib/wallet-store";
@@ -53,7 +53,7 @@ export function AiriLightningCard({ tile = false }: { tile?: boolean }) {
           <GameTile
             art={tileArt}
             title="Desafio relâmpago"
-            status={`${LIGHTNING_SECONDS} segundos · até +${GRADE_TABLE.S.arlys} ✦`}
+            status={`${LIGHTNING_SECONDS}s · até +${GRADE_TABLE.S.arlys} ✦`}
             onClick={() => setOpen(true)}
             ready
           />

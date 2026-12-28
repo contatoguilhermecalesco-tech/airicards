@@ -21,7 +21,7 @@ export type GameTileProps = {
 const BOX =
   "group relative block h-[196px] w-[148px] shrink-0 overflow-hidden rounded-xl bg-[#17151d] text-left outline-none focus-visible:ring-2 focus-visible:ring-primary sm:w-[176px] lg:h-[236px] lg:w-full";
 
-export function GameTile({ art, focus = "68% 40%", title, status, ready, done, off, to, onClick }: GameTileProps) {
+export function GameTile({ art, focus = "50% 18%", title, status, ready, done, off, to, onClick }: GameTileProps) {
   const body = (
     <>
       <img
