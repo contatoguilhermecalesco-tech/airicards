@@ -62,6 +62,8 @@ export type ProfileFrameConfig = {
   scale?: number;
   /** Quanto sobe para fora do cartão, em % da largura. */
   lift?: number;
+  /** PNG da base: abraça o pé do cartão. Vazio = moldura só no topo. */
+  base?: string;
   model?: FrameModel;
   /** Cor dos ramos, da fita ou da corrente (modelos sem PNG). */
   vine?: string;

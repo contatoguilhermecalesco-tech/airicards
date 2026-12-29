@@ -1,6 +1,7 @@
 // Moldura do perfil (slot `profile_frame`): enfeite apoiado no topo do cartão
 // do perfil, passando um pouco para fora. Com arte do Admin usa o PNG; sem
-// arte, usa um dos modelos desenhados pelo app.
+// arte, usa um dos modelos desenhados pelo app. Pode ter também uma base
+// (ProfileFrameBase), que fecha o pé do cartão.
 import { FrameDrawing } from "@/components/cosmetics/ProfileFrameModels";
 import { getDynamicCosmetic, type DynamicCosmeticConfig, type FrameModel, type ProfileFrameConfig } from "@/lib/cosmetic-registry";
 
@@ -9,6 +10,7 @@ export type ProfileFrameDef = Required<ProfileFrameConfig> & { art: string | nul
 export const DEFAULT_PROFILE_FRAME: Required<ProfileFrameConfig> = {
   scale: 1.08,
   lift: 6,
+  base: "",
   model: "flores",
   vine: "#f6f1ff",
   glow: 1,
@@ -59,6 +61,33 @@ const SPARKLES = [
   [1, 58, 2.8, 2.3],
   [98, 62, 2.8, 1.5],
 ];
+
+/** Quanto a base entra no cartão, em % da largura (os galhos sobem pelos lados). */
+const BASE_OVERLAP = 9;
+
+/**
+ * Base da moldura. Vai como ÚLTIMO filho do cartão, no fluxo normal: ela mesma
+ * reserva a própria altura, então nunca cobre o conteúdo. Sai `lift`% para baixo;
+ * quem usa dá essa margem embaixo do cartão.
+ */
+export function ProfileFrameBase({ frame, className = "" }: { frame: ProfileFrameDef; className?: string }) {
+  if (!frame.base) return null;
+  const halo = frame.glow > 0 ? `drop-shadow(0 0 ${5 * frame.glow}px ${frame.accent}99)` : undefined;
+  const art = <img src={frame.base} alt="" draggable={false} className="block h-auto w-full max-w-none" />;
+  return (
+    <div aria-hidden className={`pointer-events-none relative flow-root ${className}`}>
+      <div
+        className="relative"
+        style={{ width: `${frame.scale * 100}%`, marginLeft: `${(1 - frame.scale) * 50}%`, marginTop: `-${BASE_OVERLAP}%`, marginBottom: `-${frame.lift}%` }}
+      >
+        {frame.pulse && frame.glow > 0 && (
+          <div className="frame-pulse absolute inset-0" style={{ filter: `blur(${7 * frame.glow}px) brightness(1.3)` }}>{art}</div>
+        )}
+        <div className="relative" style={{ filter: halo }}>{art}</div>
+      </div>
+    </div>
+  );
+}
 
 /** Coloque dentro de um pai `relative` sem overflow-hidden, com a largura do cartão. */
 export function ProfileFrameArt({

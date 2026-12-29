@@ -1,7 +1,7 @@
 // Mini cartão de perfil para mostrar a moldura e o estilo do nome na loja,
 // no passe e no Admin. O estilo do nome mostra também a lista e o ranking.
 import { StyledName, type NameStyleDef } from "@/components/cosmetics/NameStyle";
-import { ProfileFrameArt, type ProfileFrameDef } from "@/components/cosmetics/ProfileFrame";
+import { ProfileFrameArt, ProfileFrameBase, type ProfileFrameDef } from "@/components/cosmetics/ProfileFrame";
 import { ProfileAvatar } from "@/components/ProfileAvatar";
 import { PROFILES, useCurrentProfile } from "@/lib/profile";
 
@@ -31,6 +31,7 @@ export function ProfileLookDemo({
           </p>
           <p className="mt-1 text-[12px] text-white/50">{me.id}</p>
         </div>
+        {frame && <ProfileFrameBase frame={frame} />}
       </div>
       {nameStyle && (
         <div className="w-full max-w-[280px] text-left">

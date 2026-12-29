@@ -11,7 +11,7 @@ import { EquippedDynamicOverlay } from "@/components/cosmetics/DynamicOverlay";
 import { StyledName, nameStyleByKey } from "@/components/cosmetics/NameStyle";
 import { playerCardByKey, type PlayerCardDef } from "@/components/cosmetics/PlayerCard";
 import { PlayerCardCover } from "@/components/cosmetics/PlayerCardShowcase";
-import { ProfileFrameArt, profileFrameByKey } from "@/components/cosmetics/ProfileFrame";
+import { ProfileFrameArt, ProfileFrameBase, profileFrameByKey } from "@/components/cosmetics/ProfileFrame";
 import { AvatarCrown, NameplateTopCrown, getCrownAccent, getCrownArt } from "@/components/profile/AvatarCrown";
 import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
 import { EmoteBubble } from "@/components/profile/EmoteBubble";
@@ -237,7 +237,7 @@ export function ProfileCard({
     <section
       className="relative rounded-xl max-lg:rounded-t-none"
       // Respiro para a moldura não cobrir o que está acima do cartão.
-      style={{ marginTop: frame ? `${frame.lift}%` : undefined, background: `linear-gradient(180deg, ${top} 0, ${top} 200px, ${tint ? `color-mix(in oklab, ${tint} 7%, ${PANEL})` : PANEL} 100%)` }}
+      style={{ marginTop: frame ? `${frame.lift}%` : undefined, marginBottom: frame?.base ? `${frame.lift}%` : undefined, background: `linear-gradient(180deg, ${top} 0, ${top} 200px, ${tint ? `color-mix(in oklab, ${tint} 7%, ${PANEL})` : PANEL} 100%)` }}
     >
       {/* No celular a capa e a moldura vão de ponta a ponta da tela */}
       <div className="relative max-lg:mx-[calc(-1*clamp(0.75rem,4vw,1.5rem))]">
@@ -385,6 +385,7 @@ export function ProfileCard({
         {actions && <div className="mt-4 flex flex-wrap items-center gap-2">{actions}</div>}
         {children}
       </div>
+      {frame && <ProfileFrameBase frame={frame} className="z-[2] max-lg:mx-[calc(-1*clamp(0.75rem,4vw,1.5rem))] max-lg:[&>div]:!ml-0 max-lg:[&>div]:!w-full" />}
     </section>
   );
 }

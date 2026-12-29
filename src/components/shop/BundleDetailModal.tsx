@@ -1,7 +1,7 @@
 // Bundle detail modal — Valorant/LoL-style. Lists everything inside a bundle,
 // shows individual total, savings and lets the user buy the whole set at once.
 import { StyledName, nameStyleByKey } from "@/components/cosmetics/NameStyle";
-import { ProfileFrameArt, profileFrameByKey } from "@/components/cosmetics/ProfileFrame";
+import { ProfileFrameArt, ProfileFrameBase, profileFrameByKey } from "@/components/cosmetics/ProfileFrame";
 import { CosmeticTitle } from "@/components/profile/CosmeticTitle";
 import { titleFromEquipped } from "@/lib/eclipse-cosmetics";
 import type { ShopPromo } from "@/lib/shop-promo";
@@ -629,7 +629,7 @@ function BundlePreview({
           {bySlot.size} de {contents.length} ativos
         </p>
       </div>
-      <div className={`relative rounded-2xl border border-white/10 bg-black/40 ${profileFrame ? "mx-3 mt-8" : ""}`}>
+      <div className={`relative rounded-2xl border border-white/10 bg-black/40 ${profileFrame ? `mx-3 mt-8 ${profileFrame.base ? "mb-8" : ""}` : ""}`}>
         {profileFrame && <ProfileFrameArt frame={profileFrame} className="z-[1]" />}
         {/* Banner / capa */}
         <div className="relative h-32 w-full overflow-hidden rounded-t-2xl sm:h-36">
@@ -725,6 +725,7 @@ function BundlePreview({
             {bySlot.size} de {contents.length} slots equipados
           </p>
         </div>
+        {profileFrame && <ProfileFrameBase frame={profileFrame} />}
       </div>
       <p className="mt-1.5 text-center text-[10px] text-muted-foreground">
         Ative ou desative cada item abaixo para simular seu perfil.

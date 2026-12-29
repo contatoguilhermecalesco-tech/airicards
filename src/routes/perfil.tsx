@@ -260,7 +260,7 @@ const SLOT_META: Record<
   },
   profile_frame: {
     label: "Moldura do perfil",
-    hint: "Enfeite no topo do cartão do seu perfil.",
+    hint: "Enfeite em volta do cartão do seu perfil.",
     icon: Frame,
   },
   name_style: {

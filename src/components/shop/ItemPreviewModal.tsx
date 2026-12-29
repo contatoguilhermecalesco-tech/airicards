@@ -130,7 +130,7 @@ const SLOT_WHERE: Record<string, string> = {
   charm: "Pendurado na carta: balança ao virar, acertar e errar. Toque para empurrar.",
   player_card: "Vitrine no seu perfil e faixa atrás do seu nome no ranking e no duelo.",
   emote: "Mande para o adversário durante o duelo. Aparece na hora na tela dele.",
-  profile_frame: "Enfeite no topo do cartão do seu perfil.",
+  profile_frame: "Enfeite em volta do cartão do seu perfil.",
   name_style: "Muda a letra, as cores e o brilho do seu nome no perfil, na lista de amigos, no ranking e no duelo.",
 };
 

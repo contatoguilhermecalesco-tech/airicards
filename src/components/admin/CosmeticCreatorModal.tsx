@@ -79,7 +79,7 @@ const SLOTS: { id: DynamicSlot; label: string; hint: string; Icon: LucideIcon }[
   { id: "charm", label: "Pingente", hint: "Chaveiro pendurado na carta", Icon: Gem },
   { id: "player_card", label: "Cartão", hint: "Cartão de jogador: perfil, ranking e duelo", Icon: IdCard },
   { id: "emote", label: "Emote", hint: "Reação da Airi enviada no duelo", Icon: Smile },
-  { id: "profile_frame", label: "Moldura de perfil", hint: "Enfeite no topo do cartão do perfil", Icon: Frame },
+  { id: "profile_frame", label: "Moldura de perfil", hint: "Topo e base do cartão do perfil", Icon: Frame },
   { id: "name_style", label: "Estilo do nome", hint: "Letra, cores e brilho do nome", Icon: CaseSensitive },
 ];
 
@@ -240,6 +240,7 @@ export function CosmeticCreatorModal({
 
   const [pfScale, setPfScale] = useState(c0.profileFrame?.scale ?? DEFAULT_PROFILE_FRAME.scale);
   const [pfLift, setPfLift] = useState(c0.profileFrame?.lift ?? DEFAULT_PROFILE_FRAME.lift);
+  const [pfBase, setPfBase] = useState(c0.profileFrame?.base ?? "");
   const [pfModel, setPfModel] = useState(c0.profileFrame?.model ?? DEFAULT_PROFILE_FRAME.model);
   const [pfVine, setPfVine] = useState(c0.profileFrame?.vine ?? DEFAULT_PROFILE_FRAME.vine);
   const [pfGlow, setPfGlow] = useState(c0.profileFrame?.glow ?? DEFAULT_PROFILE_FRAME.glow);
@@ -289,6 +290,7 @@ export function CosmeticCreatorModal({
     if (next === slot || editing) return;
     setSlot(next);
     setArt(null);
+    setPfBase("");
     setBaseFit(null);
     setErr(null);
   }
@@ -334,6 +336,21 @@ export function CosmeticCreatorModal({
       const url = await uploadCosmeticArt(key || "rascunho", file, artKind);
       setUploads((u) => [...u, url]);
       setArt(url);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Falha no envio da imagem.");
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  async function handleFrameBase(file: File | undefined) {
+    if (!file) return;
+    setErr(null);
+    setUploading(true);
+    try {
+      const url = await uploadCosmeticArt(key || "rascunho", file, "transparent");
+      setUploads((u) => [...u, url]);
+      setPfBase(url);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Falha no envio da imagem.");
     } finally {
@@ -415,6 +432,7 @@ export function CosmeticCreatorModal({
           profileFrame: {
             scale: pfScale,
             lift: pfLift,
+            base: pfBase,
             model: pfModel,
             vine: pfVine,
             glow: pfGlow,
@@ -453,11 +471,13 @@ export function CosmeticCreatorModal({
       return setErr("Chave: use 2 a 40 letras minúsculas, números ou _.");
     if (needsArt && !art) return setErr("Envie a arte antes de criar.");
     if (slot === "title" && !titleText.trim()) return setErr("Escreva o texto do título.");
+    const finalBase = slot === "profile_frame" ? pfBase : "";
     setSaving(true);
     try {
       if (editing && initial) {
         const before = init.dyn?.artUrl ?? null;
         const finalArt = takesArt ? art : null;
+        const beforeBase = c0.profileFrame?.base;
         const item = await updateDynamicCosmetic(initial, {
           name: name.trim(),
           description: desc.trim(),
@@ -469,8 +489,9 @@ export function CosmeticCreatorModal({
         const dyn = toDynamicCosmetic(item);
         if (dyn) upsertDynamicCosmetic(dyn);
         // Descarta envios não usados e a arte antiga, se foi trocada.
-        const stale = uploads.filter((u) => u !== finalArt);
+        const stale = uploads.filter((u) => u !== finalArt && u !== finalBase);
         if (before && before !== finalArt) stale.push(before);
+        if (beforeBase && beforeBase !== finalBase) stale.push(beforeBase);
         void Promise.all(stale.map((u) => removeBundleSplashFile(u)));
         onCreated(item);
         return;
@@ -489,7 +510,7 @@ export function CosmeticCreatorModal({
       const dyn = toDynamicCosmetic(item);
       if (dyn) upsertDynamicCosmetic(dyn);
       // As imagens usadas ficam; descarta só as que foram trocadas.
-      void Promise.all(uploads.filter((u) => u !== art).map((u) => removeBundleSplashFile(u)));
+      void Promise.all(uploads.filter((u) => u !== art && u !== finalBase).map((u) => removeBundleSplashFile(u)));
       onCreated(item);
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Não foi possível criar o cosmético.");
@@ -698,6 +719,7 @@ export function CosmeticCreatorModal({
                   {takesArt && (
                     <ArtDrop
                       art={art}
+                      name={slot === "profile_frame" ? "topo" : undefined}
                       uploading={uploading}
                       hint={
                         slot === "table"
@@ -707,7 +729,7 @@ export function CosmeticCreatorModal({
                           : slot === "enemy_seal"
                             ? "Opcional: brasão em PNG transparente"
                           : slot === "profile_frame"
-                            ? "Opcional: PNG transparente deitado (ex.: 1296×600), centro vazio (sem arte = o modelo escolhido)"
+                            ? "Topo: PNG transparente deitado (ex.: 1600×640), centro vazio (sem arte = o modelo escolhido)"
                           : slot === "decoration"
                             ? "Opcional: PNG transparente (ex.: coraçãozinho) que gira junto com a aura"
                             : slot === "deck_frame"
@@ -725,6 +747,17 @@ export function CosmeticCreatorModal({
                         setArt(null);
                         setBaseFit(null);
                       }}
+                    />
+                  )}
+
+                  {slot === "profile_frame" && (
+                    <ArtDrop
+                      art={pfBase || null}
+                      name="base"
+                      uploading={uploading}
+                      hint="Opcional: base em PNG transparente (ex.: 1600×480), fecha o pé do cartão"
+                      onFile={handleFrameBase}
+                      onClear={() => setPfBase("")}
                     />
                   )}
 
@@ -1598,12 +1631,15 @@ export function Preview({
 
 function ArtDrop({
   art,
+  name = "arte",
   uploading,
   hint,
   onFile,
   onClear,
 }: {
   art: string | null;
+  /** Nome da peça nos botões. */
+  name?: string;
   uploading: boolean;
   hint: string;
   onFile: (f: File | undefined) => void;
@@ -1647,13 +1683,13 @@ function ArtDrop({
           ) : (
             <Upload className="h-4 w-4" />
           )}
-          {art ? "Trocar arte" : "Enviar arte"}
+          {art ? `Trocar ${name}` : `Enviar ${name}`}
         </button>
         {art && (
           <button
             type="button"
             onClick={onClear}
-            aria-label="Remover arte"
+            aria-label={`Remover ${name}`}
             className="grid h-11 w-11 place-items-center rounded-xl border border-white/10 bg-white/[0.04] text-foreground/70 hover:text-red-300"
           >
             <Trash2 className="h-4 w-4" />
