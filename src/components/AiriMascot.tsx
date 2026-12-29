@@ -3,11 +3,11 @@ import airiEstudoFeito from "@/assets/airi-emotes/airi-estudo-feito-cut.png";
 import airiStreakPerdida from "@/assets/airi-emotes/airi-streak-gelada.webp";
 import airiCorreStreak from "@/assets/airi-emotes/airi-corre-streak-cut.png";
 import airiMeiaNoite from "@/assets/airi-emotes/airi-meia-noite-cut.png";
-import airiReading from "@/assets/airi-emotes/airi-focus-reading.png";
-import airiListening from "@/assets/airi-emotes/airi-focus-listening.png";
-import airiSpeaking from "@/assets/airi-emotes/airi-focus-speaking.png";
-import airiGrammar from "@/assets/airi-emotes/airi-focus-grammar.png";
-import airiWriting from "@/assets/airi-emotes/airi-focus-writing.png";
+import airiReading from "@/assets/study/airi-reading.webp";
+import airiListening from "@/assets/study/airi-listening.webp";
+import airiSpeaking from "@/assets/study/airi-speaking.webp";
+import airiGrammar from "@/assets/study/airi-grammar.webp";
+import airiWriting from "@/assets/study/airi-writing.webp";
 
 import { useStreak, useCardsReviewedToday } from "@/lib/flashcards-store";
 
