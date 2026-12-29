@@ -13,6 +13,7 @@ import {
   type Tier,
 } from "@/lib/rank-store";
 import { PLACEMENT_EVENTS, seasonLabel } from "@/lib/season-engine";
+import { useSeasonWelcome } from "@/lib/season-welcome-store";
 import { earn } from "@/lib/wallet-store";
 import airiCeremony from "@/assets/airi-emotes/airi-season-ceremony.png";
 
@@ -25,7 +26,9 @@ function rankName(tier: Tier, division: Division) {
 /** Cerimônia global da virada: memória do split, soft reset, prêmio e novo elo. */
 export function SeasonResetCeremony() {
   const rank = useRank();
-  const transition = rank.seasonTransition;
+  // Primeiro a Airi dá as boas-vindas; a cerimônia vem logo depois.
+  const { checked, pending: welcome } = useSeasonWelcome();
+  const transition = checked && !welcome ? rank.seasonTransition : undefined;
   const transitionKey = transition ? `${transition.from.season}:${transition.toSeason}` : "";
   const [stage, setStage] = useState(0);
   const [claiming, setClaiming] = useState(false);

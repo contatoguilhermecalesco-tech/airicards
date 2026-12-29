@@ -97,6 +97,25 @@ describe("LP abaixo de Mestre", () => {
     expect(m.getRank().history[0].delta).toBe(9);
   });
 
+  it("a perda do dia é cobrada uma vez só, mesmo se a marca do perfil sumir", async () => {
+    const m = await start({ lp: 90 });
+    m.awardLp(-12, "punish.decay:15d");
+    m.awardLp(-3, "punish.enemies_ignored:1");
+    m.awardLp(-12, "punish.decay:15d");
+    m.awardLp(-3, "punish.enemies_ignored:2");
+    expect(m.getRank().lp).toBe(75);
+    // Erros de revisão continuam contando todos.
+    m.awardLp(-4, "review.wrong");
+    m.awardLp(-4, "review.wrong");
+    expect(m.getRank().lp).toBe(67);
+  });
+
+  it("a perda de ontem não impede a de hoje", async () => {
+    const m = await start({ lp: 90, history: [ev(24 * 60, -12, "punish.decay:14d")] });
+    m.awardLp(-12, "punish.decay:15d");
+    expect(m.getRank().lp).toBe(78);
+  });
+
   it("sem power-up o ganho e a perda continuam iguais", async () => {
     const m = await start();
     m.awardLp(3, "review.easy");

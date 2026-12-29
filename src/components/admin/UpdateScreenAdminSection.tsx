@@ -1,9 +1,10 @@
 // Admin → Tela de atualização: liga/desliga a tela "Instalar atualização",
 // define a versão anunciada e pode mostrar a tela de novo para todos.
-import { Check, Clock, Eye, Loader2, RefreshCw, RotateCcw } from "lucide-react";
+import { Check, Clock, Eye, Loader2, PartyPopper, RefreshCw, RotateCcw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { confirmAction } from "@/components/ConfirmAction";
+import { previewSeasonWelcome } from "@/components/season/SeasonWelcomeOverlay";
 import { previewUpdateScreen } from "@/components/UpdateInstaller";
 import { setSetting, useAppSettings } from "@/lib/app-settings";
 import { APP_VERSION } from "@/lib/app-version";
@@ -295,6 +296,17 @@ export function UpdateScreenAdminSection() {
           <span className="min-w-0">
             <span className="block text-sm font-medium text-foreground">Ver prévia</span>
             <span className="block text-xs text-muted-foreground">Abre a tela só aqui, sem avisar ninguém.</span>
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={previewSeasonWelcome}
+          className="flex w-full items-center gap-3 rounded-xl px-1 py-2.5 text-left transition hover:bg-white/[0.03]"
+        >
+          <PartyPopper className="h-4 w-4 shrink-0 text-primary" />
+          <span className="min-w-0">
+            <span className="block text-sm font-medium text-foreground">Ver boas-vindas da temporada</span>
+            <span className="block text-xs text-muted-foreground">Aparece uma vez por pessoa, depois da atualização, quando a temporada começa.</span>
           </span>
         </button>
         <button

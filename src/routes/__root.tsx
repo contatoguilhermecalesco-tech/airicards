@@ -62,6 +62,9 @@ const StreakMilestoneOverlay = lazy(() =>
 const StreakChangeOverlay = lazy(() =>
   import("../components/StreakChangeOverlay").then((m) => ({ default: m.StreakChangeOverlay })),
 );
+const SeasonWelcomeOverlay = lazy(() =>
+  import("../components/season/SeasonWelcomeOverlay").then((m) => ({ default: m.SeasonWelcomeOverlay })),
+);
 const OnboardingTour = lazy(() =>
   import("../components/OnboardingTour").then((m) => ({ default: m.OnboardingTour })),
 );
@@ -1014,6 +1017,7 @@ function RootComponent() {
           <MaintenanceGate><Outlet /></MaintenanceGate>
           <BottomBar />
           <Suspense fallback={null}>
+            <SeasonWelcomeOverlay />
             <SeasonResetCeremony />
             <RankPromotionOverlay />
             <StreakMilestoneOverlay />

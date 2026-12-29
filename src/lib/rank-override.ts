@@ -87,6 +87,16 @@ function eventKey(e: RankEvent): string {
   return `${e.reason.split(":")[0]}|${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
 }
 
+/**
+ * Esta perda do dia (inimigas, inatividade, sequência) já foi cobrada? Na virada
+ * do dia o perfil antigo pode chegar do banco e apagar a marca de "já cobrado".
+ */
+export function alreadyCharged(history: RankEvent[] | undefined, reason: string, at = Date.now()): boolean {
+  if (!reason.startsWith("punish.") && reason !== "streak.broken") return false;
+  const key = eventKey({ at, delta: 0, reason });
+  return (history ?? []).some((e) => eventKey(e) === key);
+}
+
 /** Eventos de `other` que `base` não tem e que ainda valem (temporada e ajuste do admin atuais). */
 export function missingEvents(base: RankState, other: RankState, now = new Date()): RankEvent[] {
   const mine = base.history ?? [];

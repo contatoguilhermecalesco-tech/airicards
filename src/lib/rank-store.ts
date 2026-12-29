@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { getCurrentProfile, subscribeProfile, PROFILES } from "@/lib/profile";
 import { supabase } from "@/integrations/supabase/client";
-import { missingEvents, pickCanonicalRank, RANK_HISTORY_MAX } from "@/lib/rank-override";
+import { alreadyCharged, missingEvents, pickCanonicalRank, RANK_HISTORY_MAX } from "@/lib/rank-override";
 import { consumePowerup, getWallet } from "@/lib/wallet-store";
 import { toast } from "sonner";
 import { seasonFor, isPreSeasonId, softReset, seasonReward, placementDelta, createSeasonTransition, PLACEMENT_EVENTS, type SeasonRecord, type SeasonTransition } from "@/lib/season-engine";
@@ -603,6 +603,9 @@ export function awardLp(delta: number, reason: string, multiplier = 1): {
   promoWon: boolean;
   promoLost: boolean;
 } {
+  if (alreadyCharged(state.history, reason)) {
+    return { state, promoted: false, demoted: false, promoStarted: false, promoWon: false, promoLost: false };
+  }
   const calibrating = (state.placementsLeft ?? 0) > 0;
   const raw = Math.round(delta * multiplier);
   const finalDelta = calibrating ? placementDelta(raw) : raw;

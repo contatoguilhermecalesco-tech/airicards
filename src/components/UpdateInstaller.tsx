@@ -9,6 +9,7 @@ import doneImg from "@/assets/airi-emotes/airi-update-done.webp";
 import { useAppVersion } from "@/lib/app-version";
 import { appSettingsLoaded, useAppSettings } from "@/lib/app-settings";
 import { playSuccessSound } from "@/lib/notification-sound";
+import { setUpdateScreenOpen } from "@/lib/season-welcome-store";
 import { markUpdateInstalled, useWallet } from "@/lib/wallet-store";
 
 const KEY = "airi.installedVersion.v1";
@@ -111,6 +112,12 @@ export function UpdateInstaller() {
       cancelAnimationFrame(raf.current);
     };
   }, []);
+
+  // As boas-vindas da temporada esperam esta tela fechar.
+  useEffect(() => {
+    setUpdateScreenOpen(open);
+    return () => setUpdateScreenOpen(false);
+  }, [open]);
 
   function install() {
     setPhase("installing");
