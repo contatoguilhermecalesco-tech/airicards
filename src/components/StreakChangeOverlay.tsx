@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { onStreakChange, type StreakChangeEvent } from "@/lib/flashcards-store";
 import airiEstudoFeito from "@/assets/airi-emotes/airi-estudo-feito-cut.png";
-import airiStreakPerdida from "@/assets/airi-emotes/airi-streak-perdida-cut.png";
+import airiStreakPerdida from "@/assets/airi-emotes/airi-streak-gelada.webp";
 
 /**
  * Overlay global — dá feedback visual imediato ao GANHAR ou PERDER

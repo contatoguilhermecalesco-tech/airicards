@@ -1,3 +1,5 @@
+import { useId } from "react";
+
 /**
  * Chama grande da Central de Streak: cresce e muda de cor conforme a sequência.
  * (Separada de StreakFlame.tsx, que é o medalhão cosmético da loja.)
@@ -99,6 +101,8 @@ export function StreakBigFlame({
   const out = !frozen && t.id === "out";
   const moving = !frozen && !out;
   const s = t.scale;
+  // Cada chama tem os próprios degradês: repetidos, uma chama escondida apaga a outra.
+  const uid = `${t.id}-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
 
   return (
     <div className="sbf relative" style={{ width: size, height: size * 1.25 }} aria-hidden="true">
@@ -116,11 +120,11 @@ export function StreakBigFlame({
       />
       <svg viewBox="0 0 120 160" className="absolute inset-0 h-full w-full overflow-visible">
         <defs>
-          <linearGradient id={`sbf-o-${t.id}`} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`sbf-o-${uid}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={t.mid} />
             <stop offset="1" stopColor={t.outer} />
           </linearGradient>
-          <linearGradient id={`sbf-m-${t.id}`} x1="0" y1="0" x2="0" y2="1">
+          <linearGradient id={`sbf-m-${uid}`} x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={t.core} />
             <stop offset="1" stopColor={t.mid} />
           </linearGradient>
@@ -149,10 +153,10 @@ export function StreakBigFlame({
               />
             ))}
           <g style={{ transformOrigin: "60px 152px", animation: moving ? "sbf-a 1.9s ease-in-out infinite" : undefined }}>
-            <path d={OUTER} fill={`url(#sbf-o-${t.id})`} transform={out ? shrink : undefined} />
+            <path d={OUTER} fill={`url(#sbf-o-${uid})`} transform={out ? shrink : undefined} />
           </g>
           <g style={{ transformOrigin: "60px 150px", animation: moving ? "sbf-b 1.4s ease-in-out infinite" : undefined }}>
-            <path d={MID} fill={`url(#sbf-m-${t.id})`} transform={out ? shrink : undefined} />
+            <path d={MID} fill={`url(#sbf-m-${uid})`} transform={out ? shrink : undefined} />
           </g>
           <g style={{ transformOrigin: "60px 147px", animation: moving ? "sbf-c 1.1s ease-in-out infinite" : undefined }}>
             <path d={CORE} fill={t.core} opacity={0.95} transform={out ? shrink : undefined} />

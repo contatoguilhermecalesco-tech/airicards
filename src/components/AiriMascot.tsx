@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import airiEstudoFeito from "@/assets/airi-emotes/airi-estudo-feito-cut.png";
-import airiStreakPerdida from "@/assets/airi-emotes/airi-streak-perdida-cut.png";
+import airiStreakPerdida from "@/assets/airi-emotes/airi-streak-gelada.webp";
 import airiCorreStreak from "@/assets/airi-emotes/airi-corre-streak-cut.png";
 import airiMeiaNoite from "@/assets/airi-emotes/airi-meia-noite-cut.png";
 import airiReading from "@/assets/airi-emotes/airi-focus-reading.png";
