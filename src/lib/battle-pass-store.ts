@@ -387,15 +387,25 @@ export async function claimBonus(): Promise<string[]> {
   return [`${n * BONUS_ARLYS} ✦`];
 }
 
+let buying = false;
+
 /** Compra o Passe Premium com Arlys. */
-export async function buyPremium(): Promise<"ok" | "owned" | "no_funds" | "closed"> {
+export async function buyPremium(): Promise<"ok" | "owned" | "no_funds" | "closed" | "offline" | "busy"> {
+  if (buying) return "busy"; // segundo toque não cobra de novo
   if (!isStoreHydrated() || !passConfigReady() || currentPassPhase() === "ended") return "closed";
   if (!archivePreviousSeason()) return "closed";
   if (getPass().premium) return "owned";
-  const ok = await spend(PREMIUM_PRICE, `Passe Premium · ${PASS_NAME}`);
-  if (!ok) return "no_funds";
-  save({ ...getPass(), premium: true, premiumAt: Date.now() });
-  return "ok";
+  // Sem internet a cobrança não chega ao banco, então nem começa.
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return "offline";
+  buying = true;
+  try {
+    const ok = await spend(PREMIUM_PRICE, `Passe Premium · ${PASS_NAME}`);
+    if (!ok) return "no_funds";
+    save({ ...getPass(), premium: true, premiumAt: Date.now() });
+    return "ok";
+  } finally {
+    buying = false;
+  }
 }
 
 /** Quantos prêmios estão esperando resgate (para o selo no menu). */

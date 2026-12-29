@@ -306,9 +306,12 @@ function PassPage() {
     setBusy(true);
     try {
       const r = await buyPremium();
-      if (r === "ok") toast.success("Passe Premium liberado!", { description: "Os prêmios dos níveis já alcançados estão esperando." });
+      if (r === "ok") toast.success("Passe comprado!", { description: "Os prêmios dos níveis já alcançados estão esperando." });
       else if (r === "no_funds") toast.error(`Faltam Arlys: o Passe Premium custa ${PREMIUM_PRICE} ✦.`);
+      else if (r === "offline") toast.error("Você está sem internet. Nada foi cobrado.");
       else if (r === "closed") toast("A temporada já terminou.");
+    } catch {
+      toast.error("Não deu para comprar agora. Confira a internet e tente de novo.");
     } finally {
       setBusy(false);
     }
@@ -650,7 +653,9 @@ function PassPage() {
                   title={phase === "before" ? `Disponível a partir de ${startLabel}` : undefined}
                 >
                   <Crown className="h-4 w-4" />
-                  {phase === "before" ? `Premium · ${startLabel}` : `Premium · ${PREMIUM_PRICE} ✦`}
+                  Comprar passe
+                  {/* Com o "Resgatar" ao lado, o preço não cabe no celular: ele aparece na janela. */}
+                  {phase === "active" && <span className={claimSelected || pending > 0 ? "hidden sm:inline" : undefined}>· {PREMIUM_PRICE} ✦</span>}
                 </button>
               ) : (
                 <span
@@ -1109,7 +1114,7 @@ function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCance
         <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase" style={{ color: GOLD, letterSpacing: "0.16em" }}>
           <Crown className="h-3.5 w-3.5" /> Passe Premium
         </p>
-        <h3 className="mt-1.5 text-[19px] font-semibold text-foreground">Liberar por {PREMIUM_PRICE} ✦?</h3>
+        <h3 className="mt-1.5 text-[19px] font-semibold text-foreground">Comprar o passe por {PREMIUM_PRICE} ✦?</h3>
         <ul className="mt-3 space-y-1.5 text-[13px] text-muted-foreground">
           {premiumPerks().map((t) => (
             <li key={t}>• {t}</li>
@@ -1129,7 +1134,7 @@ function ConfirmBuy({ balance, onCancel, onConfirm }: { balance: number; onCance
             className="h-11 flex-1 rounded-full text-[13.5px] font-semibold text-[#1d1830] disabled:opacity-50"
             style={{ background: GOLD }}
           >
-            Liberar
+            Comprar
           </button>
         </div>
       </div>
