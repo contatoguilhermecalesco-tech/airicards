@@ -711,9 +711,10 @@ function BottomBar() {
   const unreadNews = useChangelogUnread();
   const scrolledAway = useHideOnScroll({ disabled: moreOpen || isReview });
   const navHidden = scrolledAway && !moreOpen;
+  // Todo hook fica antes do return: entrar e sair da revisão não pode mudar a contagem.
+  const inMaintenance = useInMaintenance();
   if (isReview) return null;
 
-  const inMaintenance = useInMaintenance();
   const items: Array<{
     key: string;
     to?: string;

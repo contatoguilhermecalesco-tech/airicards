@@ -822,17 +822,30 @@ export function resetRank() {
   emit();
 }
 
+/** Só para exibir: não grava nada. O mesmo objeto devolve sempre o mesmo resultado. */
+const seasonView = new WeakMap<RankState, { season: string; view: RankState }>();
+function inCurrentSeason(s: RankState): RankState {
+  const season = seasonFor(new Date()).id;
+  if (!s.season || s.season === season) return s;
+  const hit = seasonView.get(s);
+  if (hit?.season === season) return hit.view;
+  const view = applySeason(s);
+  seasonView.set(s, { season, view });
+  return view;
+}
+
 /** Lê o rank de qualquer perfil (nuvem quando disponível, senão cache local).
  *  Retorna null quando o perfil ainda não tem histórico. */
 export function readRankForProfile(profileId: string): RankState | null {
+  // Quem ainda não abriu o app depois da virada aparece já na temporada nova.
   const remote = remoteRanks.get(profileId);
-  if (remote) return remote;
+  if (remote) return inCurrentSeason(remote);
   if (!isBrowser()) return null;
   try {
     const raw = localStorage.getItem(keyFor(profileId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as RankState;
-    return { ...INITIAL_RANK, ...parsed };
+    return inCurrentSeason({ ...INITIAL_RANK, ...parsed });
   } catch {
     return null;
   }

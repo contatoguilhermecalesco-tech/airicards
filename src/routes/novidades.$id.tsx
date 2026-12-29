@@ -120,12 +120,6 @@ function NovidadeDetailPage() {
     void initBundleConcepts();
   }, []);
 
-  if (id.startsWith("concept:")) {
-    const conceptId = id.slice("concept:".length);
-    const concept = concepts.find((c) => c.id === conceptId) ?? null;
-    return <ConceptDetail concept={concept} onBack={() => navigate({ to: "/novidades" })} />;
-  }
-
   const index = entries.findIndex((e) => e.id === id);
   const entry = index >= 0 ? entries[index] : null;
   const prev = index > 0 ? entries[index - 1] : null; // mais recente
@@ -143,6 +137,13 @@ function NovidadeDetailPage() {
     if (!entry) return "";
     return (entry.notes && entry.notes.trim()) || entry.body;
   }, [entry]);
+
+  // Depois dos hooks: trocar entre novidade e conceito não pode mudar a contagem.
+  if (id.startsWith("concept:")) {
+    const conceptId = id.slice("concept:".length);
+    const concept = concepts.find((c) => c.id === conceptId) ?? null;
+    return <ConceptDetail concept={concept} onBack={() => navigate({ to: "/novidades" })} />;
+  }
 
 
 
