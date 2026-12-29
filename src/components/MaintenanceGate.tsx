@@ -60,7 +60,7 @@ export function MaintenanceScreen({
         {wholeApp ? "Manutenção geral" : `${areaLabel(areaKey)} em manutenção`}
       </p>
       <h1 className="relative mt-2 text-[28px] font-bold leading-tight text-white">A Airi está consertando isso</h1>
-      <p className="relative mt-3 max-w-sm text-[14.5px] leading-relaxed text-white/65">{message}</p>
+      <p className="relative mt-3 max-w-md whitespace-pre-line text-balance text-[14.5px] leading-relaxed text-white/65">{message}</p>
 
       {countdown && (
         <div className="relative mt-7">

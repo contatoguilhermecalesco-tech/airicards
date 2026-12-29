@@ -5,6 +5,7 @@
  */
 import { useSyncExternalStore } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import { useIsAdmin } from "@/lib/profile";
 
 export type MaintenanceRow = {
   area_key: string;
@@ -109,12 +110,33 @@ export function blockingRow(
 let rows: MaintenanceRow[] = [];
 let loaded = false;
 let started = false;
+
+/** Última resposta do banco: ao abrir, a tela já nasce fechada em vez de piscar o conteúdo. */
+const CACHE_KEY = "airi.maintenance.v1";
+function readCache(): MaintenanceRow[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CACHE_KEY) ?? "[]");
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+function writeCache(list: MaintenanceRow[]) {
+  try {
+    localStorage.setItem(CACHE_KEY, JSON.stringify(list.filter((r) => r.enabled)));
+  } catch {
+    /* sem localStorage: só perde o atalho */
+  }
+}
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
 async function load() {
   const { data, error } = await supabase.from("app_area_maintenance").select("*");
-  if (!error) rows = (data ?? []) as MaintenanceRow[];
+  if (!error) {
+    rows = (data ?? []) as MaintenanceRow[];
+    writeCache(rows);
+  }
   // Só em desenvolvimento: permite testar telas em manutenção sem mexer no banco.
   if (import.meta.env.DEV && window.localStorage.getItem("airi.dev.ignoreMaintenance") === "1") rows = [];
   loaded = true;
@@ -127,6 +149,11 @@ export const reloadMaintenance = load;
 function start() {
   if (started || typeof window === "undefined") return;
   started = true;
+  const cached = readCache();
+  if (cached.some((r) => isActive(r))) {
+    rows = cached;
+    loaded = true;
+  }
   void load();
   supabase
     .channel("app-area-maintenance")
@@ -163,6 +190,14 @@ export function useMaintenance(): { rows: MaintenanceRow[]; loaded: boolean } {
     () => serverSnapshot,
   );
   return snap;
+}
+
+/** O app inteiro está fechado para esta pessoa (o Admin costuma passar). */
+export function useAppClosed(): boolean {
+  const { rows } = useMaintenance();
+  const isAdmin = useIsAdmin();
+  const block = blockingRow(rows, "/", isAdmin);
+  return !!block && !block.adminBypass;
 }
 
 /** A área está em manutenção agora (para mostrar o pontinho na navegação). */

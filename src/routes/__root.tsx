@@ -20,7 +20,7 @@ import airiLogo from "../assets/airi-logo.png.asset.json";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { ProfileGate } from "../components/ProfileGate";
 import { MaintenanceGate } from "../components/MaintenanceGate";
-import { APP_WIDE_KEY, isActive as maintActive, useMaintenance } from "@/lib/maintenance";
+import { APP_WIDE_KEY, isActive as maintActive, useAppClosed, useMaintenance } from "@/lib/maintenance";
 
 /** Diz se a área está em manutenção agora (pontinho na navegação). */
 function useInMaintenance() {
@@ -585,6 +585,9 @@ function TopBar() {
   }, [moreOpen]);
 
   const inMaintenanceDesk = useInMaintenance();
+  // App fechado: o menu não abre, para não adiantar o que vem por aí.
+  const closed = useAppClosed();
+  const showMore = moreOpen && !closed;
   if (isReview) return null;
 
   const navItems = [
@@ -641,19 +644,22 @@ function TopBar() {
               <button
                 type="button"
                 onClick={() => setMoreOpen((open) => !open)}
-                className={`${pillLink(isMoreActive || moreOpen)} relative`}
+                disabled={closed}
+                title={closed ? "Em manutenção" : undefined}
+                className={`${pillLink(isMoreActive || showMore)} relative disabled:pointer-events-none disabled:opacity-45`}
                 aria-haspopup="menu"
-                aria-expanded={moreOpen}
+                aria-expanded={showMore}
               >
                 Recursos
-                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${moreOpen ? "rotate-180" : ""}`} />
-                {unreadNews > 0 && (
+                <ChevronDown className={`h-3.5 w-3.5 transition-transform duration-200 ${showMore ? "rotate-180" : ""}`} />
+                {inMaintenanceDesk(APP_WIDE_KEY) && <span title="Em manutenção" className="absolute right-1 top-1 h-2 w-2 rounded-full bg-amber-400" />}
+                {unreadNews > 0 && !inMaintenanceDesk(APP_WIDE_KEY) && (
                   <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-primary px-1 text-[9.5px] font-semibold text-primary-foreground">
                     {unreadNews}
                   </span>
                 )}
               </button>
-              {moreOpen && (
+              {showMore && (
                 <div className="airi-mega-menu absolute left-1/2 top-full mt-3 w-[min(680px,calc(100vw-3rem))] -translate-x-1/2 overflow-hidden rounded-2xl p-3 animate-in fade-in slide-in-from-top-2 duration-200" role="menu">
                   <div className="grid grid-cols-[1.15fr_0.85fr] gap-3">
                     <div className="grid grid-cols-2 gap-1">
@@ -716,6 +722,7 @@ function BottomBar() {
   const navHidden = scrolledAway && !moreOpen;
   // Todo hook fica antes do return: entrar e sair da revisão não pode mudar a contagem.
   const inMaintenance = useInMaintenance();
+  const closed = useAppClosed();
   if (isReview) return null;
 
   const items: Array<{
@@ -732,7 +739,7 @@ function BottomBar() {
     { key: "/library", to: "/library", label: "Biblioteca", icon: Library, active: pathname.startsWith("/library"), maintenance: inMaintenance("library") },
     { key: "/study", to: "/study", label: "Estudo", icon: GraduationCap, active: pathname.startsWith("/study"), maintenance: inMaintenance("study") },
     { key: "/social", to: "/social", label: "Social", icon: Users2, active: pathname.startsWith("/social") || pathname.startsWith("/duel"), maintenance: inMaintenance("social") },
-    { key: "more", label: "Mais", icon: MoreHorizontal, active: isMoreActive, isMore: true, badge: unreadNews },
+    { key: "more", label: "Mais", icon: MoreHorizontal, active: isMoreActive, isMore: true, badge: closed ? 0 : unreadNews, maintenance: inMaintenance(APP_WIDE_KEY) },
   ];
 
   return (
@@ -776,9 +783,11 @@ function BottomBar() {
                   <button
                     type="button"
                     onClick={() => setMoreOpen(true)}
-                    className={cls}
+                    disabled={closed}
+                    title={closed ? "Em manutenção" : undefined}
+                    className={`${cls} disabled:pointer-events-none disabled:opacity-45`}
                     aria-haspopup="dialog"
-                    aria-expanded={moreOpen}
+                    aria-expanded={moreOpen && !closed}
                   >
                     {iconWrap}
                     {label}
@@ -802,7 +811,7 @@ function BottomBar() {
           })}
         </ul>
       </nav>
-      <MoreSheet open={moreOpen} onClose={() => setMoreOpen(false)} />
+      <MoreSheet open={moreOpen && !closed} onClose={() => setMoreOpen(false)} />
     </>
   );
 }
