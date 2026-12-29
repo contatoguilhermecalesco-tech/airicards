@@ -14,6 +14,12 @@ describe("configuração do Início", () => {
     expect([...order].sort()).toEqual([...HOME_TILE_KEYS].sort());
   });
 
+  it("quem já tinha o Início salvo ganha o cartaz do Parabel visível, sem mexer no resto", () => {
+    const cfg = parseHomeConfig({ order: ["lightning", "pass", "missions", "duel", "exam"], tiles: { pass: { hidden: true } } });
+    expect(cfg.order.at(-1)).toBe("parabel");
+    expect(cfg.tiles).toEqual({ pass: { hidden: true } });
+  });
+
   it("só aceita arte https e corta textos longos", () => {
     const cfg = parseHomeConfig({ tiles: { duel: { art: "javascript:alert(1)", title: "a".repeat(99) }, pass: { art: "https://x.y/a.webp" } } });
     expect(cfg.tiles.duel.art).toBeUndefined();

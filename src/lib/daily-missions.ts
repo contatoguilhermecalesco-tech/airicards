@@ -108,7 +108,7 @@ const POOL: Template[] = [
     id: "m_study_1",
     type: "study_session",
     title: "Treino do dia",
-    description: "Complete 1 sessão de Reading, Listening ou Speaking",
+    description: "Complete 1 sessão de Reading, Listening, Speaking ou Parabel",
     target: 1,
     reward: 45,
     lp: 14,

@@ -2,8 +2,8 @@
 // Tudo é opcional: o que não estiver aqui usa a arte e o texto do código.
 import { parseFrame, type ArtFrame } from "@/lib/battle-pass";
 
-export type HomeTileKey = "lightning" | "pass" | "missions" | "duel" | "exam";
-export const HOME_TILE_KEYS: HomeTileKey[] = ["lightning", "pass", "missions", "duel", "exam"];
+export type HomeTileKey = "lightning" | "pass" | "missions" | "parabel" | "duel" | "exam";
+export const HOME_TILE_KEYS: HomeTileKey[] = ["lightning", "pass", "missions", "parabel", "duel", "exam"];
 
 /** Situações do destaque: há cartas para revisar, falta outra coisa, dia completo. */
 export type HeroState = "review" | "pending" | "done";

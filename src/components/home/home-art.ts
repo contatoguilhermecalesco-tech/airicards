@@ -2,6 +2,7 @@
 import duelArt from "@/assets/home/duelo.webp";
 import lightningArt from "@/assets/home/relampago.webp";
 import missionsArt from "@/assets/home/missoes.webp";
+import parabelArt from "@/assets/home/parabel.webp";
 import passArt from "@/assets/home/passe.webp";
 import examArt from "@/assets/home/prova.webp";
 import doneArt from "@/assets/desafios/final-splash.webp";
@@ -19,6 +20,7 @@ export const TILE_DEFAULTS: Record<HomeTileKey, { art: string; title: string }> 
   lightning: { art: lightningArt, title: "Desafio relâmpago" },
   pass: { art: passArt, title: "Passe" },
   missions: { art: missionsArt, title: "Missões diárias" },
+  parabel: { art: parabelArt, title: "Parabel" },
   duel: { art: duelArt, title: "Duelo" },
   exam: { art: examArt, title: "Prova do mês" },
 };

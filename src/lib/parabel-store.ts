@@ -12,6 +12,12 @@ export type ParabelEntry = {
   answer: string;
   feedback: ParabelFeedback;
   xp?: number;
+  /** Episódios novos: estrelas, objetivos cumpridos e dicas usadas. */
+  stars?: number;
+  objectivesDone?: string[];
+  hints?: number;
+  /** Resposta reescrita depois do resultado (não é um episódio novo). */
+  retry?: boolean;
 };
 
 function isBrowser() { return typeof window !== "undefined"; }
@@ -76,8 +82,9 @@ function subscribe(listener: () => void) {
   listeners.add(listener);
   return () => { listeners.delete(listener); };
 }
+const EMPTY: ParabelEntry[] = [];
 export function useParabelHistory() {
-  return useSyncExternalStore(subscribe, () => entries, () => []);
+  return useSyncExternalStore(subscribe, () => entries, () => EMPTY);
 }
 export function addParabelEntry(input: Omit<ParabelEntry, "id" | "createdAt">): ParabelEntry {
   const entry = { ...input, id: Math.random().toString(36).slice(2, 10) + Date.now().toString(36), createdAt: Date.now() };

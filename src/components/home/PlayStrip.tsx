@@ -12,6 +12,7 @@ import { usePassConfigVersion } from "@/lib/battle-pass-config";
 import { currentPassPhase, passNow, pendingClaims, usePass } from "@/lib/battle-pass-store";
 import type { HomeConfig, HomeTileKey } from "@/lib/home-config";
 import { useAreaInMaintenance } from "@/lib/maintenance";
+import { useParabelHistory } from "@/lib/parabel-store";
 
 export function PlayStrip({ agenda, config }: { agenda: AgendaItem[]; config: HomeConfig }) {
   usePassConfigVersion(); // o fundo da temporada pode ser a arte do Passe
@@ -37,6 +38,11 @@ export function PlayStrip({ agenda, config }: { agenda: AgendaItem[]; config: Ho
           ready={missions?.label.startsWith("Baú")}
           done={missions?.done}
         />
+      </Tile>
+    ),
+    parabel: (look) => (
+      <Tile key="parabel" area="study" to="/study/parabel" look={look}>
+        <ParabelTile look={look} />
       </Tile>
     ),
     duel: (look) =>
@@ -75,6 +81,12 @@ export function PlayStrip({ agenda, config }: { agenda: AgendaItem[]; config: Ho
 function Tile({ area, to, look, children }: { area: string; to: GameTileProps["to"]; look: TileLook; children: ReactNode }) {
   const closed = useAreaInMaintenance(area);
   return <li className="contents">{closed ? <GameTile to={to} {...look} note={undefined} status="Em manutenção" off /> : children}</li>;
+}
+
+function ParabelTile({ look }: { look: TileLook }) {
+  const last = useParabelHistory()[0];
+  const today = Boolean(last) && new Date(last.createdAt).toDateString() === new Date().toDateString();
+  return <GameTile to="/study/parabel" {...look} status={today ? "Praticado hoje" : "Converse em inglês"} done={today} />;
 }
 
 function PassTile({ look }: { look: TileLook }) {

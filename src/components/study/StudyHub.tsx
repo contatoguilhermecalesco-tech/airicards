@@ -3,7 +3,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { ArrowRight, BookOpen, Check, Headphones, Mic, PenLine, SpellCheck, type LucideIcon } from "lucide-react";
 
-import talkArt from "@/assets/desafios/correct_n-splash.webp";
+import talkArt from "@/assets/parabel/hero.webp";
 import examArt from "@/assets/home/prova.webp";
 import { AIRI_FOCUS_CONFIG, type StudySkill } from "@/components/AiriMascot";
 import { Button } from "@/components/ui/button";
@@ -111,7 +111,7 @@ export function StudyHub() {
         <section aria-labelledby="study-more" className="mt-11">
           <h2 id="study-more" className="text-[15px] font-semibold">Vá além</h2>
           <div className="mt-3 grid gap-3 lg:grid-cols-2">
-            <WideTile to="/study/parabel" art={talkArt} focus="100% 30%" tag="Novo modo · Parabel" title="Inglês para a vida real" detail="Entre em situações reais, responda livremente e receba feedback da IA." />
+            <WideTile to="/study/parabel" art={talkArt} focus="68% 30%" tag="Novo modo · Parabel" title="Inglês para a vida real" detail="Entre em situações reais, responda livremente e receba feedback da IA." />
             {exam_visible && (
               <WideTile to="/exam" art={examArt} focus="50% 26%" tag="Mensal" title="Prova de nivelamento" detail="25 questões para diagnosticar seu nível CEFR." />
             )}
